@@ -1,0 +1,28 @@
+{
+  "name": "@kliki/brand",
+  "version": "0.0.0",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./react": "./src/react.tsx",
+    "./assets/*": "./assets/*"
+  },
+  "scripts": {
+    "assets": "tsx scripts/build-assets.ts",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.4",
+    "react": "^19.3.1",
+    "sharp": "^0.35.6",
+    "vitest": "^5.1.2",
+    "tsx": "^4.23.16",
+    "@types/node": "^24.19.5"
+  }
+}

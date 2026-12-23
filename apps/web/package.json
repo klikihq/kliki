@@ -1,0 +1,40 @@
+{
+  "name": "@kliki/web",
+  "version": "0.0.0",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "scripts": {
+    "dev": "NODE_OPTIONS='--require ./client-ip.cjs' next dev --hostname 127.0.0.1",
+    "build": "next build && node scripts/finish-build.mjs",
+    "start": "cd .next/standalone/apps/web && HOSTNAME=${HOSTNAME:-127.0.0.1} node --require ./client-ip.cjs server.js",
+    "typecheck": "next typegen && tsc -p tsconfig.json",
+    "test": "vitest run",
+    "seed": "tsx scripts/seed.ts"
+  },
+  "dependencies": {
+    "@kliki/brand": "workspace:*",
+    "@kliki/db": "workspace:*",
+    "@kliki/i18n": "workspace:*",
+    "@kliki/schema": "workspace:*",
+    "@kliki/storage": "workspace:*",
+    "@kliki/ui": "workspace:*",
+    "better-auth": "^1.7.31",
+    "next": "16.5.3",
+    "nodemailer": "^11.1.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "server-only": "^0.0.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/nodemailer": "^8.0.2",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "dotenv": "^18.0.10",
+    "tailwindcss": "^4.3.5",
+    "vitest": "^5.1.2",
+    "tsx": "^4.23.16"
+  }
+}

@@ -1,0 +1,162 @@
+{
+  "common": {
+    "save": "Save",
+    "saving": "Saving…",
+    "saved": "Saved",
+    "cancel": "Cancel",
+    "copy": "Copy link",
+    "copied": "Copied",
+    "remove": "Remove",
+    "signOut": "Sign out",
+    "working": "Working…",
+    "errorGeneric": "Something went wrong. Try again.",
+    "rateLimited": "Too many attempts. Wait a minute and try again.",
+    "you": "you",
+    "dismiss": "Dismiss"
+  },
+  "fields": {
+    "name": "Your name",
+    "email": "Email",
+    "password": "Password",
+    "passwordHint": "At least {min} characters.",
+    "workspaceName": "Workspace name"
+  },
+  "validation": {
+    "required": "Fill this in.",
+    "email": "Enter an email address like name@example.com.",
+    "passwordShort": "Use at least {min} characters.",
+    "passwordLong": "Use at most {max} characters.",
+    "tooLong": "Use at most {max} characters."
+  },
+  "setup": {
+    "title": "Set up {brand}",
+    "intro": "Create the administrator account for this server. You can invite your team next.",
+    "submit": "Create administrator",
+    "done": "This server is already set up.",
+    "token": "Setup code",
+    "tokenHint": "The value of SETUP_TOKEN in the server settings.",
+    "tokenWrong": "That setup code isn't right."
+  },
+  "signIn": {
+    "title": "Sign in",
+    "submit": "Sign in",
+    "google": "Continue with Google",
+    "or": "or",
+    "noAccount": "No account yet?",
+    "createAccount": "Create one",
+    "invalid": "That email and password don't match.",
+    "otherFailed": "That sign-in didn't work. If you're new here, open your invite link first."
+  },
+  "signUp": {
+    "title": "Create your account",
+    "submit": "Create account",
+    "haveAccount": "Already have an account?",
+    "signIn": "Sign in",
+    "joining": "You're joining {workspace}.",
+    "closed": "Registration is closed on this server. Ask a workspace admin for an invite link.",
+    "emailTaken": "An account with this email already exists. Sign in instead."
+  },
+  "onboarding": {
+    "title": "Name your workspace",
+    "intro": "A workspace holds your demos and the people who work on them.",
+    "placeholder": "Product team",
+    "submit": "Create workspace"
+  },
+  "nav": {
+    "home": "Home",
+    "members": "Members",
+    "settings": "Settings",
+    "switchWorkspace": "Switch workspace",
+    "newWorkspace": "New workspace",
+    "account": "Account",
+    "skipToContent": "Skip to content"
+  },
+  "home": {
+    "title": "{workspace}",
+    "emptyTitle": "Your workspace is ready",
+    "emptyAdmin": "This is where your demos will live. Start by inviting the people you work with.",
+    "emptyMember": "This is where your team's demos will live.",
+    "invite": "Invite people"
+  },
+  "newWorkspace": {
+    "title": "New workspace",
+    "intro": "Use a separate workspace for a different team or client. Members and demos aren't shared between workspaces.",
+    "submit": "Create workspace"
+  },
+  "roles": {
+    "owner": "Owner",
+    "admin": "Admin",
+    "editor": "Editor",
+    "viewer": "Viewer",
+    "ownerHelp": "Full control, including deleting the workspace.",
+    "adminHelp": "Manages members, invites and settings.",
+    "editorHelp": "Creates and edits demos.",
+    "viewerHelp": "Can view demos only."
+  },
+  "members": {
+    "title": "Members",
+    "intro": "Everyone who can open this workspace.",
+    "role": "Role",
+    "roleFor": "Role for {name}",
+    "remove": "Remove",
+    "removeConfirm": "Remove {name} from this workspace?",
+    "leave": "Leave workspace",
+    "leaveConfirm": "Leave {workspace}? You'll need a new invite to come back.",
+    "lastOwner": "A workspace needs at least one owner.",
+    "noPermission": "Only owners and admins can change members.",
+    "ownerOnly": "Only an owner can add, change or remove owners."
+  },
+  "invites": {
+    "title": "Invite people",
+    "intro": "Each link lets one person join with the role you choose. Links expire after {days} days.",
+    "role": "Join as",
+    "create": "Create invite link",
+    "created": "Invite link ready. Copy it and send it to your teammate.",
+    "emailLabel": "Or send the invite by email",
+    "emailSubmit": "Send invite",
+    "emailSent": "Invite sent to {email}.",
+    "pending": "Pending invites",
+    "none": "No pending invites.",
+    "anyone": "Anyone with the link",
+    "expires": "Expires {date}",
+    "revoke": "Revoke",
+    "revoked": "Invite revoked.",
+    "emailHint": "Only this address can use the invite.",
+    "emailFailed": "The invite was created, but the email couldn't be sent. Copy the link below and send it yourself."
+  },
+  "invite": {
+    "title": "Join {workspace}",
+    "body": "{inviter} invited you to join as {role}.",
+    "accept": "Join workspace",
+    "signInFirst": "Sign in or create an account to join.",
+    "invalid": "This invite link is invalid or has expired. Ask for a new one.",
+    "alreadyMember": "You're already a member of {workspace}.",
+    "open": "Open workspace",
+    "wrongEmail": "This invite was sent to {email}. Sign in with that address to accept it."
+  },
+  "inviteEmail": {
+    "subject": "{inviter} invited you to {workspace} on {brand}",
+    "body": "{inviter} invited you to join {workspace} on {brand} as {role}.\n\nOpen this link to join:\n{url}\n\nThe link expires on {date}. If you didn't expect this, you can ignore this email."
+  },
+  "settings": {
+    "title": "Workspace settings",
+    "general": "General",
+    "rename": "Save name",
+    "renamed": "Workspace renamed.",
+    "dangerTitle": "Delete workspace",
+    "dangerBody": "Deletes the workspace and everything in it, for everyone. This can't be undone.",
+    "dangerConfirm": "Type {name} to confirm",
+    "dangerSubmit": "Delete workspace",
+    "dangerMismatch": "The name doesn't match."
+  },
+  "errors": {
+    "notFoundTitle": "Page not found",
+    "notFoundBody": "The link may be wrong, or the page was removed.",
+    "forbiddenTitle": "No access",
+    "forbiddenBody": "You aren't a member of this workspace, or your access was removed.",
+    "goHome": "Go to your workspaces",
+    "serverTitle": "Something went wrong",
+    "serverBody": "Try again. If it keeps happening, the server log has the details.",
+    "retry": "Try again"
+  }
+}

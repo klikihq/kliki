@@ -1,0 +1,50 @@
+<p align="center"><img src="packages/brand/assets/logo.svg" alt="Kliki" width="200"></p>
+
+<p align="center"><strong>Click by click, they get it.</strong><br>Open-source interactive product demos.</p>
+
+---
+
+**Status: early development.** Accounts, workspaces, roles and invites work. Recording and editing
+demos come in the next phases; see [docs/PROGRESS.md](docs/PROGRESS.md).
+
+## Run it
+
+```sh
+docker compose up -d
+```
+
+Then open <http://localhost:3000> and create the administrator. Details, settings and backups:
+[docs/self-hosting.md](docs/self-hosting.md).
+
+## Develop
+
+Needs Node 24 (see `.nvmrc`), pnpm 11 and Docker.
+
+```sh
+pnpm install
+cp .env.example .env        # then set AUTH_SECRET: openssl rand -hex 32
+pnpm db:up                  # PostgreSQL on 127.0.0.1:54329
+pnpm db:deploy              # create the tables
+pnpm db:seed                # optional: three example users, password dev-password-123
+pnpm dev                    # http://localhost:3000
+```
+
+| Command                                            | Does                                                              |
+| -------------------------------------------------- | ----------------------------------------------------------------- |
+| `pnpm lint`, `pnpm typecheck`, `pnpm format:check` | Code checks                                                       |
+| `pnpm db:test && pnpm test`                        | Unit tests (uses the `_test` database)                            |
+| `pnpm --filter @kliki/web build && pnpm test:e2e`  | Browser tests against the built app (uses the `_e2e` database)    |
+| `pnpm licenses`                                    | Checks dependency licences and rewrites `THIRD_PARTY_LICENSES.md` |
+
+Layout: `apps/web` (Next.js app), `packages/*` (brand, db, i18n, schema, storage, ui), `e2e`
+(Playwright), `docker` (image and migrations).
+
+## Privacy
+
+No telemetry. Nothing is sent anywhere unless you configure it (email, Google sign-in, S3).
+Build tools' own usage reporting is switched off in `.env.example` and the Docker image.
+
+## Licence
+
+[AGPL-3.0](LICENSE). The demo file schema (`packages/schema`) is [MIT](packages/schema/LICENSE)
+so other tools can read and write demo files. Third-party licences: [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).

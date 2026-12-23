@@ -1,0 +1,40 @@
+import type { Metadata } from 'next';
+import { NoAccess } from '@/components/no-access';
+import { getT } from '@/lib/i18n';
+import { can } from '@/lib/permissions';
+import { loadWorkspace } from '@/lib/workspace-context';
+import { DeleteWorkspaceForm, RenameForm } from './forms';
+
+export const metadata: Metadata = { title: 'Settings' };
+
+export default async function SettingsPage(props: PageProps<'/w/[workspaceId]/settings'>) {
+  const { workspaceId } = await props.params;
+  const { member } = await loadWorkspace(workspaceId);
+  if (!member) return null;
+  if (!can(member.role, 'workspace.rename')) return <NoAccess />;
+  const t = getT();
+
+  return (
+    <div className="flex flex-col gap-12">
+      <section aria-labelledby="general-title">
+        <h1 className="text-3xl font-semibold tracking-tight">{t('settings.title')}</h1>
+        <h2 id="general-title" className="mt-8 text-xl font-semibold">
+          {t('settings.general')}
+        </h2>
+        <RenameForm workspaceId={workspaceId} name={member.workspace.name} />
+      </section>
+      {can(member.role, 'workspace.delete') ? (
+        <section
+          aria-labelledby="danger-title"
+          className="rounded-2xl border border-danger/30 p-4 sm:p-6"
+        >
+          <h2 id="danger-title" className="text-xl font-semibold">
+            {t('settings.dangerTitle')}
+          </h2>
+          <p className="mt-2 text-muted">{t('settings.dangerBody')}</p>
+          <DeleteWorkspaceForm workspaceId={workspaceId} name={member.workspace.name} />
+        </section>
+      ) : null}
+    </div>
+  );
+}

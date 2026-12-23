@@ -1,0 +1,18 @@
+// Next.js standalone output leaves out static files and our start-up preload.
+// Copy them in so `.next/standalone` runs on its own (locally and in Docker).
+import { cpSync, existsSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const app = join(dirname(fileURLToPath(import.meta.url)), '..');
+const target = join(app, '.next/standalone/apps/web');
+
+if (!existsSync(join(target, 'server.js'))) {
+  console.error('No standalone server found. Run `next build` first.');
+  process.exit(1);
+}
+
+cpSync(join(app, '.next/static'), join(target, '.next/static'), { recursive: true });
+if (existsSync(join(app, 'public')))
+  cpSync(join(app, 'public'), join(target, 'public'), { recursive: true });
+cpSync(join(app, 'client-ip.cjs'), join(target, 'client-ip.cjs'));

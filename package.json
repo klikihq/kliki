@@ -1,0 +1,40 @@
+{
+  "name": "kliki",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "packageManager": "pnpm@11.24.0",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "turbo run dev --filter=@kliki/web",
+    "build": "turbo run build",
+    "lint": "eslint . --max-warnings=0",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "test:e2e": "pnpm --filter @kliki/e2e test",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "db:up": "docker compose -f compose.dev.yaml up -d --wait",
+    "db:down": "docker compose -f compose.dev.yaml down",
+    "db:migrate": "pnpm --filter @kliki/db migrate:dev",
+    "db:deploy": "pnpm --filter @kliki/db migrate:deploy",
+    "db:seed": "pnpm --filter @kliki/web seed",
+    "licenses": "node scripts/licenses.mjs",
+    "db:test": "node scripts/prepare-test-db.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^24.19.5",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.1",
+    "prettier": "^3.10.3",
+    "turbo": "^2.11.17",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.77.0",
+    "eslint-config-next": "16.5.3",
+    "pg": "^8.23.1",
+    "dotenv": "^18.0.10"
+  }
+}

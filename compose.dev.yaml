@@ -1,0 +1,19 @@
+# Postgres for local development and tests only. Not for production.
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: demos
+      POSTGRES_PASSWORD: dev-only-password
+      POSTGRES_DB: demos
+    ports:
+      - '127.0.0.1:54329:5432'
+    volumes:
+      - devdb:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U demos -d demos']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+volumes:
+  devdb:

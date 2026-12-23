@@ -1,0 +1,40 @@
+import { roleRank, type Role } from '@kliki/schema';
+
+/** What a workspace role allows. The server checks these on every action. */
+export type Action =
+  | 'workspace.view'
+  | 'demos.edit'
+  | 'members.manage'
+  | 'invites.manage'
+  | 'workspace.rename'
+  | 'workspace.delete';
+
+const minimumRole: Record<Action, Role> = {
+  'workspace.view': 'viewer',
+  'demos.edit': 'editor',
+  'members.manage': 'admin',
+  'invites.manage': 'admin',
+  'workspace.rename': 'admin',
+  'workspace.delete': 'owner',
+};
+
+export function can(role: Role, action: Action): boolean {
+  return roleRank[role] >= roleRank[minimumRole[action]];
+}
+
+/** Only owners touch owners: an admin can't promote to, demote from or remove an owner. */
+export function canChangeRole(actor: Role, current: Role, next: Role): boolean {
+  if (!can(actor, 'members.manage')) return false;
+  if (actor !== 'owner' && (current === 'owner' || next === 'owner')) return false;
+  return true;
+}
+
+export function canRemove(actor: Role, target: Role): boolean {
+  if (!can(actor, 'members.manage')) return false;
+  return target !== 'owner' || actor === 'owner';
+}
+
+/** Roles an actor may hand out in an invite. Owners are made by promotion only. */
+export function invitableRoles(actor: Role): Role[] {
+  return can(actor, 'invites.manage') ? ['admin', 'editor', 'viewer'] : [];
+}

@@ -1,0 +1,38 @@
+# syntax=docker/dockerfile:1
+# The web app. Built from the repository root: docker build -f docker/web.Dockerfile .
+
+ARG NODE_IMAGE=node:24-bookworm-slim
+
+FROM ${NODE_IMAGE} AS build
+ENV NEXT_TELEMETRY_DISABLED=1 \
+    TURBO_TELEMETRY_DISABLED=1 \
+    CHECKPOINT_DISABLE=1 \
+    CI=1
+RUN npm install --global pnpm@11.24.0 && npm cache clean --force
+WORKDIR /src
+# Download packages first, so code changes don't repeat it.
+COPY pnpm-lock.yaml pnpm-workspace.yaml ./
+RUN pnpm fetch
+COPY . .
+RUN pnpm install --offline --frozen-lockfile \
+ && pnpm --filter @kliki/db generate \
+ && pnpm --filter @kliki/web build
+
+FROM ${NODE_IMAGE} AS runtime
+ENV NODE_ENV=production \
+    NEXT_TELEMETRY_DISABLED=1 \
+    PORT=3000 \
+    STORAGE_LOCAL_PATH=/data/files
+WORKDIR /app
+COPY --from=build /src/apps/web/.next/standalone ./
+COPY --from=build /src/packages/db/prisma/migrations ./migrations
+COPY docker/entrypoint.sh docker/migrate.mjs ./docker/
+RUN chmod 0555 /app/docker/entrypoint.sh \
+ && mkdir -p /data/files \
+ && chown -R node:node /data
+USER node
+EXPOSE 3000
+VOLUME ["/data"]
+HEALTHCHECK --interval=10s --timeout=5s --start-period=30s --retries=5 \
+  CMD ["node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+ENTRYPOINT ["/app/docker/entrypoint.sh"]

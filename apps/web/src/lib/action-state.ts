@@ -1,0 +1,37 @@
+import type { MessageKey, Vars } from '@kliki/i18n';
+import { WorkspaceError, type WorkspaceErrorCode } from './workspaces';
+
+/** What a form action returns. Messages are i18n keys, translated by the form. */
+export type ActionState = {
+  ok?: boolean;
+  error?: MessageKey;
+  errorVars?: Vars;
+  success?: MessageKey;
+  successVars?: Vars;
+  fields?: Record<string, string>;
+  /** Echoed back so a failed form keeps what was typed (never passwords). */
+  values?: Record<string, string>;
+  /** Extra data, such as a freshly created invite link. */
+  data?: Record<string, string>;
+};
+
+const workspaceMessages: Record<WorkspaceErrorCode, MessageKey> = {
+  not_found: 'errors.forbiddenBody',
+  forbidden: 'members.noPermission',
+  owner_only: 'members.ownerOnly',
+  last_owner: 'members.lastOwner',
+  name_mismatch: 'settings.dangerMismatch',
+  invite_invalid: 'invite.invalid',
+  invite_email: 'invite.wrongEmail',
+};
+
+/** Turns known rule violations into messages. Anything else is a real error and is rethrown. */
+export function toActionError(error: unknown): ActionState {
+  if (error instanceof WorkspaceError) return { error: workspaceMessages[error.code] };
+  throw error;
+}
+
+export function text(form: FormData, name: string): string {
+  const value = form.get(name);
+  return typeof value === 'string' ? value : '';
+}
