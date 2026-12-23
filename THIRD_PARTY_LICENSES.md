@@ -8,7 +8,7 @@ Every package below was checked against a list of licences that can be combined 
 Native packages built for one kind of computer are listed once, as `<platform>`.
 fsevents is only installed on macOS.
 
-## Used by the running app (371)
+## Used by the running app (372)
 
 | Package | Version | Licence | Source |
 | --- | --- | --- | --- |
@@ -289,6 +289,7 @@ fsevents is only installed on macOS.
 | lru.min | 1.1.5 | MIT | <https://github.com/wellwelwel/lru.min#readme> |
 | luxon | 3.7.2 | MIT | <https://github.com/moment/luxon#readme> |
 | magic-string | 1.5.2 | MIT | <https://github.com/made-in-common/magic-string#readme> |
+| magicast | 0.5.5 | MIT | <https://github.com/unjs/magicast#readme> |
 | ms | 2.1.3 | MIT | <https://github.com/vercel/ms#readme> |
 | mysql2 | 3.27.0 | MIT | <https://sidorares.github.io/node-mysql2/docs> |
 | nanoid | 3.3.20 | MIT | <https://github.com/ai/nanoid#readme> |
@@ -384,12 +385,15 @@ fsevents is only installed on macOS.
 | zeptomatch | 2.1.0 | MIT | <https://github.com/fabiospampinato/zeptomatch#readme> |
 | zod | 4.6.7 | MIT | <https://zod.dev> |
 
-## Used only to build, test and develop (251)
+## Used only to build, test and develop (322)
 
 These are not part of the built app or the Docker image.
 
 | Package | Version | Licence | Source |
 | --- | --- | --- | --- |
+| @1natsu/wait-element | 5.0.0 | MIT | <https://github.com/1natsu172/wait-element> |
+| @aklinker1/rollup-plugin-visualizer | 5.12.0 | MIT | <https://github.com/btd/rollup-plugin-visualizer> |
+| @aklinker1/zero-zip | 1.0.1 | MIT | <https://github.com/aklinker1/zero-zip#readme> |
 | @alloc/quick-lru | 5.3.0 | MIT | <https://github.com/aleclarson/quick-lru#readme> |
 | @cacheable/memory | 2.2.2 | MIT | <https://github.com/jaredwray/cacheable#readme> |
 | @cacheable/utils | 2.5.2 | MIT | <https://github.com/jaredwray/cacheable#readme> |
@@ -418,6 +422,11 @@ These are not part of the built app or the Docker image.
 | @tailwindcss/node | 4.3.5 | MIT | <https://tailwindcss.com> |
 | @tailwindcss/oxide | 4.3.5 | MIT | <https://github.com/tailwindlabs/tailwindcss#readme> |
 | @tailwindcss/postcss | 4.3.5 | MIT | <https://tailwindcss.com> |
+| @topcli/prompts | 4.0.0 | ISC | <https://github.com/TopCli/prompts#readme> |
+| @types/chrome | 0.1.43 | MIT | <https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/chrome> |
+| @types/filesystem | 0.0.36 | MIT | <https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/filesystem> |
+| @types/filewriter | 0.0.33 | MIT | <https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/filewriter> |
+| @types/har-format | 1.2.16 | MIT | <https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/har-format> |
 | @types/json-schema | 7.0.15 | MIT | <https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/json-schema> |
 | @types/json5 | 0.0.29 | MIT | <https://github.com/DefinitelyTyped/DefinitelyTyped#readme> |
 | @types/nodemailer | 8.0.2 | MIT | <https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/nodemailer> |
@@ -431,8 +440,15 @@ These are not part of the built app or the Docker image.
 | @typescript-eslint/typescript-estree | 8.77.0 | MIT | <https://typescript-eslint.io/packages/typescript-estree/> |
 | @typescript-eslint/utils | 8.77.0 | MIT | <https://typescript-eslint.io/packages/utils/> |
 | @typescript-eslint/visitor-keys | 8.77.0 | MIT | <https://typescript-eslint.io> |
+| @webext-core/fake-browser | 2.0.2 | MIT | <https://github.com/aklinker1/webext-core/tree/main/packages/fake-browser> |
+| @webext-core/isolated-element | 3.0.1 | MIT | <https://github.com/aklinker1/webext-core/tree/main/packages/isolated-element> |
+| @webext-core/match-patterns | 2.0.1 | MIT | <https://github.com/aklinker1/webext-core/tree/main/packages/match-patterns> |
+| @wxt-dev/browser | 0.3.10 | MIT | <https://github.com/wxt-dev/wxt#readme> |
+| @wxt-dev/storage | 1.4.0 | MIT | <https://wxt.dev/storage.html> |
 | acorn | 8.19.2 | MIT | <https://github.com/acornjs/acorn> |
 | acorn-jsx | 5.3.2 | MIT | <https://github.com/acornjs/acorn-jsx> |
+| ansi-regex | 5.0.1 | MIT | <https://github.com/chalk/ansi-regex#readme> |
+| ansi-styles | 4.3.0 | MIT | <https://github.com/chalk/ansi-styles#readme> |
 | aria-query | 5.3.2 | Apache-2.0 | <https://github.com/A11yance/aria-query#readme> |
 | array-buffer-byte-length | 1.0.2 | MIT | <https://github.com/inspect-js/array-buffer-byte-length#readme> |
 | array-includes | 3.2.1 | MIT | <https://github.com/es-shims/array-includes#readme> |
@@ -448,23 +464,38 @@ These are not part of the built app or the Docker image.
 | axe-core | 4.14.1 | MPL-2.0 | <https://www.deque.com/axe/> |
 | axobject-query | 4.1.0 | Apache-2.0 | <https://github.com/A11yance/axobject-query#readme> |
 | balanced-match | 1.0.2, 4.0.4 | MIT | <https://github.com/juliangruber/balanced-match#readme> |
+| boolbase | 2.0.0 | ISC | <https://github.com/fb55/boolbase> |
 | brace-expansion | 1.1.22, 5.1.6 | MIT | <https://github.com/juliangruber/brace-expansion#readme> |
 | braces | 3.0.3 | MIT | <https://github.com/micromatch/braces> |
+| cac | 7.1.1 | MIT | <https://github.com/cacjs/cac#readme> |
 | cacheable | 2.6.0 | MIT | <https://github.com/jaredwray/cacheable#readme> |
 | call-bind | 1.0.9 | MIT | <https://github.com/ljharb/call-bind#readme> |
 | call-bind-apply-helpers | 1.0.2 | MIT | <https://github.com/ljharb/call-bind-apply-helpers#readme> |
 | call-bound | 1.0.4 | MIT | <https://github.com/ljharb/call-bound#readme> |
+| citty | 0.2.2 | MIT | <https://github.com/unjs/citty#readme> |
+| cliui | 8.0.1 | ISC | <https://github.com/yargs/cliui#readme> |
+| color-convert | 2.0.1 | MIT | <https://github.com/Qix-/color-convert#readme> |
+| color-name | 1.1.4 | MIT | <https://github.com/colorjs/color-name> |
 | concat-map | 0.0.1 | MIT | <https://github.com/substack/node-concat-map#readme> |
+| consola | 3.4.2 | MIT | <https://github.com/unjs/consola#readme> |
+| css-select | 7.0.0 | BSD-2-Clause | <https://github.com/fb55/css-select#readme> |
+| css-what | 8.1.0 | BSD-2-Clause | <https://github.com/fb55/css-what#readme> |
+| cssomnom | 0.1.12 | Apache-2.0 | <https://github.com/GoogleChromeLabs/cssomnom#readme> |
 | damerau-levenshtein | 1.0.8 | BSD-2-Clause | <https://github.com/tad-lispy/node-damerau-levenshtein#readme> |
 | data-view-buffer | 1.0.2 | MIT | <https://github.com/inspect-js/data-view-buffer#readme> |
 | data-view-byte-length | 1.0.2 | MIT | <https://github.com/inspect-js/data-view-byte-length#readme> |
 | data-view-byte-offset | 1.0.1 | MIT | <https://github.com/inspect-js/data-view-byte-offset#readme> |
 | deep-is | 0.1.4 | MIT | <https://github.com/thlorenz/deep-is#readme> |
 | define-data-property | 1.1.4 | MIT | <https://github.com/ljharb/define-data-property#readme> |
+| define-lazy-prop | 2.0.0 | MIT | <https://github.com/sindresorhus/define-lazy-prop#readme> |
 | define-properties | 1.2.1 | MIT | <https://github.com/ljharb/define-properties#readme> |
 | doctrine | 2.1.0 | Apache-2.0 | <https://github.com/eslint/doctrine> |
+| dom-serializer | 2.0.0, 3.2.0 | MIT | <https://github.com/cheeriojs/dom-serializer#readme> |
+| domelementtype | 2.3.0, 3.0.0 | BSD-2-Clause | <https://github.com/fb55/domelementtype#readme> |
+| domhandler | 5.0.3, 6.0.1 | BSD-2-Clause | <https://github.com/fb55/domhandler#readme> |
+| domutils | 3.2.2, 4.1.2 | BSD-2-Clause | <https://github.com/fb55/domutils#readme> |
 | dunder-proto | 1.0.1 | MIT | <https://github.com/es-shims/dunder-proto#readme> |
-| emoji-regex | 9.2.2 | MIT | <https://mths.be/emoji-regex> |
+| emoji-regex | 8.0.0, 9.2.2 | MIT | <https://mths.be/emoji-regex> |
 | enhanced-resolve | 5.27.3 | MIT | <https://github.com/webpack/enhanced-resolve#readme> |
 | es-abstract | 1.24.2 | MIT | <https://github.com/ljharb/es-abstract#readme> |
 | es-abstract-get | 1.0.0 | MIT | <https://github.com/ljharb/es-abstract-get#readme> |
@@ -475,7 +506,7 @@ These are not part of the built app or the Docker image.
 | es-set-tostringtag | 2.1.0 | MIT | <https://github.com/es-shims/es-set-tostringtag#readme> |
 | es-shim-unscopables | 1.1.0 | MIT | <https://github.com/ljharb/es-shim-unscopables#readme> |
 | es-to-primitive | 1.3.4 | MIT | <https://github.com/ljharb/es-to-primitive#readme> |
-| escape-string-regexp | 4.0.0 | MIT | <https://github.com/sindresorhus/escape-string-regexp#readme> |
+| escape-string-regexp | 4.0.0, 5.0.0 | MIT | <https://github.com/sindresorhus/escape-string-regexp#readme> |
 | eslint | 10.17.0 | MIT | <https://eslint.org> |
 | eslint-config-next | 16.5.3 | MIT | <https://nextjs.org/docs/app/api-reference/config/eslint> |
 | eslint-import-resolver-node | 0.3.10 | MIT | <https://github.com/import-js/eslint-plugin-import> |
@@ -491,11 +522,14 @@ These are not part of the built app or the Docker image.
 | esquery | 1.7.0 | BSD-3-Clause | <https://github.com/estools/esquery/> |
 | estraverse | 5.3.0 | BSD-2-Clause | <https://github.com/estools/estraverse> |
 | esutils | 2.0.3 | BSD-2-Clause | <https://github.com/estools/esutils> |
+| fake-indexeddb | 6.2.9 | Apache-2.0 | <https://github.com/dumbmatter/fakeIndexedDB> |
 | fast-glob | 3.3.1 | MIT | <https://github.com/mrmlnc/fast-glob#readme> |
 | fast-json-stable-stringify | 2.1.0 | MIT | <https://github.com/epoberezkin/fast-json-stable-stringify> |
 | fast-levenshtein | 2.0.6 | MIT | <https://github.com/hiddentao/fast-levenshtein#readme> |
 | fastq | 1.20.5 | ISC | <https://github.com/mcollina/fastq#readme> |
+| fflate | 0.8.4 | MIT | <https://101arrowz.github.io/fflate> |
 | file-entry-cache | 11.1.7 | MIT | <https://github.com/jaredwray/cacheable#readme> |
+| filesize | 11.0.40 | BSD-3-Clause | <https://filesizejs.com> |
 | fill-range | 7.1.1 | MIT | <https://github.com/jonschlinkert/fill-range> |
 | find-up | 5.0.0 | MIT | <https://github.com/sindresorhus/find-up#readme> |
 | flat-cache | 6.1.25 | MIT | <https://github.com/jaredwray/cacheable#readme> |
@@ -505,6 +539,7 @@ These are not part of the built app or the Docker image.
 | function.prototype.name | 1.2.0 | MIT | <https://github.com/es-shims/Function.prototype.name#readme> |
 | functions-have-names | 1.2.3 | MIT | <https://github.com/inspect-js/functions-have-names#readme> |
 | generator-function | 2.0.1 | MIT | <https://github.com/TimothyGu/generator-function#readme> |
+| get-caller-file | 2.0.5 | ISC | <https://github.com/stefanpenner/get-caller-file#readme> |
 | get-intrinsic | 1.3.0 | MIT | <https://github.com/ljharb/get-intrinsic#readme> |
 | get-proto | 1.0.1 | MIT | <https://github.com/ljharb/get-proto#readme> |
 | get-symbol-description | 1.1.0 | MIT | <https://github.com/inspect-js/get-symbol-description#readme> |
@@ -522,7 +557,11 @@ These are not part of the built app or the Docker image.
 | hasown | 2.0.4 | MIT | <https://github.com/inspect-js/hasOwn#readme> |
 | hermes-estree | 0.25.1 | MIT | <https://github.com/facebook/hermes#readme> |
 | hermes-parser | 0.25.1 | MIT | <https://github.com/facebook/hermes#readme> |
+| hookable | 6.1.2 | MIT | <https://github.com/unjs/hookable#readme> |
 | hookified | 1.15.1, 3.3.1 | MIT | <https://github.com/jaredwray/hookified#readme> |
+| html-escaper | 3.0.3 | MIT | <https://github.com/WebReflection/html-escaper> |
+| htmlparser2 | 10.1.0 | MIT | <https://github.com/fb55/htmlparser2#readme> |
+| idb | 8.0.4 | ISC | <https://github.com/jakearchibald/idb#readme> |
 | ignore | 5.3.2, 7.0.18 | MIT | <https://github.com/kaelzhang/node-ignore#readme> |
 | imurmurhash | 0.1.4 | MIT | <https://github.com/jensyt/imurmurhash-js> |
 | internal-slot | 1.1.0 | MIT | <https://github.com/ljharb/internal-slot#readme> |
@@ -535,9 +574,11 @@ These are not part of the built app or the Docker image.
 | is-core-module | 2.19.0 | MIT | <https://github.com/inspect-js/is-core-module> |
 | is-data-view | 1.0.3 | MIT | <https://github.com/inspect-js/is-data-view#readme> |
 | is-date-object | 1.1.0 | MIT | <https://github.com/inspect-js/is-date-object#readme> |
+| is-docker | 2.2.1 | MIT | <https://github.com/sindresorhus/is-docker#readme> |
 | is-document.all | 1.0.0 | MIT | <https://github.com/inspect-js/is-document.all#readme> |
 | is-extglob | 2.1.1 | MIT | <https://github.com/jonschlinkert/is-extglob> |
 | is-finalizationregistry | 1.1.1 | MIT | <https://github.com/inspect-js/is-finalizationregistry#readme> |
+| is-fullwidth-code-point | 3.0.0 | MIT | <https://github.com/sindresorhus/is-fullwidth-code-point#readme> |
 | is-generator-function | 1.1.2 | MIT | <https://github.com/inspect-js/is-generator-function#readme> |
 | is-glob | 4.0.3 | MIT | <https://github.com/micromatch/is-glob> |
 | is-map | 2.0.3 | MIT | <https://github.com/inspect-js/is-map#readme> |
@@ -553,6 +594,7 @@ These are not part of the built app or the Docker image.
 | is-weakmap | 2.0.2 | MIT | <https://github.com/inspect-js/is-weakmap#readme> |
 | is-weakref | 1.1.1 | MIT | <https://github.com/inspect-js/is-weakref#readme> |
 | is-weakset | 2.0.4 | MIT | <https://github.com/inspect-js/is-weakset#readme> |
+| is-wsl | 2.2.0 | MIT | <https://github.com/sindresorhus/is-wsl#readme> |
 | isarray | 2.0.5 | MIT | <https://github.com/juliangruber/isarray> |
 | iterator.prototype | 1.1.5 | MIT | <https://github.com/ljharb/Iterator.prototype#readme> |
 | json-stable-stringify-without-jsonify | 1.0.1 | MIT | <https://github.com/samn/json-stable-stringify> |
@@ -561,16 +603,23 @@ These are not part of the built app or the Docker image.
 | language-subtag-registry | 0.3.23 | CC0-1.0 | <https://github.com/mattcg/language-subtag-registry> |
 | language-tags | 1.0.9 | MIT | <https://github.com/mattcg/language-tags> |
 | levn | 0.4.1 | MIT | <https://github.com/gkz/levn> |
+| linkedom | 0.18.15 | ISC | <https://github.com/WebReflection/linkedom#readme> |
+| local-pkg | 1.2.1 | MIT | <https://github.com/antfu-collective/local-pkg#readme> |
 | locate-path | 6.0.0 | MIT | <https://github.com/sindresorhus/locate-path#readme> |
+| lodash.merge | 4.6.2 | MIT | <https://lodash.com/> |
 | loose-envify | 1.4.0 | MIT | <https://github.com/zertosh/loose-envify> |
+| many-keys-map | 3.0.3 | MIT | <https://github.com/fregante/many-keys-map#readme> |
 | math-intrinsics | 1.1.0 | MIT | <https://github.com/es-shims/math-intrinsics#readme> |
 | merge2 | 1.4.1 | MIT | <https://github.com/teambition/merge2> |
 | micromatch | 4.0.8 | MIT | <https://github.com/micromatch/micromatch> |
 | minimatch | 11.0.21, 3.1.5 | BlueOak-1.0.0 | <https://github.com/isaacs/minimatch#readme> |
 | minimist | 1.2.8 | MIT | <https://github.com/minimistjs/minimist> |
+| mlly | 1.8.2 | MIT | <https://github.com/unjs/mlly#readme> |
 | napi-postinstall | 0.3.8 | MIT | <https://github.com/un-ts/napi-postinstall#readme> |
 | natural-compare | 1.4.0 | MIT | <https://github.com/litejs/natural-compare-lite#readme> |
 | node-exports-info | 1.6.2 | MIT | <https://github.com/inspect-js/node-exports-info#readme> |
+| nth-check | 3.0.1 | BSD-2-Clause | <https://github.com/fb55/nth-check> |
+| nypm | 0.6.12 | MIT | <https://github.com/unjs/nypm#readme> |
 | object-assign | 4.1.1 | MIT | <https://github.com/sindresorhus/object-assign#readme> |
 | object-inspect | 1.14.0 | MIT | <https://github.com/inspect-js/object-inspect> |
 | object-keys | 1.1.1 | MIT | <https://github.com/ljharb/object-keys#readme> |
@@ -579,6 +628,7 @@ These are not part of the built app or the Docker image.
 | object.fromentries | 2.0.8 | MIT | <https://github.com/es-shims/Object.fromEntries#readme> |
 | object.groupby | 1.0.3 | MIT | <https://github.com/es-shims/Object.groupBy#readme> |
 | object.values | 1.2.1 | MIT | <https://github.com/es-shims/Object.values#readme> |
+| open | 8.4.2 | MIT | <https://github.com/sindresorhus/open#readme> |
 | optionator | 0.9.4 | MIT | <https://github.com/gkz/optionator> |
 | own-keys | 1.0.2 | MIT | <https://github.com/ljharb/own-keys#readme> |
 | p-limit | 3.1.0 | MIT | <https://github.com/sindresorhus/p-limit#readme> |
@@ -589,12 +639,15 @@ These are not part of the built app or the Docker image.
 | prelude-ls | 1.2.1 | MIT | <http://preludels.com> |
 | prettier | 3.10.3 | MIT | <https://prettier.io> |
 | prop-types | 15.8.1 | MIT | <https://facebook.github.io/react/> |
+| publish-browser-extension | 6.2.0 | MIT | <https://github.com/aklinker1/publish-browser-extension#readme> |
 | punycode | 2.3.1 | MIT | <https://mths.be/punycode> |
 | qified | 0.13.4 | MIT | <https://github.com/jaredwray/qified#readme> |
+| quansync | 0.2.11 | MIT | <https://github.com/quansync-dev/quansync#readme> |
 | queue-microtask | 1.2.3 | MIT | <https://github.com/feross/queue-microtask> |
 | react-is | 16.13.1 | MIT | <https://reactjs.org/> |
 | reflect.getprototypeof | 1.0.10 | MIT | <https://github.com/es-shims/Reflect.getPrototypeOf> |
 | regexp.prototype.flags | 1.5.4 | MIT | <https://github.com/es-shims/RegExp.prototype.flags#readme> |
+| require-directory | 2.1.1 | MIT | <https://github.com/troygoode/node-require-directory/> |
 | resolve | 2.0.0-next.7 | MIT | <https://github.com/browserify/resolve#readme> |
 | resolve-pkg-maps | 1.0.0 | MIT | <https://github.com/privatenumber/resolve-pkg-maps#readme> |
 | reusify | 1.1.0 | MIT | <https://github.com/mcollina/reusify#readme> |
@@ -602,6 +655,7 @@ These are not part of the built app or the Docker image.
 | safe-array-concat | 1.1.4 | MIT | <https://github.com/ljharb/safe-array-concat#readme> |
 | safe-push-apply | 1.0.0 | MIT | <https://github.com/ljharb/safe-push-apply#readme> |
 | safe-regex-test | 1.1.0 | MIT | <https://github.com/ljharb/safe-regex-test#readme> |
+| scule | 1.3.0 | MIT | <https://github.com/unjs/scule#readme> |
 | set-function-length | 1.2.2 | MIT | <https://github.com/ljharb/set-function-length#readme> |
 | set-function-name | 2.0.2 | MIT | <https://github.com/ljharb/set-function-name#readme> |
 | set-proto | 1.0.0 | MIT | <https://github.com/ljharb/set-proto#readme> |
@@ -609,18 +663,25 @@ These are not part of the built app or the Docker image.
 | side-channel-list | 1.0.1 | MIT | <https://github.com/ljharb/side-channel-list#readme> |
 | side-channel-map | 1.0.1 | MIT | <https://github.com/ljharb/side-channel-map#readme> |
 | side-channel-weakmap | 1.0.2 | MIT | <https://github.com/ljharb/side-channel-weakmap#readme> |
+| source-map | 0.7.6 | BSD-3-Clause | <https://github.com/mozilla/source-map> |
 | stable-hash | 0.0.5 | MIT | <https://github.com/shuding/stable-hash#readme> |
 | stop-iteration-iterator | 1.1.0 | MIT | <https://github.com/ljharb/stop-iteration-iterator#readme> |
+| string-width | 4.2.3 | MIT | <https://github.com/sindresorhus/string-width#readme> |
 | string.prototype.includes | 2.0.1 | MIT | <https://mths.be/includes> |
 | string.prototype.matchall | 4.1.0 | MIT | <https://github.com/es-shims/String.prototype.matchAll#readme> |
 | string.prototype.repeat | 1.0.0 | MIT | <https://mths.be/repeat> |
 | string.prototype.trim | 1.2.11 | MIT | <https://github.com/es-shims/String.prototype.trim#readme> |
 | string.prototype.trimend | 1.0.10 | MIT | <https://github.com/es-shims/String.prototype.trimEnd#readme> |
 | string.prototype.trimstart | 1.0.8 | MIT | <https://github.com/es-shims/String.prototype.trimStart#readme> |
+| strip-ansi | 6.0.1 | MIT | <https://github.com/chalk/strip-ansi#readme> |
 | strip-bom | 3.0.0 | MIT | <https://github.com/sindresorhus/strip-bom#readme> |
+| strip-literal | 4.0.0 | MIT | <https://github.com/antfu/strip-literal#readme> |
+| superlock | 1.4.14 | MIT | <https://superlock.js.org/> |
 | supports-preserve-symlinks-flag | 1.0.0 | MIT | <https://github.com/inspect-js/node-supports-preserve-symlinks-flag#readme> |
 | tailwindcss | 4.3.5 | MIT | <https://tailwindcss.com> |
 | tapable | 2.3.6 | MIT | <https://github.com/webpack/tapable> |
+| tasuku | 2.3.0 | MIT | <https://github.com/privatenumber/tasuku#readme> |
+| tiny-open | 1.3.0 | MIT | <https://github.com/fabiospampinato/tiny-open#readme> |
 | to-regex-range | 5.0.1 | MIT | <https://github.com/micromatch/to-regex-range> |
 | ts-api-utils | 2.5.0 | MIT | <https://github.com/JoshuaKGoldberg/ts-api-utils#readme> |
 | tsconfig-paths | 3.15.0 | MIT | <https://github.com/dividab/tsconfig-paths#readme> |
@@ -631,14 +692,25 @@ These are not part of the built app or the Docker image.
 | typed-array-byte-offset | 1.0.5 | MIT | <https://github.com/inspect-js/typed-array-byte-offset#readme> |
 | typed-array-length | 1.0.8 | MIT | <https://github.com/inspect-js/typed-array-length#readme> |
 | typescript-eslint | 8.77.0 | MIT | <https://typescript-eslint.io/packages/typescript-eslint/> |
+| ufo | 1.6.4 | MIT | <https://github.com/unjs/ufo#readme> |
+| uhyphen | 0.2.0 | ISC | <https://github.com/WebReflection/uhyphen#readme> |
 | unbox-primitive | 1.1.0 | MIT | <https://github.com/ljharb/unbox-primitive#readme> |
+| unimport | 6.5.0 | MIT | <https://github.com/unjs/unimport#readme> |
+| unplugin | 3.8.0 | MIT | <https://unplugin.unjs.io> |
+| unplugin-utils | 0.3.2 | MIT | <https://github.com/sxzz/unplugin-utils#readme> |
 | unrs-resolver | 1.13.0 | MIT | <https://github.com/unrs/unrs-resolver> |
 | uri-js | 4.4.1 | BSD-2-Clause | <https://github.com/garycourt/uri-js> |
+| webpack-virtual-modules | 0.6.2 | MIT | <https://github.com/sysgears/webpack-virtual-modules#readme> |
 | which-boxed-primitive | 1.1.1 | MIT | <https://github.com/inspect-js/which-boxed-primitive#readme> |
 | which-builtin-type | 1.2.1 | MIT | <https://github.com/inspect-js/which-builtin-type#readme> |
 | which-collection | 1.0.2 | MIT | <https://github.com/inspect-js/which-collection#readme> |
 | which-typed-array | 1.1.24 | MIT | <https://github.com/inspect-js/which-typed-array#readme> |
 | word-wrap | 1.2.5 | MIT | <https://github.com/jonschlinkert/word-wrap> |
+| wrap-ansi | 7.0.0 | MIT | <https://github.com/chalk/wrap-ansi#readme> |
+| wxt | 0.21.5 | MIT | <https://wxt.dev> |
+| y18n | 5.0.8 | ISC | <https://github.com/yargs/y18n> |
+| yargs | 17.7.3 | MIT | <https://yargs.js.org/> |
+| yargs-parser | 21.1.1 | ISC | <https://github.com/yargs/yargs-parser#readme> |
 | yocto-queue | 0.1.0 | MIT | <https://github.com/sindresorhus/yocto-queue#readme> |
 | zod-validation-error | 4.0.2 | MIT | <https://github.com/causaly/zod-validation-error#readme> |
 

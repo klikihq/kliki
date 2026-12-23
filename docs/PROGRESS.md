@@ -2,6 +2,18 @@
 
 Read this first when continuing in a new session. The spec is `PROMPT.md`.
 
+## Needs Bhavin
+
+Things only the owner can do. Nothing here blocks the build.
+
+- [ ] **Try the recorder in your own Chrome (and Edge).** Load it as described in `docs/extension.md`.
+      Automated tests can't click Chrome's own permission windows or the toolbar button, so please check:
+      Connect, the "other sites and new tabs" permission question, and the Alt+Shift+S shortcut.
+- [ ] **Run `pnpm db:deploy` on your own dev database.** Phases 2 onwards add tables, and I never touch
+      `demos`. Then restart `pnpm dev`.
+- [ ] **Chrome Web Store and Edge Add-ons accounts**, if you want people to install the recorder from a
+      store. Until then it is loaded as an unpacked extension.
+
 ## Approved plan (2026-12-23)
 
 Phase order: 0, 1, 2, 3, **3.5 (prompt-based recording, moved from Phase 9 at the owner's request)**,
@@ -18,7 +30,7 @@ Packages beyond the spec's list: `packages/brand`, `packages/i18n`. Planned for 
 `packages/netguard` (Phase 3.5 network rules), `apps/sample-app` (recording tests).
 `packages/config` was dropped: shared settings live in the root `tsconfig.base.json` and `eslint.config.mjs`.
 
-## Phase 0: foundation — done 2026-12-23, waiting for review
+## Phase 0: foundation — done 2026-12-23, approved
 
 - [x] Logo: six options drawn (`docs/brand/logo-options/`); owner chose **C, Frame**.
 - [x] Brand config in `packages/brand/src/brand.ts`; assets generated (SVG, one-colour, app icons, extension icons 16/32/48/128). Rename guide: `docs/brand.md`.
@@ -48,7 +60,7 @@ Packages beyond the spec's list: `packages/brand`, `packages/i18n`. Planned for 
 - Real S3, real SMTP delivery and real Google sign-in haven't been tried.
 - No file upload/download route yet (nothing uses files until Phase 1).
 
-## Phase 1: screenshot demos — done 2026-12-23, waiting for review
+## Phase 1: screenshot demos — done 2026-12-23, approved
 
 - [x] Upload screenshots (drop, paste, choose). The real type, size and dimensions are checked, SVG is refused, files are re-encoded, and the server picks the file names. Resized copies are made for the player.
 - [x] Editor on a Yjs document (one computer for now): step list with drag and keyboard reorder, multi-select, copy and paste between demos in a workspace, undo/redo per gesture, shortcuts (`?`).
@@ -82,3 +94,75 @@ Packages beyond the spec's list: `packages/brand`, `packages/i18n`. Planned for 
 - First GitHub CI run (2026-12-24) found two CI setup mistakes and one real bug: the preview's sign-in redirect used the internal address behind Docker. All fixed; CI is green.
 - The editor is made for a computer; on a phone it works but isn't comfortable.
 - The close button label in the embed script's pop-up is English only.
+
+### After approval
+
+- Moving between steps no longer flashes: the player keeps the current step until the next image is ready.
+
+## Phases 2, 3 and 3.5: working agreement
+
+The owner approved Phase 1 and asked for Phases 2, 3 and 3.5 to be built one after the other without
+waiting for approval in between. Each phase: plan here, build, run every check, update this file,
+commit, push, wait for green CI, continue. Everything else in `PROMPT.md` still applies.
+
+## Phase 2: browser recorder — done 2026-12-23
+
+- [x] Extension for Chrome and Edge (`apps/extension`, guide in `docs/extension.md`): connect, record, pause, undo, hide parts, finish, cancel, save the screen with a shortcut.
+- [x] A picture from before each click, a hotspot from the clicked element, and a suggested caption.
+- [x] Works across page loads, single-page apps, shadow DOM, dialogs, embedded pages from other sites and new tabs.
+- [x] Private text hidden in the page before each picture: fields, emails, phone numbers, repeated typed text, picked parts.
+- [x] Steps are kept on the computer until uploaded. A crash or lost connection loses nothing.
+- [x] Server: approval page, revocable recorders, recording-only tokens. Each server offers the matching extension as a download.
+
+**"Done when" result: met.** `e2e/tests/recorder.spec.ts` records ten steps on each of three different
+web apps with the real extension in real Chromium. All 30 steps have the right picture, caption and
+hotspot. None of the typed values is in the draft, any database table, the editor document, or the
+extension's own storage. A separate test compares pictures of two pages whose private values differ:
+fields, emails, phone numbers, SVG text, closed shadow DOM and picked parts are identical to the pixel.
+
+### Found and fixed by those tests
+
+- A click in an embedded page could lose its position if the step was saved first.
+- A picture taken while the page was still changing could count as current without a warning.
+- Blurred text still left a faint trace, so hidden parts are now fully invisible in pictures.
+
+### Not done or not verified in Phase 2
+
+- The three web apps are small ones made for the tests, not public products.
+- The test build starts with access to all sites. The normal build's permission question, toolbar
+  button and "record this page too" need a person: see "Needs Bhavin".
+- Not tried in Edge.
+- HTML capture isn't built (a later phase), so the recorder doesn't mention it.
+- Text drawn on a `<canvas>`, in images or in videos can't be recognised. The guide says so.
+- Playwright's imitation of a high-resolution screen stops clicks reaching other sites' embedded pages.
+  Real 1x, 1.5x and 2x scales work, so the tests use a real 2x scale.
+
+### Plan
+
+1. `packages/schema`: the recorded-step format shared by extension, server and (Phase 3.5) worker.
+2. `packages/capture`: naming elements, caption suggestions, hotspot from an element's box, masking.
+   Used by the extension now and by prompt-based recording later.
+3. Server: `RecordingDevice` (revocable token, stored as a hash, recording only), `Recording` and
+   `RecordingStep`; `/api/recorder/*`; the approval page; a page listing connected recorders.
+4. `apps/extension` (WXT, Manifest V3): connect, start, on-page control, capture queue, masking, pick
+   parts to hide, IndexedDB recovery, upload with retry.
+5. Tests: three different web apps in `e2e/`, ten steps on each in a real Chromium with the real
+   extension, checked against the stored images and data. Search everything stored for typed values.
+
+### Risks
+
+- **"The screen before the click."** Chrome's capture is slow and limited to 2 a second, so capturing
+  on click is too late. The recorder captures whenever the page settles, and a click uses the newest
+  settled picture. If the page changed since, the step is kept and marked "check this picture".
+- **Typed values in pictures.** Fields show dots while recording, so the text is never in a picture.
+- **Permissions.** `activeTab` ends when the tab moves to another site. Following to other sites and
+  new tabs needs an optional permission, asked for only when that option is ticked.
+
+### Decisions
+
+- Sign-in uses `chrome.identity.launchWebAuthFlow` with a one-time code and PKCE. The code can only
+  reach the extension that asked, so a forwarded approval link is useless to anyone else.
+- `/api/recorder/*` accepts the bearer token only, never cookies.
+- A step's element label, role, page title and window size are kept on the server with the recording.
+  They are not part of the demo format, so they never appear in links or exported files.
+- Page addresses are not stored: they often hold tokens and ids.

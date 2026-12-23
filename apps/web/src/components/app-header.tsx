@@ -12,6 +12,7 @@ import {
   MenuSeparator,
   MenuTrigger,
   PlusIcon,
+  RecordIcon,
   SignOutIcon,
 } from '@kliki/ui';
 import Link from 'next/link';
@@ -108,6 +109,10 @@ export function AppHeader({ current, workspaces, user, showSettings }: Props) {
                 <span className="block">{user.email}</span>
               </MenuLabel>
               <MenuSeparator />
+              <MenuItem onSelect={() => router.push('/recorders')}>
+                <RecordIcon />
+                {t('nav.recorder')}
+              </MenuItem>
               <MenuItem onSelect={signOut}>
                 <SignOutIcon />
                 {t('common.signOut')}

@@ -18,6 +18,7 @@ export {
   MoreIcon,
   PlayIcon,
   PlusIcon,
+  RecordIcon,
   RedoIcon,
   SignOutIcon,
   TrashIcon,

@@ -10,6 +10,10 @@ On your workspace's page, choose **New demo**. You need to be an editor, admin o
 To bring in a demo someone exported, choose **Import file** and pick the `.html` file. It becomes a
 new draft in your workspace and takes your workspace's theme.
 
+**The quickest way is to record.** With the [browser recorder](extension.md) you click through your
+product and get a draft with a picture, hotspot and caption for each click. The rest of this page
+works the same for recorded demos.
+
 ## 2. Add screenshots
 
 Drop images onto the editor, paste one from the clipboard, or choose **Add screenshots**. PNG,

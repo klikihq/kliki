@@ -4,8 +4,12 @@
 
 ---
 
-**Status: early development.** Accounts, workspaces, roles and invites work. Recording and editing
-demos come in the next phases; see [docs/PROGRESS.md](docs/PROGRESS.md).
+**Status: early development.** Working today; what's next is in [docs/PROGRESS.md](docs/PROGRESS.md).
+
+- Record your product with a [Chrome and Edge extension](docs/extension.md). What you type is never recorded.
+- Or upload screenshots, then [edit](docs/guide.md): hotspots, captions, blur, themes.
+- Publish as a link, embed it, or download one HTML file that works offline.
+- Workspaces with roles and invites.
 
 ## Run it
 
@@ -36,7 +40,7 @@ pnpm dev                    # http://localhost:3000
 | `pnpm build:web && pnpm test:e2e`                  | Browser tests against the built app (uses the `_e2e` database)    |
 | `pnpm run licenses`                                | Checks dependency licences and rewrites `THIRD_PARTY_LICENSES.md` |
 
-Layout: `apps/web` (Next.js app), `packages/*` (brand, db, doc, i18n, player, schema, storage, ui), `e2e`
+Layout: `apps/web` (Next.js app), `apps/extension` (browser recorder), `packages/*` (brand, capture, db, doc, i18n, player, schema, storage, ui), `e2e`
 (Playwright), `docker` (image and migrations).
 
 ## Privacy

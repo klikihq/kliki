@@ -1,0 +1,594 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+  chromium,
+  expect,
+  test,
+  type BrowserContext,
+  type Page,
+  type Worker,
+} from '@playwright/test';
+import { markColour } from '../apps/page';
+import { startApps } from '../apps/server';
+import { admin, loadStory, signIn } from './helpers';
+
+/**
+ * The real extension in a real Chromium, against three different web apps.
+ * Only two things differ from what people install: this build starts with
+ * access to every site (tests can't press Chrome's permission buttons), and
+ * the popup is opened as a tab.
+ */
+
+const EXTENSION = fileURLToPath(new URL('../../apps/extension/.output/e2e', import.meta.url));
+// Slow on purpose: they pause before each click, as people do.
+test.describe.configure({ mode: 'serial', timeout: 90_000 });
+
+let context: BrowserContext;
+let worker: Worker;
+let profile: string;
+let apps: Awaited<ReturnType<typeof startApps>>;
+let extensionId: string;
+const base = () => test.info().project.use.baseURL!;
+
+async function launch() {
+  context = await chromium.launchPersistentContext(profile, {
+    channel: 'chromium',
+    // A real high-resolution screen. With Playwright's imitation of one, Chromium
+    // doesn't pass clicks on to embedded pages from other sites.
+    viewport: null,
+    deviceScaleFactor: undefined,
+    args: [
+      '--force-device-scale-factor=2',
+      '--window-size=1100,900',
+      `--disable-extensions-except=${EXTENSION}`,
+      `--load-extension=${EXTENSION}`,
+    ],
+  });
+  worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'));
+  extensionId = new URL(worker.url()).host;
+}
+
+test.beforeAll(async () => {
+  apps = await startApps();
+  profile = mkdtempSync(join(tmpdir(), 'recorder-'));
+  await launch();
+});
+test.afterAll(async () => {
+  await context?.close();
+  apps?.stop();
+  if (profile) rmSync(profile, { recursive: true, force: true });
+});
+
+type Stored = {
+  id: string;
+  index: number;
+  label: string;
+  caption: string;
+  pageTitle: string;
+  uncertain: boolean;
+  click: { x: number; y: number } | null;
+};
+
+/** Steps saved on this computer so far. */
+function storedSteps(page: Page): Promise<Stored[]> {
+  return page.evaluate(
+    () =>
+      new Promise((resolve, reject) => {
+        const open = indexedDB.open('recorder');
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const get = open.result.transaction('steps').objectStore('steps').getAll();
+          get.onsuccess = () => {
+            open.result.close();
+            resolve((get.result as Stored[]).sort((a, b) => a.index - b.index));
+          };
+        };
+      }),
+  );
+}
+
+async function popup(tab?: Page): Promise<Page> {
+  let query = '';
+  if (tab) {
+    await tab.bringToFront();
+    const id = await worker.evaluate(
+      async () => (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0]?.id,
+    );
+    query = `?tab=${id}`;
+  }
+  const page = await context.newPage();
+  await page.goto(`chrome-extension://${extensionId}/popup.html${query}`);
+  return page;
+}
+
+async function startRecording(app: Page, options: { typed?: boolean } = {}) {
+  const pop = await popup(app);
+  await pop.getByLabel('Keep recording on other sites and in new tabs').check();
+  await pop
+    .getByLabel('Hide what I type wherever pages repeat it')
+    .setChecked(options.typed ?? true);
+  await pop.getByRole('button', { name: 'Start recording' }).click();
+  await expect.poll(() => count()).toBe(0);
+  if (!pop.isClosed()) await pop.close();
+  await app.bringToFront();
+  await settle(app);
+}
+
+const active = () =>
+  worker.evaluate(
+    async () =>
+      (await chrome.storage.session.get('active'))['active'] as
+        { count: number; typed: string[] } | undefined,
+  );
+const count = async () => (await active())?.count;
+
+/** People look at a page before they click; so do these tests. */
+const settle = (page: Page) => page.waitForTimeout(900);
+
+const state = (page: Page) => page.locator('#mark').getAttribute('data-n').then(Number);
+
+type Done = { state: number; caption: string; x: number; y: number };
+
+/** Clicks the middle of something, and notes what the step should show. */
+function recorder(done: Done[]) {
+  return async (page: Page, target: ReturnType<Page['locator']>, caption: string) => {
+    await settle(page);
+    const box = (await target.boundingBox())!;
+    const size = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }));
+    const x = box.x + Math.min(box.width / 2, 40);
+    const y = box.y + box.height / 2;
+    done.push({
+      state: await state(page),
+      caption,
+      x: (x / size.width) * 100,
+      y: (y / size.height) * 100,
+    });
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.waitForTimeout(60);
+    await page.mouse.up();
+    await expect.poll(count, { message: `step ${done.length}: ${caption}` }).toBe(done.length);
+  };
+}
+
+async function finish(): Promise<{ page: Page; url: string }> {
+  const opened = context.waitForEvent('page', (p) => p.url().includes('upload.html'));
+  const pop = await popup();
+  await pop.getByRole('button', { name: 'Finish' }).click();
+  const page = await opened;
+  await page.waitForURL(/\/w\/[0-9a-f-]{36}\/demos\/[0-9a-f-]{36}$/, { timeout: 60_000 });
+  if (!pop.isClosed()) await pop.close();
+  return { page, url: page.url() };
+}
+
+type PlayerData = {
+  steps: {
+    image: { src: string; width: number; height: number };
+    caption: string;
+    hotspot: { x: number; y: number; w: number; h: number } | null;
+  }[];
+};
+
+/** The new draft exactly as the server stored it, with one pixel from each picture. */
+async function readDraft(page: Page, url: string) {
+  await page.goto(`${url}/preview`);
+  const json = await page.locator('#demo-player-data').textContent();
+  const data = JSON.parse(json!) as PlayerData;
+  // Fetched outside the page: the player's own rules don't let its scripts fetch anything.
+  const pictures = await Promise.all(
+    data.steps.map(async (s) => {
+      const response = await page.request.get(new URL(s.image.src, url).href);
+      expect(response.ok()).toBe(true);
+      return (await response.body()).toString('base64');
+    }),
+  );
+  const colours = await page.evaluate(
+    async (sources) =>
+      Promise.all(
+        sources.map(async (source) => {
+          const bytes = Uint8Array.from(atob(source), (c) => c.charCodeAt(0));
+          const image = await createImageBitmap(new Blob([bytes]));
+          const canvas = new OffscreenCanvas(image.width, image.height);
+          const c = canvas.getContext('2d')!;
+          c.drawImage(image, 0, 0);
+          const at = (x: number, y: number) => [...c.getImageData(x, y, 1, 1).data].slice(0, 3);
+          return {
+            mark: at(Math.round(image.width * 0.98), Math.round(image.height * 0.03)),
+            // Where our own control sits while recording.
+            corner: at(Math.round(image.width * 0.03), Math.round(image.height * 0.94)),
+          };
+        }),
+      ),
+    pictures,
+  );
+  return { json: json!, steps: data.steps.map((s, i) => ({ ...s, ...colours[i]! })) };
+}
+
+const near = (a: readonly number[], b: readonly number[]) =>
+  a.every((v, i) => Math.abs(v - b[i]!) <= 7);
+const stateOf = (colour: number[]) =>
+  Array.from({ length: 11 }, (_, n) => n).find((n) => near(colour, markColour(n))) ?? -1;
+
+function checkSteps(steps: Awaited<ReturnType<typeof readDraft>>['steps'], done: Done[]) {
+  expect(steps.map((s) => s.caption)).toEqual(done.map((d) => d.caption));
+  // Each picture shows the state before its click, and never our control.
+  expect(steps.map((s) => stateOf(s.mark))).toEqual(done.map((d) => d.state));
+  for (const s of steps) expect(near(s.corner, [23, 22, 28])).toBe(false);
+  steps.forEach((s, i) => {
+    const h = s.hotspot!;
+    const { x, y } = done[i]!;
+    expect(x, `step ${i + 1}`).toBeGreaterThanOrEqual(h.x - 0.3);
+    expect(x, `step ${i + 1}`).toBeLessThanOrEqual(h.x + h.w + 0.3);
+    expect(y, `step ${i + 1}`).toBeGreaterThanOrEqual(h.y - 0.3);
+    expect(y, `step ${i + 1}`).toBeLessThanOrEqual(h.y + h.h + 0.3);
+    expect(h.w * h.h).toBeLessThan(2500);
+  });
+}
+
+/** Every value in the test database that isn't a picture. Not possible against a remote server. */
+async function wholeDatabase(): Promise<string | null> {
+  if (process.env.E2E_BASE_URL || !process.env.E2E_DATABASE_URL) return null;
+  const { default: pg } = await import('pg');
+  const client = new pg.Client({ connectionString: process.env.E2E_DATABASE_URL });
+  await client.connect();
+  try {
+    const { rows } = await client.query<{ name: string }>(
+      `SELECT format('%I.%I', table_schema, table_name) AS name FROM information_schema.tables
+       WHERE table_type = 'BASE TABLE' AND table_schema IN ('public', 'jobs')`,
+    );
+    let out = '';
+    for (const { name } of rows) {
+      const { rows: found } = await client.query<{ row: string }>(
+        `SELECT row_to_json(t)::text AS row FROM ${name} t`,
+      );
+      out += found.map((r) => r.row).join('\n');
+      // Binary columns are printed as hex above; read the editor documents as text too.
+      if (name === 'public."CollabDocument"') {
+        const docs = await client.query<{ state: Buffer }>('SELECT state FROM "CollabDocument"');
+        out += docs.rows.map((r) => r.state.toString('latin1')).join('\n');
+      }
+    }
+    return out;
+  } finally {
+    await client.end();
+  }
+}
+
+/** Fails if anything typed is in the draft, the saved steps, the database or the extension's storage. */
+async function expectNowhere(typed: string[], places: (string | null)[]) {
+  const local = await worker.evaluate(async () => JSON.stringify(await chrome.storage.local.get()));
+  for (const place of [...places, local, await wholeDatabase()])
+    for (const value of typed)
+      expect(place?.toLowerCase() ?? '').not.toContain(value.toLowerCase());
+}
+
+test('connects through the approval page', async () => {
+  const pop = await popup();
+  await pop.getByLabel('Server address').fill('http://example.com');
+  await pop.getByRole('button', { name: 'Connect' }).click();
+  await expect(pop.getByRole('alert')).toContainText('starts with https://');
+
+  const approval = context.waitForEvent('page', (p) => !p.url().startsWith('chrome-extension'));
+  await pop.getByLabel('Server address').fill(base());
+  await pop.getByRole('button', { name: 'Connect' }).click();
+  const page = await approval;
+  // Signed out: sign in first, then approve.
+  await page.getByLabel('Email').fill(admin.email);
+  await page.getByLabel('Password').fill(admin.password);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByRole('heading', { name: 'Connect the recorder?' })).toBeVisible();
+  await page.getByRole('button', { name: 'Connect' }).click();
+  await expect(pop.getByLabel('Workspace')).toBeVisible();
+  await expect(pop.getByRole('button', { name: 'Start recording' })).toBeVisible();
+  await pop.close();
+});
+
+test('ten steps in an app made of separate pages', async () => {
+  const page = await context.newPage();
+  await page.goto(apps.hosts['desk']!);
+  await startRecording(page);
+  const done: Done[] = [];
+  const click = recorder(done);
+  const typed = ['ada.agent@desk.example', 'hunter2-Swordfish', 'Unplug it and stand well back'];
+
+  await click(page, page.getByRole('link', { name: 'Sign in' }), 'Click Sign in.');
+  await click(page, page.getByLabel('Work email'), 'Click the Work email field.');
+  await page.keyboard.type(typed[0]!);
+  await click(page, page.getByLabel('Password'), 'Click the Password field.');
+  await page.keyboard.type(typed[1]!);
+  await click(page, page.getByRole('button', { name: 'Continue' }), 'Click Continue.');
+  await click(page, page.getByRole('link', { name: 'Printer' }), 'Click Printer is on fire.');
+  await click(page, page.getByLabel('Your reply'), 'Click the Your reply field.');
+  await page.keyboard.type(typed[2]!);
+  await click(page, page.getByRole('checkbox'), 'Select Close the ticket.');
+  await click(page, page.getByRole('button', { name: 'Send reply' }), 'Click Send reply.');
+  // This link's text is what was typed, so its name must be hidden.
+  await click(page, page.locator('p a'), 'Click •••.');
+  await click(page, page.getByRole('link', { name: 'Reports' }), 'Click Reports.');
+  expect(done).toHaveLength(10);
+
+  const saved = JSON.stringify(await storedStepsFromExtension());
+  const { page: editor, url } = await finish();
+  const draft = await readDraft(editor, url);
+  checkSteps(draft.steps, done);
+  await expectNowhere(typed, [saved, draft.json]);
+  await page.close();
+  await editor.close();
+});
+
+test('ten steps in a single-page app with shadow DOM, a dialog and a menu', async () => {
+  const page = await context.newPage();
+  await page.goto(apps.hosts['board']!);
+  await startRecording(page);
+  const done: Done[] = [];
+  const click = recorder(done);
+  const typed = ['Moonbase rollout', 'Order the good biscuits'];
+
+  await click(page, page.getByRole('button', { name: 'New board' }), 'Click New board.');
+  await click(page, page.getByLabel('Board name'), 'Click the Board name field.');
+  await page.keyboard.type(typed[0]!);
+  await click(page, page.getByRole('button', { name: 'Create board' }), 'Click Create board.');
+  await click(page, page.getByRole('button', { name: 'Add a task' }), 'Click Add a task.');
+  await click(page, page.getByLabel('Task name'), 'Click the Task name field.');
+  await page.keyboard.type(typed[1]!);
+  await click(page, page.getByRole('tab', { name: 'People' }), 'Open the People tab.');
+  await click(page, page.getByRole('checkbox'), 'Select Notify everyone.');
+  // The menu opens as the button goes down; the picture must still show it closed.
+  await click(page, page.getByRole('button', { name: 'More' }), 'Click More.');
+  await click(page, page.getByRole('menuitem'), 'Click Archive done tasks.');
+  await click(page, page.getByRole('tab', { name: 'Tasks' }), 'Open the Tasks tab.');
+  expect(done).toHaveLength(10);
+
+  const saved = JSON.stringify(await storedStepsFromExtension());
+  const { page: editor, url } = await finish();
+  const draft = await readDraft(editor, url);
+  checkSteps(draft.steps, done);
+  await expectNowhere(typed, [saved, draft.json]);
+  await page.close();
+  await editor.close();
+});
+
+test('ten steps in a shop with scrolling, a new tab and a card form from another site', async () => {
+  const page = await context.newPage();
+  await page.goto(apps.hosts['shop']!);
+  await startRecording(page);
+  const done: Done[] = [];
+  const click = recorder(done);
+  const typed = ['4242 4242 4242 4242', 'SPRINGTIME'];
+
+  await click(page, page.getByLabel('Sort by'), 'Open the Sort by list.');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: 'Show more lamps' }).scrollIntoViewIfNeeded();
+  await click(page, page.getByRole('button', { name: 'Show more' }), 'Click Show more lamps.');
+  const opened = context.waitForEvent('page');
+  await click(page, page.getByRole('link', { name: 'Desk lamp' }), 'Click Desk lamp.');
+  const lamp = await opened;
+  await lamp.waitForLoadState();
+  await click(lamp, lamp.getByRole('radio'), 'Select Yellow.');
+  await click(lamp, lamp.getByRole('button', { name: 'Add' }), 'Click Add to basket.');
+  await click(lamp, lamp.getByRole('link', { name: 'Checkout' }), 'Click Checkout.');
+  const card = lamp.frameLocator('iframe');
+  await click(lamp, card.getByLabel('Card number'), 'Click the Card number field.');
+  await lamp.keyboard.type(typed[0]!);
+  await click(lamp, card.getByRole('button', { name: 'Save card' }), 'Click Save card.');
+  await click(lamp, lamp.getByLabel('Voucher'), 'Click the Voucher field.');
+  await lamp.keyboard.type(typed[1]!);
+  await click(lamp, lamp.getByRole('button', { name: 'Review' }), 'Click Review order.');
+  expect(done).toHaveLength(10);
+
+  const saved = JSON.stringify(await storedStepsFromExtension());
+  const { page: editor, url } = await finish();
+  const draft = await readDraft(editor, url);
+  checkSteps(draft.steps, done);
+  await expectNowhere([...typed, '4242424242424242'], [saved, draft.json]);
+  await page.close();
+  await lamp.close();
+  await editor.close();
+});
+
+/** Reads the saved steps through one of the extension's own pages. */
+async function storedStepsFromExtension() {
+  const page = await context.newPage();
+  await page.goto(`chrome-extension://${extensionId}/upload.html`);
+  const steps = await storedSteps(page);
+  await page.close();
+  return steps;
+}
+
+test('private details look the same whatever they say', async () => {
+  const page = await context.newPage();
+  await page.goto(`${apps.hosts['masks']}/?v=a`);
+  await startRecording(page);
+  // Pick a part to hide, as a person would.
+  await page.mouse.move(400, 300);
+  const pop = await popup();
+  await pop.evaluate(() => chrome.runtime.sendMessage({ t: 'control', action: 'pick' }));
+  await pop.close();
+  await page.bringToFront();
+  await page.locator('#picked p').click();
+  await page.keyboard.press('Escape');
+  await settle(page);
+  const areas = [
+    'text',
+    'password',
+    'number',
+    'date',
+    'area',
+    'editable',
+    'email',
+    'phone',
+    'shadow',
+    'svg',
+    'picked',
+    'visible',
+  ];
+  const shot = async () => {
+    await worker.evaluate(() =>
+      (globalThis as unknown as { captureNow(): Promise<void> }).captureNow(),
+    );
+    const boxes = await Promise.all(
+      areas.map(async (id) => (await page.locator(`#${id}`).boundingBox())!),
+    );
+    const reader = await context.newPage();
+    await reader.goto(`chrome-extension://${extensionId}/upload.html`);
+    const sums = await reader.evaluate(
+      async ({ boxes, width }) => {
+        const steps = await new Promise<{ index: number; image: Blob }[]>((resolve) => {
+          const open = indexedDB.open('recorder');
+          open.onsuccess = () => {
+            const get = open.result.transaction('steps').objectStore('steps').getAll();
+            get.onsuccess = () => {
+              open.result.close();
+              resolve(get.result);
+            };
+          };
+        });
+        const image = await createImageBitmap(steps.sort((a, b) => b.index - a.index)[0]!.image);
+        const canvas = new OffscreenCanvas(image.width, image.height);
+        const c = canvas.getContext('2d')!;
+        c.drawImage(image, 0, 0);
+        const scale = image.width / width;
+        return Promise.all(
+          boxes.map(async (b) => {
+            const data = c.getImageData(
+              b.x * scale,
+              b.y * scale,
+              b.width * scale,
+              b.height * scale,
+            ).data;
+            const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', data));
+            return [...hash.slice(0, 8)].join('-');
+          }),
+        );
+      },
+      { boxes, width: await page.evaluate(() => innerWidth) },
+    );
+    await reader.close();
+    await page.bringToFront();
+    return Object.fromEntries(areas.map((id, i) => [id, sums[i]!]));
+  };
+  const a = await shot();
+  await page.goto(`${apps.hosts['masks']}/?v=b`);
+  await settle(page);
+  const b = await shot();
+  for (const id of areas.filter((x) => x !== 'visible')) expect(b[id], id).toBe(a[id]);
+  // The comparison does notice text that isn't hidden.
+  expect(b['visible']).not.toBe(a['visible']);
+  await cancel();
+  await page.close();
+});
+
+async function cancel() {
+  const pop = await popup();
+  await pop.getByRole('button', { name: 'Delete recording' }).click();
+  await expect(pop.getByRole('button', { name: 'Start recording' })).toBeVisible();
+  await pop.close();
+  expect(await storedStepsFromExtension()).toEqual([]);
+}
+
+test('pause, undo, quick clicks and hover menus', async () => {
+  const page = await context.newPage();
+  await page.goto(apps.hosts['shop']!);
+  await startRecording(page);
+  const control = async (name: string) => {
+    const pop = await popup();
+    await pop.getByRole('button', { name }).click();
+    await expect(pop.getByRole('status')).toBeVisible();
+    await pop.close();
+    await page.bringToFront();
+  };
+  // A hover menu, saved without a click.
+  await page.locator('#nav').hover();
+  await expect(page.locator('#sub')).toBeVisible();
+  await worker.evaluate(() =>
+    (globalThis as unknown as { captureNow(): Promise<void> }).captureNow(),
+  );
+  await expect.poll(count).toBe(1);
+  await expect(page.locator('#sub')).toBeVisible();
+
+  await control('Pause');
+  await page.getByText('Scroll down').click();
+  await page.waitForTimeout(500);
+  expect(await count()).toBe(1);
+  await control('Resume');
+
+  // Faster than the browser can take pictures: every click is kept, doubtful ones are marked.
+  await page.getByRole('button', { name: 'Show more lamps' }).scrollIntoViewIfNeeded();
+  const more = page.getByRole('button', { name: 'Show more lamps' });
+  for (let i = 0; i < 4; i++) {
+    await more.click();
+    await page.evaluate((n) => (document.title = `Shop ${n}`), i);
+    await page.evaluate(
+      (n) => document.querySelector('#more')!.setAttribute('data-x', String(n)),
+      i,
+    );
+  }
+  await expect.poll(count).toBe(5);
+  await expect
+    .poll(async () => (await storedStepsFromExtension()).some((s) => s.uncertain))
+    .toBe(true);
+  await page.bringToFront();
+
+  await control('Undo step');
+  await expect.poll(count).toBe(4);
+  await cancel();
+  await page.close();
+});
+
+test('a crash loses nothing, and the upload waits for the connection', async () => {
+  let page = await context.newPage();
+  await page.goto(apps.hosts['desk']!);
+  await startRecording(page);
+  const click = recorder([]);
+  await click(page, page.getByRole('link', { name: 'Sign in' }), '');
+  // The browser goes away without warning.
+  await context.close();
+  await launch();
+  const pop = await popup();
+  await expect(pop.getByText('Unfinished recording: 1 steps')).toBeVisible();
+
+  // The server can't be reached at first.
+  let failures = 0;
+  await context.route('**/api/recorder/recordings', (route) =>
+    failures++ < 2 ? route.abort('connectionrefused') : route.continue(),
+  );
+  const opened = context.waitForEvent('page');
+  await pop.getByRole('button', { name: 'Upload' }).click();
+  page = await opened;
+  await expect(page.getByText("Can't reach the server.", { exact: false })).toBeVisible();
+  await page.waitForURL(/\/demos\/[0-9a-f-]{36}$/, { timeout: 30_000 });
+  expect(failures).toBeGreaterThan(2);
+  await expect(page.getByRole('listbox', { name: 'Steps' }).getByRole('option')).toHaveCount(2);
+  await pop.reload();
+  await expect(pop.getByText('Unfinished recording')).toHaveCount(0);
+  await pop.close();
+});
+
+test('disconnecting from the website stops the recorder', async () => {
+  const page = await context.newPage();
+  await page.goto(`${base()}/recorders`);
+  if (page.url().includes('/sign-in')) {
+    await signIn(page, admin.email, admin.password);
+    await page.goto(`${base()}/recorders`);
+  }
+  // The recorder people download is the one built with this server.
+  await expect(page.getByRole('link', { name: 'Download the recorder' })).toBeVisible();
+  const file = await page.request.get(`${base()}/recorders/download`);
+  expect((await file.body()).subarray(0, 2).toString()).toBe('PK');
+  await page.getByRole('button', { name: /^Disconnect Chrome on/ }).click();
+  await expect(page.getByText('No recorder is connected to your account.')).toBeVisible();
+  const pop = await popup();
+  await expect(pop.getByRole('alert')).toContainText('disconnected from your account');
+  await pop.close();
+
+  // The API refuses calls without a token, even from someone signed in.
+  const { workspaceId } = loadStory();
+  const response = await page.request.post(`${base()}/api/recorder/recordings`, {
+    data: { id: crypto.randomUUID(), workspaceId, title: '' },
+  });
+  expect(response.status()).toBe(401);
+  await page.close();
+});

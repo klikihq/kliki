@@ -14,3 +14,6 @@ e2e/.data
 .git
 docs/brand/logo-options
 **/dist
+**/.output
+**/.wxt
+**/.generated-public

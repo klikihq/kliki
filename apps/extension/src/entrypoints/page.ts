@@ -1,0 +1,496 @@
+import { scrub } from '@kliki/capture';
+import { interactiveTarget, isTextField, nameOf, roleOf, shorten } from '@kliki/capture/dom';
+import { defineUnlistedScript } from 'wxt/utils/define-unlisted-script';
+import { isOurAttribute, markFrame, Masks, selectorFor } from '../lib/masks';
+import { Panel } from '../lib/panel';
+import type { PageState, Prepared, Press, ToBackground, ToPage } from '../lib/types';
+
+/**
+ * Runs in every page and embedded page of the recording. Hides private
+ * details, tells the background script when the page changes and settles, and
+ * describes each click. Only the outermost page shows the control.
+ */
+
+const QUIET = 250;
+/** Pages that never stop moving still get a picture this often. */
+const LONGEST = 1000;
+const MOVED = 10;
+
+type FrameMessage = {
+  recorder: string;
+  kind: 'here' | 'ask' | 'place';
+  id?: string;
+  click?: Press['click'];
+  box?: Press['box'];
+};
+
+export default defineUnlistedScript(() => {
+  const flag = '__demoRecorderPage';
+  const own = globalThis as unknown as Record<string, (() => void) | undefined>;
+  if (own[flag]) return own[flag]?.();
+
+  const top = window.top === window;
+  const doc = crypto.randomUUID();
+  let running: ReturnType<typeof run> | null = null;
+
+  const send = async <T>(message: ToBackground): Promise<T | undefined> => {
+    try {
+      const reply = await chrome.runtime.sendMessage<
+        ToBackground,
+        { ok: boolean; value?: T } | undefined
+      >(message);
+      return reply?.ok ? reply.value : undefined;
+    } catch {
+      // The extension was updated or removed under us.
+      if (!chrome.runtime?.id) running?.stop();
+      return undefined;
+    }
+  };
+
+  const apply = (state: PageState | null | undefined) => {
+    if (!state) {
+      running?.stop();
+      running = null;
+    } else if (running) running.update(state);
+    else running = run(state);
+  };
+  const hello = () => void send<PageState | null>({ t: 'hello' }).then(apply);
+  own[flag] = () => {
+    if (!running) hello();
+  };
+
+  chrome.runtime.onMessage.addListener((message: ToPage, _sender, reply) => {
+    switch (message.t) {
+      case 'state':
+        apply(message.state);
+        return;
+      case 'prepare':
+        if (!running) return;
+        void running.prepare().then(reply);
+        return true;
+      case 'release':
+        reply(running?.release());
+        return;
+      case 'notice':
+        running?.notice(message.key);
+        return;
+      case 'pick':
+        running?.pick(message.on);
+        return;
+    }
+  });
+  // A page restored from the back button keeps its script but missed the news.
+  window.addEventListener('pageshow', (event) => {
+    if (event.persisted) hello();
+  });
+  hello();
+
+  // -------------------------------------------------------------------------
+
+  function run(first: PageState) {
+    let state = first;
+    const stop = new AbortController();
+    const on = { capture: true, passive: true, signal: stop.signal } as const;
+    const observer = new MutationObserver(onMutations);
+    const masks = new Masks(state.options, (root) =>
+      observer.observe(root, {
+        subtree: true,
+        childList: true,
+        characterData: true,
+        attributes: true,
+      }),
+    );
+    masks.update(state.options, state.typed, state.hidden);
+    const panel = top ? new Panel(state, (action) => void send({ t: 'control', action })) : null;
+
+    // ---- Changing and settling ----------------------------------------------
+    let dirtySince = 0;
+    /** When we last said so. Said again after each picture, or the picture would count as current. */
+    let reported = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+
+    function changed() {
+      if (document.visibilityState !== 'visible') return;
+      const now = Date.now();
+      dirtySince ||= now;
+      if (now - reported > 100) {
+        reported = now;
+        void send({ t: 'dirty' });
+      }
+      clearTimeout(timer);
+      timer = setTimeout(settled, Math.max(0, Math.min(QUIET, dirtySince + LONGEST - now)));
+    }
+    function settled() {
+      dirtySince = 0;
+      reported = 0;
+      masks.tidy();
+      void send({ t: 'settled' });
+    }
+
+    function onMutations(records: MutationRecord[]) {
+      const real = records.filter(
+        (r) => r.target !== panel?.host && !isOurAttribute(r.attributeName) && !onlyPanel(r),
+      );
+      if (!real.length) {
+        panel?.attach();
+        return;
+      }
+      for (const r of real) {
+        if (r.type === 'characterData') masks.scan(r.target);
+        for (const node of r.addedNodes) if (node !== panel?.host) masks.scan(node);
+      }
+      masks.keepStyles();
+      masks.hideParts();
+      checkFrames();
+      panel?.attach();
+      changed();
+    }
+    const onlyPanel = (r: MutationRecord) =>
+      r.type === 'childList' &&
+      !!panel &&
+      [...r.addedNodes, ...r.removedNodes].every((n) => n === panel.host);
+
+    for (const type of [
+      'scroll',
+      'input',
+      'load',
+      'transitionend',
+      'animationend',
+      'toggle',
+      'focusin',
+    ])
+      window.addEventListener(type, (e) => e.target !== panel?.host && changed(), on);
+    window.addEventListener('resize', changed, on);
+    document.addEventListener('visibilitychange', changed, on);
+
+    // ---- Typed text: remembered in memory only, to keep it out of the demo ----
+    const fields = new Set<Element>();
+    const secret = (el: Element) =>
+      el instanceof HTMLInputElement &&
+      (el.type === 'password' || /password|one-time-code|cc-/.test(el.autocomplete));
+    window.addEventListener(
+      'input',
+      (event) => {
+        const el = event.composedPath()[0];
+        if (el instanceof Element && isTextField(el) && !secret(el)) fields.add(el);
+      },
+      on,
+    );
+    /** Everything typed on this page so far. */
+    function typedHere(): string[] {
+      return [...fields].flatMap((el) =>
+        (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement
+          ? el.value
+          : (el as HTMLElement).innerText
+        )
+          .split('\n')
+          .map((line) => line.trim().slice(0, 200))
+          .filter((line) => line.length >= 3),
+      );
+    }
+    const shareTyped = () => {
+      const values = typedHere().filter((v) => !state.typed.includes(v));
+      if (values.length) void send({ t: 'typed', values });
+    };
+    for (const type of ['change', 'focusout', 'submit', 'pagehide'])
+      window.addEventListener(type, shareTyped, on);
+    const clean = (text: string) =>
+      scrub(text, { contacts: state.options.contacts, typed: [...state.typed, ...typedHere()] });
+
+    // ---- Clicks --------------------------------------------------------------
+    type Current = { id: string; x: number; y: number; at: number; el: Element; sent: boolean };
+    let current: Current | null = null;
+    let previous: Current | null = null;
+    let picking = false;
+
+    function press(event: MouseEvent, el: Element, x: number, y: number): Current {
+      const id = crypto.randomUUID();
+      const view = window.visualViewport;
+      const zoom = view?.scale ?? 1;
+      const across = (n: number) => (((n - (view?.offsetLeft ?? 0)) * zoom) / innerWidth) * 100;
+      const down = (n: number) => (((n - (view?.offsetTop ?? 0)) * zoom) / innerHeight) * 100;
+      const rect = el.getBoundingClientRect();
+      const place = top
+        ? inView({
+            click: { x: across(x), y: down(y) },
+            box: {
+              x: across(rect.left),
+              y: down(rect.top),
+              w: across(rect.right) - across(rect.left),
+              h: down(rect.bottom) - down(rect.top),
+            },
+          })
+        : { click: null, box: null };
+      shareTyped();
+      void send({
+        t: 'press',
+        press: {
+          id,
+          action: 'click',
+          ...place,
+          label: shorten(clean(nameOf(el))),
+          role: roleOf(el),
+        },
+      });
+      if (!top)
+        // Only the outer page knows where this frame sits, so positions go up through it.
+        toParent({
+          kind: 'place',
+          id,
+          click: { x, y },
+          box: { x: rect.left, y: rect.top, w: rect.width, h: rect.height },
+        });
+      return { id, x, y, at: event.timeStamp, el, sent: false };
+    }
+
+    function commit(c: Current) {
+      if (c.sent) return;
+      c.sent = true;
+      previous = c;
+      void send({ t: 'commit', id: c.id });
+    }
+
+    const ours = (event: Event) => event.composedPath().includes(panel?.host as EventTarget);
+
+    window.addEventListener(
+      'pointerdown',
+      (event) => {
+        if (ours(event) || picking || !event.isTrusted || event.button !== 0 || state.paused)
+          return;
+        const el = interactiveTarget(event.composedPath());
+        if (!el) return;
+        current = press(event, el, event.clientX, event.clientY);
+        // Its own list takes over the pointer, so no "up" follows.
+        if (el.tagName === 'SELECT') commit(current);
+      },
+      on,
+    );
+    window.addEventListener(
+      'pointerup',
+      (event) => {
+        if (!current || event.button !== 0) return;
+        if (Math.hypot(event.clientX - current.x, event.clientY - current.y) <= MOVED)
+          commit(current);
+        else current = null; // A drag or text selection.
+      },
+      on,
+    );
+    window.addEventListener('pointercancel', () => (current = null), on);
+    window.addEventListener(
+      'click',
+      (event) => {
+        if (ours(event) || picking || !event.isTrusted || state.paused) return;
+        if (current && event.timeStamp - current.at < 5000) {
+          commit(current);
+          current = null;
+          return;
+        }
+        // Browsers follow a click on a label with one on its field.
+        if (previous && event.timeStamp - previous.at < 700) return;
+        // A button pressed with the keyboard.
+        const el = interactiveTarget(event.composedPath());
+        if (!el) return;
+        const r = el.getBoundingClientRect();
+        commit(press(event, el, r.left + r.width / 2, r.top + r.height / 2));
+      },
+      on,
+    );
+    let last: Current | null = null;
+    window.addEventListener(
+      'pointerup',
+      () => {
+        if (previous && previous !== last) {
+          const [first, second] = [last, previous];
+          last = second;
+          if (first) lastPair = [first, second];
+        }
+      },
+      on,
+    );
+    let lastPair: [Current, Current] | null = null;
+    window.addEventListener(
+      'dblclick',
+      (event) => {
+        if (!lastPair || ours(event) || !event.isTrusted) return;
+        const [first, second] = lastPair;
+        // Two quick presses of a button are two steps; on anything else it's a double-click.
+        const control = /^(button|link|tab|checkbox|radio|switch|menuitem|textbox|combobox)/;
+        if (first.el !== second.el || control.test(roleOf(second.el))) return;
+        lastPair = null;
+        void send({ t: 'double', first: first.id, second: second.id });
+      },
+      on,
+    );
+
+    // ---- Embedded pages ------------------------------------------------------
+    function toParent(message: Omit<FrameMessage, 'recorder'>) {
+      window.parent.postMessage({ recorder: state.channel, ...message }, '*');
+    }
+    const framesIn = () => {
+      const found: HTMLIFrameElement[] = [];
+      const look = (root: Document | ShadowRoot) =>
+        found.push(...root.querySelectorAll<HTMLIFrameElement>('iframe, frame'));
+      look(document);
+      return found;
+    };
+    const known = new WeakSet<HTMLIFrameElement>();
+    function ask(frame: HTMLIFrameElement) {
+      markFrame(frame, false); // Left out of pictures until its script says it is masked.
+      frame.contentWindow?.postMessage({ recorder: state.channel, kind: 'ask' }, '*');
+      if (top) void send({ t: 'frame' });
+    }
+    function checkFrames() {
+      for (const frame of framesIn()) {
+        if (known.has(frame)) continue;
+        known.add(frame);
+        frame.addEventListener('load', () => ask(frame), { signal: stop.signal });
+        ask(frame);
+      }
+    }
+    window.addEventListener(
+      'message',
+      (event) => {
+        const data = event.data as FrameMessage | null;
+        if (!data || typeof data !== 'object' || data.recorder !== state.channel) return;
+        event.stopImmediatePropagation(); // Nothing the page needs to hear.
+        if (data.kind === 'ask' && event.source === window.parent && !top) {
+          toParent({ kind: 'here' });
+          return;
+        }
+        const frame = framesIn().find((f) => f.contentWindow === event.source);
+        if (!frame) return;
+        if (data.kind === 'here') {
+          markFrame(frame, true);
+          changed();
+        }
+        if (data.kind === 'place' && data.id && data.click && data.box) {
+          const r = frame.getBoundingClientRect();
+          const dx = r.left + frame.clientLeft;
+          const dy = r.top + frame.clientTop;
+          const click = { x: data.click.x + dx, y: data.click.y + dy };
+          const box = { ...data.box, x: data.box.x + dx, y: data.box.y + dy };
+          if (!top) return toParent({ kind: 'place', id: data.id, click, box });
+          const percent = inView({
+            click: { x: (click.x / innerWidth) * 100, y: (click.y / innerHeight) * 100 },
+            box: {
+              x: (box.x / innerWidth) * 100,
+              y: (box.y / innerHeight) * 100,
+              w: (box.w / innerWidth) * 100,
+              h: (box.h / innerHeight) * 100,
+            },
+          });
+          void send({ t: 'place', id: data.id, ...percent });
+        }
+      },
+      { capture: true, signal: stop.signal },
+    );
+    checkFrames();
+    if (!top) toParent({ kind: 'here' });
+
+    // ---- Picking parts to hide -----------------------------------------------
+    let outlined: HTMLElement | null = null;
+    const outline = (el: Element | null) => {
+      outlined?.style.removeProperty('outline');
+      outlined = el instanceof HTMLElement ? el : null;
+      outlined?.style.setProperty('outline', '3px solid #ff5a1f', 'important');
+    };
+    const pickListeners = { capture: true, signal: stop.signal } as const;
+    window.addEventListener(
+      'pointermove',
+      (e) => {
+        if (picking) outline(ours(e) ? null : ((e.composedPath()[0] as Element) ?? null));
+      },
+      pickListeners,
+    );
+    for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'])
+      window.addEventListener(
+        type,
+        (event) => {
+          if (!picking || ours(event)) return;
+          // While picking, the page must not react.
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          const el = event.composedPath()[0];
+          if (type !== 'click' || !(el instanceof Element) || el === document.documentElement)
+            return;
+          outline(null);
+          masks.hideNow(el);
+          void send({ t: 'hide', part: { origin: location.origin, ...selectorFor(el) } });
+        },
+        pickListeners,
+      );
+    window.addEventListener(
+      'keydown',
+      (event) => {
+        if (picking && event.key === 'Escape') void send({ t: 'control', action: 'pick-end' });
+      },
+      pickListeners,
+    );
+
+    changed();
+
+    return {
+      update(next: PageState) {
+        state = next;
+        masks.update(next.options, next.typed, next.hidden);
+        panel?.update(next);
+      },
+      async prepare(): Promise<Prepared> {
+        panel?.setVisible(false);
+        masks.hideFrames(true);
+        // Two frames: one to apply the change, one to be sure it is on screen.
+        await Promise.race([
+          new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))),
+          new Promise((r) => setTimeout(r, 200)),
+        ]);
+        reported = 0;
+        return describe();
+      },
+      release(): Prepared {
+        panel?.setVisible(true);
+        masks.hideFrames(false);
+        return describe();
+      },
+      notice(key: string) {
+        panel?.notice(state.strings[key] ?? '');
+      },
+      pick(value: boolean) {
+        picking = value;
+        if (!value) outline(null);
+        panel?.setPicking(value);
+      },
+      stop() {
+        stop.abort();
+        clearTimeout(timer);
+        observer.disconnect();
+        outline(null);
+        masks.remove();
+        panel?.remove();
+      },
+    };
+
+    function describe(): Prepared {
+      return {
+        doc,
+        title: clean(document.title),
+        width: innerWidth,
+        height: innerHeight,
+        scale: devicePixelRatio,
+      };
+    }
+  }
+});
+
+/** Keeps positions inside the picture; an element partly off screen is cut at the edge. */
+function inView(place: { click: { x: number; y: number }; box: NonNullable<Press['box']> }) {
+  const clamp = (n: number) => Math.round(Math.max(0, Math.min(100, n)) * 100) / 100;
+  const { click, box } = place;
+  const x = clamp(box.x);
+  const y = clamp(box.y);
+  const w = clamp(box.x + box.w) - x;
+  const h = clamp(box.y + box.h) - y;
+  return {
+    click: { x: clamp(click.x), y: clamp(click.y) },
+    box: w > 0 && h > 0 ? { x, y, w, h } : null,
+  };
+}

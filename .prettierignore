@@ -5,6 +5,9 @@ packages/db/prisma/migrations/
 docs/brand/logo-options/*.svg
 packages/brand/assets/
 .next/
+.output/
+.wxt/
+.generated-public/
 THIRD_PARTY_LICENSES.md
 LICENSE
 e2e/test-results/

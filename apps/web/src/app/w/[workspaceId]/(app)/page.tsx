@@ -1,5 +1,5 @@
 import { Logo } from '@kliki/brand/react';
-import { buttonVariants } from '@kliki/ui';
+import { buttonVariants, RecordIcon } from '@kliki/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { LocalTime } from '@/components/form-bits';
@@ -29,6 +29,10 @@ export default async function WorkspaceHome(props: PageProps<'/w/[workspaceId]'>
         <h1 className="mr-auto text-3xl font-semibold tracking-tight">{member.workspace.name}</h1>
         {canEdit && demos.length ? (
           <>
+            <Link href="/recorders" className={buttonVariants({ variant: 'ghost' })}>
+              <RecordIcon />
+              {t('nav.recorder')}
+            </Link>
             <ImportDemoButton workspaceId={workspaceId} variant="secondary" />
             <NewDemoButton workspaceId={workspaceId} />
           </>
@@ -85,6 +89,10 @@ export default async function WorkspaceHome(props: PageProps<'/w/[workspaceId]'>
             <div className="mt-6 flex flex-wrap justify-center gap-3">
               <NewDemoButton workspaceId={workspaceId} />
               <ImportDemoButton workspaceId={workspaceId} variant="secondary" />
+              <Link href="/recorders" className={buttonVariants({ variant: 'secondary' })}>
+                <RecordIcon />
+                {t('home.record')}
+              </Link>
             </div>
           ) : null}
           {isAdmin ? (

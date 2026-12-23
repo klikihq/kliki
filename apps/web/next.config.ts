@@ -16,6 +16,7 @@ const nextConfig: NextConfig = {
   outputFileTracingRoot: fileURLToPath(new URL('../../', import.meta.url)),
   transpilePackages: [
     '@kliki/brand',
+    '@kliki/capture',
     '@kliki/db',
     '@kliki/doc',
     '@kliki/i18n',

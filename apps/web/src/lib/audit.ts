@@ -16,6 +16,7 @@ export type AuditAction =
   | 'invite.accept'
   | 'demo.create'
   | 'demo.import'
+  | 'demo.record'
   | 'demo.publish'
   | 'demo.unpublish'
   | 'demo.version_live'
@@ -24,7 +25,9 @@ export type AuditAction =
   | 'demo.delete'
   | 'asset.redact'
   | 'theme.update'
-  | 'embed.domains';
+  | 'embed.domains'
+  | 'recorder.connect'
+  | 'recorder.revoke';
 
 export type AuditEntry = {
   action: AuditAction;

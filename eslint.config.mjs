@@ -10,6 +10,8 @@ export default defineConfig([
     '**/node_modules/**',
     '**/.next/**',
     '**/dist/**',
+    '**/.output/**',
+    '**/.wxt/**',
     '**/coverage/**',
     'packages/db/src/generated/**',
     'apps/web/next-env.d.ts',

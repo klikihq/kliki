@@ -1,5 +1,6 @@
 // Database schema. Phase 0: login, workspaces, members, invites, audit log.
 // Phase 1: demos, versions, editor documents, images, themes, embed domains.
+// Phase 2: connected recorders and their recordings.
 // Later phases add their own tables (see docs/PROGRESS.md).
 //
 // Conventions
@@ -35,9 +36,10 @@ model User {
   sessions       Session[]
   accounts       Account[]
   memberships    Member[]
-  invitesCreated Invite[]   @relation("InviteCreatedBy")
+  invitesCreated Invite[]          @relation("InviteCreatedBy")
   auditEvents    AuditLog[]
-  demosCreated   Demo[]     @relation("DemoCreatedBy")
+  demosCreated   Demo[]            @relation("DemoCreatedBy")
+  recorders      RecordingDevice[]
 }
 
 model Session {
@@ -116,6 +118,7 @@ model Workspace {
   assets         Asset[]
   theme          Theme?
   allowedDomains AllowedDomain[]
+  recordings     Recording[]
 }
 
 model Member {
@@ -207,8 +210,9 @@ model Demo {
   createdAt          DateTime     @default(now()) @db.Timestamptz(3)
   updatedAt          DateTime     @updatedAt @db.Timestamptz(3)
 
-  versions DemoVersion[]   @relation("DemoVersions")
-  document CollabDocument?
+  versions  DemoVersion[]   @relation("DemoVersions")
+  document  CollabDocument?
+  recording Recording?
 
   @@index([workspaceId, updatedAt])
 }
@@ -311,4 +315,68 @@ model AllowedDomain {
   createdAt   DateTime  @default(now()) @db.Timestamptz(3)
 
   @@unique([workspaceId, domain])
+}
+
+// ---------------------------------------------------------------------------
+// Recorder (Phase 2)
+// ---------------------------------------------------------------------------
+
+/// A browser extension someone connected to their account. Its token can only
+/// record: it can't read demos or change anything else.
+model RecordingDevice {
+  id         String    @id @default(uuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name       String
+  /// SHA-256 of the token. The token itself is never stored.
+  tokenHash  String    @unique
+  lastUsedAt DateTime? @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+
+  recordings Recording[]
+
+  @@index([userId])
+}
+
+/// A one-time code from the approval page, swapped for a token within minutes.
+model RecordingGrant {
+  codeHash  String   @id
+  userId    String
+  name      String
+  /// base64url SHA-256 of the secret only the asking extension knows.
+  challenge String
+  expiresAt DateTime @db.Timestamptz(3)
+}
+
+/// Steps being uploaded by a recorder. Becomes a demo when finished; kept
+/// afterwards for the element names, which captions can be written from.
+model Recording {
+  /// Chosen by the recorder (random), so a repeated request finds the same one.
+  id          String           @id
+  workspaceId String
+  workspace   Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  userId      String
+  deviceId    String?
+  device      RecordingDevice? @relation(fields: [deviceId], references: [id], onDelete: SetNull)
+  title       String
+  demoId      String?          @unique
+  demo        Demo?            @relation(fields: [demoId], references: [id], onDelete: Cascade)
+  createdAt   DateTime         @default(now()) @db.Timestamptz(3)
+  finishedAt  DateTime?        @db.Timestamptz(3)
+
+  steps RecordingStep[]
+
+  @@index([workspaceId, createdAt])
+}
+
+model RecordingStep {
+  id          String    @id
+  recordingId String
+  recording   Recording @relation(fields: [recordingId], references: [id], onDelete: Cascade)
+  index       Int
+  assetId     String
+  /// See RecordedStep in packages/schema. Holds no typed text and no addresses.
+  data        Json
+
+  @@unique([recordingId, index])
 }

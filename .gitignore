@@ -4,6 +4,9 @@ dist/
 coverage/
 .turbo/
 *.tsbuildinfo
+.output/
+.wxt/
+.generated-public/
 .env
 .env.*
 !.env.example

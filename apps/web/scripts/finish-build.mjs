@@ -15,4 +15,7 @@ if (!existsSync(join(target, 'server.js'))) {
 cpSync(join(app, '.next/static'), join(target, '.next/static'), { recursive: true });
 if (existsSync(join(app, 'public')))
   cpSync(join(app, 'public'), join(target, 'public'), { recursive: true });
+// The packed browser recorder, for people to download from this server.
+const recorder = join(app, '../extension/.output/recorder.zip');
+if (existsSync(recorder)) cpSync(recorder, join(target, 'recorder.zip'));
 cpSync(join(app, 'client-ip.cjs'), join(target, 'client-ip.cjs'));

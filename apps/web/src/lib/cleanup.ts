@@ -1,5 +1,6 @@
 import 'server-only';
 import { db, type Prisma } from '@kliki/db';
+import { RECORDING_LIMITS } from '@kliki/schema';
 import { deleteStoredFiles, tombstone } from './assets';
 
 /** Unused images are kept this long, so undo in an open editor can still bring them back. */
@@ -9,6 +10,8 @@ const MAX_ATTEMPTS = 20;
 const referenced = (alias: string) => `(
   EXISTS (SELECT 1 FROM "Demo" d WHERE ${alias}.id = ANY(d."draftAssetIds"))
   OR EXISTS (SELECT 1 FROM "DemoVersion" v WHERE ${alias}.id = ANY(v."assetIds"))
+  OR EXISTS (SELECT 1 FROM "RecordingStep" s JOIN "Recording" r ON r.id = s."recordingId"
+             WHERE s."assetId" = ${alias}.id AND r."demoId" IS NULL)
   OR EXISTS (SELECT 1 FROM "Theme" t WHERE t."logoAssetId" = ${alias}.id)
 )`;
 
@@ -16,7 +19,8 @@ const referenced = (alias: string) => `(
  * Deletes stored files that nothing refers to any more:
  * 1. retries file deletions that failed before;
  * 2. notes when an image stops (or starts again) being used;
- * 3. deletes images unused for longer than the grace period, with their resized copies.
+ * 3. drops recordings that were never finished, so their images count as unused;
+ * 4. deletes images unused for longer than the grace period, with their resized copies.
  */
 export async function runFileCleanup(now = new Date()) {
   const pending = await db.storageTombstone.findMany({
@@ -25,6 +29,12 @@ export async function runFileCleanup(now = new Date()) {
   });
   const retryFailed = await deleteStoredFiles(pending.map((t) => t.key));
 
+  await db.recording.deleteMany({
+    where: {
+      demoId: null,
+      createdAt: { lt: new Date(now.getTime() - RECORDING_LIMITS.keepDays * 86_400_000) },
+    },
+  });
   await db.$executeRawUnsafe(`UPDATE "Asset" a SET "unreferencedSince" = NULL
     WHERE "unreferencedSince" IS NOT NULL AND ${referenced('a')}`);
   await db.$executeRawUnsafe(

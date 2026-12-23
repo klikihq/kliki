@@ -5,6 +5,7 @@ import { ZodError } from 'zod';
 import { getEnv } from '@/env';
 import { DemoError } from './demos';
 import { ImageError } from './images';
+import { RecorderError } from './recorder';
 import { WorkspaceError } from './workspaces';
 
 /**
@@ -51,6 +52,17 @@ export async function readBody(request: Request, max: number): Promise<Uint8Arra
   return out;
 }
 
+export class BadJson extends Error {}
+
+export async function readJson(request: Request, max = 64 * 1024): Promise<unknown> {
+  const body = await readBody(request, max);
+  try {
+    return JSON.parse(new TextDecoder().decode(body));
+  } catch {
+    throw new BadJson();
+  }
+}
+
 export function jsonError(code: string, status: number) {
   return NextResponse.json({ error: code }, { status, headers: { 'Cache-Control': 'no-store' } });
 }
@@ -59,10 +71,12 @@ export function jsonError(code: string, status: number) {
 export function errorResponse(error: unknown) {
   if (error instanceof WorkspaceError)
     return jsonError(error.code, error.code === 'not_found' ? 404 : 403);
+  if (error instanceof RecorderError) return jsonError(error.code, 409);
   if (error instanceof DemoError)
     return jsonError(error.code, error.code === 'too_large' ? 413 : 422);
   if (error instanceof ImageError) return jsonError(`image_${error.code}`, 422);
   if (error instanceof BodyTooLarge) return jsonError('too_large', 413);
+  if (error instanceof BadJson) return jsonError('invalid', 400);
   if (error instanceof DemoFileError) return jsonError(`file_${error.code}`, 422);
   if (error instanceof ZodError) return jsonError('invalid', 422);
   throw error;

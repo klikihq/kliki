@@ -78,26 +78,36 @@ function draftFields(content: DemoContent) {
   };
 }
 
+type NewDemoAction = 'demo.create' | 'demo.import' | 'demo.record';
+
 async function insertDemo(
   actorId: string,
   workspaceId: string,
   content: DemoContent,
-  action: 'demo.create' | 'demo.import',
+  action: NewDemoAction,
 ) {
-  return db.$transaction(async (tx) => {
-    await assertOwnAssets(tx, workspaceId, contentAssetIds(content));
-    const demo = await tx.demo.create({
-      data: {
-        publicId: newPublicId(),
-        workspaceId,
-        createdById: actorId,
-        ...draftFields(content),
-        document: { create: { workspaceId, state: Buffer.from(encodeNewDemo(content)) } },
-      },
-    });
-    await audit(tx, { action, actorId, workspaceId, targetType: 'demo', targetId: demo.id });
-    return demo;
+  return db.$transaction((tx) => insertDemoIn(tx, actorId, workspaceId, content, action));
+}
+
+async function insertDemoIn(
+  tx: Tx,
+  actorId: string,
+  workspaceId: string,
+  content: DemoContent,
+  action: NewDemoAction,
+) {
+  await assertOwnAssets(tx, workspaceId, contentAssetIds(content));
+  const demo = await tx.demo.create({
+    data: {
+      publicId: newPublicId(),
+      workspaceId,
+      createdById: actorId,
+      ...draftFields(content),
+      document: { create: { workspaceId, state: Buffer.from(encodeNewDemo(content)) } },
+    },
   });
+  await audit(tx, { action, actorId, workspaceId, targetType: 'demo', targetId: demo.id });
+  return demo;
 }
 
 export async function createDemo(actorId: string, workspaceId: string, title = '') {
@@ -113,6 +123,31 @@ export async function createDemoFromContent(
 ) {
   await requireAccess(workspaceId, actorId, 'demos.edit');
   return insertDemo(actorId, workspaceId, DemoContent.parse(content), 'demo.import');
+}
+
+/**
+ * Creates the draft for a finished recording. The recording row is locked, so
+ * two "finish" requests at once still make one demo.
+ */
+export async function createDemoFromRecording(
+  actorId: string,
+  recording: { id: string; workspaceId: string },
+  content: DemoContent,
+): Promise<string> {
+  await requireAccess(recording.workspaceId, actorId, 'demos.edit');
+  const valid = DemoContent.parse(content);
+  return db.$transaction(async (tx) => {
+    const [row] = await tx.$queryRaw<{ demoId: string | null }[]>`
+      SELECT "demoId" FROM "Recording" WHERE id = ${recording.id} FOR UPDATE`;
+    if (!row) throw new WorkspaceError('not_found');
+    if (row.demoId) return row.demoId;
+    const demo = await insertDemoIn(tx, actorId, recording.workspaceId, valid, 'demo.record');
+    await tx.recording.update({
+      where: { id: recording.id },
+      data: { demoId: demo.id, finishedAt: new Date() },
+    });
+    return demo.id;
+  });
 }
 
 export type DemoStatus = 'draft' | 'published' | 'changed';

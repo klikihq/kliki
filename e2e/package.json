@@ -5,13 +5,16 @@
   "license": "AGPL-3.0-only",
   "type": "module",
   "scripts": {
-    "test": "playwright test",
+    "test": "pnpm --filter @kliki/extension run build:e2e && playwright test",
     "install-browsers": "playwright install chromium",
     "typecheck": "tsc -p tsconfig.json"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",
+    "@types/chrome": "^0.1.30",
+    "@types/pg": "^8.15.5",
     "dotenv": "^18.0.10",
-    "@kliki/brand": "workspace:*"
+    "@kliki/brand": "workspace:*",
+    "pg": "^8.23.1"
   }
 }

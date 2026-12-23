@@ -52,6 +52,13 @@ export const SignOutIcon = (p: ComponentProps<'svg'>) => (
   </Icon>
 );
 
+export const RecordIcon = (p: ComponentProps<'svg'>) => (
+  <Icon {...p}>
+    <circle cx="8" cy="8" r="5.5" />
+    <circle cx="8" cy="8" r="2" fill="currentColor" />
+  </Icon>
+);
+
 export const UndoIcon = (p: ComponentProps<'svg'>) => (
   <Icon {...p}>
     <path d="M5.5 3.5L3 6l2.5 2.5M3 6h6.5a3.5 3.5 0 0 1 0 7H7" />

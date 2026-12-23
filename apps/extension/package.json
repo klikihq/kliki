@@ -1,0 +1,28 @@
+{
+  "name": "@kliki/extension",
+  "version": "0.1.0",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "description": "Browser recorder for Chrome and Edge.",
+  "type": "module",
+  "scripts": {
+    "dev": "wxt",
+    "generate": "wxt prepare",
+    "build": "wxt build && node scripts/pack.mjs",
+    "build:e2e": "RECORDER_E2E=1 wxt build",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@kliki/brand": "workspace:*",
+    "@kliki/capture": "workspace:*",
+    "@kliki/i18n": "workspace:*",
+    "@kliki/schema": "workspace:*",
+    "@types/chrome": "^0.1.30",
+    "fake-indexeddb": "^6.2.9",
+    "fflate": "^0.8.2",
+    "idb": "^8.0.4",
+    "vitest": "^5.1.2",
+    "wxt": "^0.21.5"
+  }
+}
