@@ -5,14 +5,17 @@ import { can } from '@/lib/permissions';
 import { loadWorkspace } from '@/lib/workspace-context';
 import { PUBLIC_LINK_SECONDS, signAssets } from '@/lib/assets';
 import { listEmbedDomains, themeFor } from '@/lib/theme';
+import { getPrivacy } from '@/lib/people';
+import { listWebhooks } from '@/lib/webhooks';
 import { DeleteWorkspaceForm, RenameForm } from './forms';
+import { PrivacyForm, Webhooks } from './analytics-forms';
 import { EmbedDomainsForm, LogoForm, ThemeForm } from './theme-forms';
 
 export const metadata: Metadata = { title: 'Settings' };
 
 export default async function SettingsPage(props: PageProps<'/w/[workspaceId]/settings'>) {
   const { workspaceId } = await props.params;
-  const { member } = await loadWorkspace(workspaceId);
+  const { user, member } = await loadWorkspace(workspaceId);
   if (!member) return null;
   if (!can(member.role, 'workspace.rename')) return <NoAccess />;
   const t = getT();
@@ -48,6 +51,24 @@ export default async function SettingsPage(props: PageProps<'/w/[workspaceId]/se
           </h2>
           <p className="mt-1 text-muted">{t('embed.settingsIntro')}</p>
           <EmbedDomainsForm workspaceId={workspaceId} domains={domains} />
+        </section>
+      ) : null}
+      {can(member.role, 'privacy.manage') ? (
+        <section aria-labelledby="privacy-title" id="privacy" className="scroll-mt-8">
+          <h2 id="privacy-title" className="text-xl font-semibold">
+            {t('privacy.title')}
+          </h2>
+          <p className="mt-1 text-muted">{t('privacy.intro')}</p>
+          <PrivacyForm workspaceId={workspaceId} privacy={await getPrivacy(user.id, workspaceId)} />
+        </section>
+      ) : null}
+      {can(member.role, 'webhooks.manage') ? (
+        <section aria-labelledby="webhooks-title" id="webhooks" className="scroll-mt-8">
+          <h2 id="webhooks-title" className="text-xl font-semibold">
+            {t('webhooks.title')}
+          </h2>
+          <p className="mt-1 text-muted">{t('webhooks.intro')}</p>
+          <Webhooks workspaceId={workspaceId} hooks={await listWebhooks(user.id, workspaceId)} />
         </section>
       ) : null}
       {can(member.role, 'workspace.delete') ? (

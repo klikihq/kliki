@@ -2,7 +2,7 @@ import { db } from '@kliki/db';
 import { docAssetIds, docFromUpdate } from '@kliki/doc';
 import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
-import { getEnv } from '@/env';
+import { features, getEnv } from '@/env';
 import { EDITOR_LINK_SECONDS, signAssets } from '@/lib/assets';
 import { demoFor, readDocState } from '@/lib/demos';
 import { can } from '@/lib/permissions';
@@ -60,8 +60,11 @@ export default async function EditorPage(props: PageProps<'/w/[workspaceId]/demo
         visibility: demo.visibility,
         hasPassword: !!demo.passwordHash,
         expiresAt: demo.expiresAt?.toISOString() ?? null,
+        allowedEmails: demo.allowedEmails,
+        canEmail: features.email(),
       }}
       canPublish={can(member.role, 'demos.publish')}
+      canDeletePeople={can(member.role, 'people.delete')}
       canDelete={can(member.role, 'demos.delete')}
       canManageEmbed={can(member.role, 'embed.manage')}
       embedDomains={await listEmbedDomains(workspaceId)}

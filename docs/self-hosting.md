@@ -30,6 +30,7 @@ The ones you are most likely to set:
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | empty                   | Adds "Continue with Google". New Google users still need an invite.                                              |
 | `STORAGE_DRIVER`, `S3_*`                   | local folder            | Use any S3-compatible storage instead of the `files` volume.                                                     |
 | `TRUST_PROXY`                              | `false`                 | See below.                                                                                                       |
+| `ALLOW_PRIVATE_NETWORK`                    | `false`                 | Lets webhooks reach private addresses and plain http. See [webhooks.md](webhooks.md).                            |
 | `BACKGROUND_JOBS`                          | `on`                    | File clean-up runs inside the app every 15 minutes. With several copies of the app, one copy is enough.          |
 
 ## Sharing it with others

@@ -412,3 +412,108 @@
   color: #b3261e;
   font-size: 14px;
 }
+
+/* Forms, and the question asked before a visit is stored. */
+.kp-bubble--form {
+  max-height: calc(100% - 16px);
+  overflow-y: auto;
+}
+.kp--narrow .kp-bubble--form {
+  max-height: none;
+}
+.kp-form-slot:not(:empty) {
+  margin: 0 0 12px;
+  text-align: left;
+}
+.kp-end .kp-form-slot {
+  width: min(360px, 100%);
+}
+.kp-fields {
+  display: grid;
+  gap: 12px;
+}
+.kp-fields p {
+  margin: 0;
+}
+.kp-fields-title {
+  font-weight: 600;
+}
+.kp-fields-note {
+  font-size: 14px;
+  color: var(--kp-muted);
+}
+.kp-field {
+  display: grid;
+  gap: 4px;
+}
+.kp-field label {
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.kp-field input:not([type='checkbox']),
+.kp-field select {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  font: inherit;
+  color: inherit;
+  background: var(--kp-paper);
+  border: 1px solid #8f8e9a;
+  border-radius: calc(var(--kp-radius) / 2);
+}
+.kp-field [aria-invalid='true'] {
+  border-color: #b3261e;
+}
+.kp-field--check {
+  grid-template-columns: 24px 1fr;
+  align-items: start;
+  column-gap: 8px;
+}
+.kp-field--check input {
+  width: 24px;
+  height: 24px;
+  margin: 0;
+}
+.kp-field--check label {
+  font-weight: 400;
+}
+.kp-field--check .kp-field-error {
+  grid-column: 2;
+}
+.kp-field-error {
+  font-size: 14px;
+  color: #b3261e;
+}
+.kp-ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  margin-bottom: 8px;
+  font-size: 14px;
+  color: #17161c;
+  background: #fff;
+  border: 1px solid #e4e4e9;
+  border-radius: 8px;
+}
+.kp-ask p {
+  flex: 1 1 240px;
+  margin: 0;
+}
+.kp-ask button {
+  min-height: 44px;
+  padding: 0 14px;
+  font: inherit;
+  font-weight: 600;
+  color: #17161c;
+  background: #fff;
+  border: 1px solid #8f8e9a;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.kp-ask button:focus-visible {
+  outline: 3px solid #2f6bff;
+  outline-offset: 2px;
+}

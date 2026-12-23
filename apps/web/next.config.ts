@@ -20,6 +20,7 @@ const nextConfig: NextConfig = {
     '@kliki/db',
     '@kliki/doc',
     '@kliki/i18n',
+    '@kliki/netguard',
     '@kliki/player',
     '@kliki/schema',
     '@kliki/storage',

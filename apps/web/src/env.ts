@@ -40,6 +40,8 @@ const EnvSchema = z
     S3_SECRET_ACCESS_KEY: optional,
     S3_FORCE_PATH_STYLE: flag,
     TRUST_PROXY: flag,
+    /** Lets webhooks and prompt recording reach private addresses. */
+    ALLOW_PRIVATE_NETWORK: flag,
     /** Clean-up jobs. Turn off only on extra app servers, or in tests. */
     BACKGROUND_JOBS: z.preprocess(
       (v) => (v === '' ? undefined : v),

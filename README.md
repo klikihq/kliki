@@ -9,6 +9,7 @@
 - Record your product with a [Chrome and Edge extension](docs/extension.md). What you type is never recorded.
 - Or upload screenshots, then [edit](docs/guide.md): hotspots, captions, blur, themes.
 - Publish as a link, embed it, or download one HTML file that works offline.
+- See [who watched and where they stopped](docs/analytics.md), collect leads with forms, and send them on with [webhooks](docs/webhooks.md).
 - Workspaces with roles and invites.
 
 ## Run it
@@ -40,12 +41,13 @@ pnpm dev                    # http://localhost:3000
 | `pnpm build:web && pnpm test:e2e`                  | Browser tests against the built app (uses the `_e2e` database)    |
 | `pnpm run licenses`                                | Checks dependency licences and rewrites `THIRD_PARTY_LICENSES.md` |
 
-Layout: `apps/web` (Next.js app), `apps/extension` (browser recorder), `packages/*` (brand, capture, db, doc, i18n, player, schema, storage, ui), `e2e`
+Layout: `apps/web` (Next.js app), `apps/extension` (browser recorder), `packages/*` (brand, capture, db, doc, i18n, netguard, player, schema, storage, ui), `e2e`
 (Playwright), `docker` (image and migrations).
 
 ## Privacy
 
-No telemetry. Nothing is sent anywhere unless you configure it (email, Google sign-in, S3).
+No telemetry. Nothing is sent anywhere unless you configure it (email, Google sign-in, S3, webhooks).
+What your own server stores about viewers is in [docs/analytics.md](docs/analytics.md).
 Build tools' own usage reporting is switched off in `.env.example` and the Docker image.
 
 ## Licence

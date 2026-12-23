@@ -61,13 +61,20 @@ export async function updateSharingAction(
   form: FormData,
 ): Promise<ActionState> {
   const user = await requireUser();
-  const values = { visibility: text(form, 'visibility'), expiresAt: text(form, 'expiresAt') };
+  const values = {
+    visibility: text(form, 'visibility'),
+    expiresAt: text(form, 'expiresAt'),
+    allowedEmails: text(form, 'allowedEmails'),
+  };
   const parsed = SharingInput.safeParse({
     demoId: text(form, 'demoId'),
     visibility: values.visibility,
     password: text(form, 'password'),
     removePassword: text(form, 'removePassword') === 'on',
     expiresAt: values.expiresAt,
+    ...(form.has('allowedEmails')
+      ? { allowedEmails: values.allowedEmails.split(/[\s,;]+/).filter(Boolean) }
+      : {}),
   });
   if (!parsed.success) return { fields: fieldErrors(parsed.error), values };
   try {
@@ -75,6 +82,7 @@ export async function updateSharingAction(
   } catch (error) {
     return toActionError(error);
   }
+  refresh();
   return { ok: true, success: 'share.saved', values };
 }
 

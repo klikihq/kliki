@@ -208,10 +208,12 @@ export async function finishRecording(actor: Actor, recordingId: string, expecte
         caption: step.caption,
         hotspot: hotspotFor(step.click, step.box),
         buttonText: null,
+        form: null,
       };
     }),
     end: { ...defaultEnd },
     settings: { ...defaultSettings },
+    variables: [],
   });
   return { demoId, workspaceId: recording.workspaceId };
 }

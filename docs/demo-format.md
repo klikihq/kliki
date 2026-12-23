@@ -32,7 +32,7 @@ close the `<script>` element early. A normal JSON parser reads it unchanged.
 ```jsonc
 {
   "kind": "interactive-demo", // always this value
-  "version": 1, // format version, a whole number
+  "version": 2, // format version, a whole number
   "exportedAt": "2026-12-23T10:00:00.000Z", // ISO 8601 date and time
   "demo": {/* Demo */},
   "theme": {/* Theme */},
@@ -42,27 +42,54 @@ close the `<script>` element early. A normal JSON parser reads it unchanged.
 
 ### Demo
 
-| Field                      | Type             | Rules                                        |
-| -------------------------- | ---------------- | -------------------------------------------- |
-| `title`                    | string           | Up to 120 characters.                        |
-| `steps`                    | array of Step    | In playing order. Up to 300.                 |
-| `end.message`              | string           | Shown on the last screen. Up to 500.         |
-| `end.button`               | object or `null` | `{ "text", "url" }`; `null` means no button. |
-| `end.button.text`          | string           | 1 to 40 characters.                          |
-| `end.button.url`           | string           | See [Links](#links). Up to 2000 characters.  |
-| `settings.autoplay`        | boolean          | Move on to the next step by itself.          |
-| `settings.autoplaySeconds` | whole number     | 2 to 30.                                     |
+| Field                      | Type             | Rules                                                            |
+| -------------------------- | ---------------- | ---------------------------------------------------------------- |
+| `title`                    | string           | Up to 120 characters.                                            |
+| `steps`                    | array of Step    | In playing order. Up to 300.                                     |
+| `end.message`              | string           | Shown on the last screen. Up to 500.                             |
+| `end.button`               | object or `null` | `{ "text", "url" }`; `null` means no button.                     |
+| `end.button.text`          | string           | 1 to 40 characters.                                              |
+| `end.button.url`           | string           | See [Links](#links). Up to 2000 characters.                      |
+| `settings.autoplay`        | boolean          | Move on to the next step by itself.                              |
+| `settings.autoplaySeconds` | whole number     | 2 to 30.                                                         |
+| `end.form`                 | Form or `null`   | Questions on the last screen.                                    |
+| `variables`                | array            | `{ "name", "fallback" }`, up to 50. See [Variables](#variables). |
 
 ### Step
 
 | Field        | Type              | Rules                                                           |
 | ------------ | ----------------- | --------------------------------------------------------------- |
 | `id`         | string            | 1 to 64 characters, unique within the demo.                     |
-| `kind`       | `"image"`         | The only kind in version 1.                                     |
+| `kind`       | `"image"`         | The only kind so far.                                           |
 | `assetId`    | UUID              | Key into `images`. Several steps may use the same image.        |
 | `caption`    | string            | Plain text, up to 1000 characters. Line breaks are kept.        |
 | `hotspot`    | Hotspot or `null` | Where to click. `null`: the viewer uses the Next button.        |
 | `buttonText` | string or `null`  | Text of the Next button, up to 40. `null`: the default wording. |
+| `form`       | Form or `null`    | Questions shown with the step.                                  |
+
+### Form
+
+| Field               | Type                                                    | Rules                                                    |
+| ------------------- | ------------------------------------------------------- | -------------------------------------------------------- |
+| `title`             | string                                                  | Up to 120. May be empty.                                 |
+| `submitText`        | string or `null`                                        | Text of the send button, up to 40.                       |
+| `required`          | boolean                                                 | The viewer can't go on without sending it.               |
+| `fields`            | array                                                   | Up to 10 questions.                                      |
+| `fields[].id`       | string                                                  | 1 to 64 characters, unique within the form.              |
+| `fields[].type`     | `"text"`, `"email"`, `"phone"`, `"choice"`, `"consent"` |                                                          |
+| `fields[].label`    | string                                                  | The question, up to 300.                                 |
+| `fields[].required` | boolean                                                 |                                                          |
+| `fields[].options`  | array of strings                                        | For `choice`: up to 20, each up to 100. Otherwise empty. |
+| `fields[].variable` | string or `null`                                        | The answer becomes the value of this variable.           |
+
+The page of a downloaded file doesn't show forms, because it has nowhere to send answers. They are
+kept in `demo-file`, so importing brings them back.
+
+### Variables
+
+Captions, button texts, the end message and form titles may contain `{{name}}`. A name starts with a
+small letter and has up to 40 small letters, digits and `_`. The value comes from the tracked link or
+an earlier form; otherwise the `fallback` (up to 200 characters) is shown. Values are always text.
 
 ### Hotspot
 
@@ -108,7 +135,8 @@ user name or password in them are refused.
 
 ## Versions and migrations
 
-`version` changes whenever the shape above changes, even by one field. Version 1 is the first.
+`version` changes whenever the shape above changes, even by one field. Version 2 is the
+current one.
 
 - A reader upgrades an older file one version at a time, using the migrations in
   `packages/schema/src/demo-file.ts`, then checks it against the current rules.
@@ -118,6 +146,8 @@ user name or password in them are refused.
 
 ### Changes
 
+- **2** (December 2026): added `form` on steps, `end.form` and `variables`. A version 1 file has none
+  of them.
 - **1** (December 2026): first version.
 
 ## Importing safely

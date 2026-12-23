@@ -14,6 +14,11 @@ Things only the owner can do. Nothing here blocks the build.
 - [ ] **Chrome Web Store and Edge Add-ons accounts**, if you want people to install the recorder from a
       store. Until then it is loaded as an unpacked extension.
 
+- [ ] **Email settings (SMTP)**, if you want demos limited to approved email addresses or invites by
+      email. The code by email is tested with a stand-in mail sender only, never a real mail server.
+- [ ] **Check the "ask first" wording** (Settings → Viewer privacy) with someone who knows the privacy
+      rules where you and your viewers are.
+
 ## Approved plan (2026-12-23)
 
 Phase order: 0, 1, 2, 3, **3.5 (prompt-based recording, moved from Phase 9 at the owner's request)**,
@@ -166,3 +171,77 @@ fields, emails, phone numbers, SVG text, closed shadow DOM and picked parts are 
 - A step's element label, role, page title and window size are kept on the server with the recording.
   They are not part of the demo format, so they never appear in links or exported files.
 - Page addresses are not stored: they often hold tokens and ids.
+
+## Phase 3: analytics and leads — done 2026-12-23
+
+### Plan
+
+1. **Format version 2**: forms on any step and on the end screen, and variables with fallbacks. Version 1
+   files and versions still open (migration 1 → 2).
+2. **Player**: forms, `{{variables}}`, an optional question before tracking, and an event sender. The
+   downloaded file has no forms and sends nothing.
+3. **Collecting**: `/api/t` (events) and `/api/f` (form answers), tied to a signed token from the page.
+4. **Tracked links** with a name and variable values.
+5. **Results** page per demo, visit pages, **Leads** page, CSV downloads.
+6. **Privacy**: ask first (setting), Do Not Track, how long to keep, delete one person.
+7. **Webhooks**: signed, retried, log, test button. `packages/netguard` blocks private addresses.
+8. **Approved email addresses**: a one-time code by email. Promised in Phase 1; needs SMTP.
+
+"Done when": a browser test runs a scripted set of visits and compares every number on the page.
+
+### Risks
+
+- **Numbers people can't trust.** Events carry a number within the visit, so a batch sent twice counts
+  once. The server checks each step belongs to the version that was shown.
+- **Fake events.** A visitor can always lie about their own visit. They can't add visits without
+  loading the page, touch another demo, or flood it (rate and size limits).
+- **Personal data.** Form answers sit in three places: leads, webhook deliveries, link names. Deleting a
+  person has to reach all of them.
+- **Webhooks as a way into the private network.** Addresses are checked at the moment of connecting,
+  so a name that changes its address in between doesn't help. Redirects aren't followed.
+
+### Decisions
+
+- A visit is one page load that ran the player. A visitor is one browser, by a random id kept in it.
+- Numbers come from the stored events each time, not from running totals, so they can be checked.
+- Time counts only while the demo is on screen, and stops after a minute without any action.
+- Members of the workspace who are signed in aren't counted, nor are previews or known bots.
+- No IP address is stored. Rate limit keys are now a keyed hash instead of the address itself.
+- Webhooks follow the Standard Webhooks signature, so existing libraries can check it.
+- "Choice made" waits for branching in Phase 4; nothing mentions it until then.
+- Slack, Sheets and HubSpot aren't in this phase's list. The generic webhook comes first in the spec.
+
+### Built
+
+- [x] Forms on steps and the end screen; `{{variables}}` with required fallbacks; demo format version 2.
+- [x] Tracked links with a name and values. Neither appears in the address or the page.
+- [x] Results per demo, single visits, filters by date (in the reader's time zone) and link, CSV.
+- [x] Leads page with search, CSV and deletion of one person's data everywhere it is kept.
+- [x] Ask first, Do Not Track, Global Privacy Control, how long to keep visits and answers.
+- [x] Webhooks: signed, retried for about a day and a half, log, test, pause. `packages/netguard`.
+- [x] Demos limited to approved email addresses.
+- [x] Docs: `analytics.md`, `webhooks.md`, `demo-format.md`, `guide.md`.
+
+### "Done when": met
+
+- `e2e/tests/results.spec.ts` plays scripted visits in real browsers (a personal link that finishes, one
+  phone that comes twice and leaves early, an automated browser, a crawler, a signed-in member) and
+  compares views, visitors, finished, clicks, forms, steps, devices and links with the expected numbers.
+- `apps/web/src/lib/analytics.test.ts` does the same with exact times, a repeated batch, batches that
+  arrive together, and dates around a clock change.
+
+### Checks run on 2026-12-23
+
+Unit and integration tests, types, lint and format; browser tests against the built app (34 passed) and
+against Docker compose (33 passed, 1 skipped: the invite-email test needs a mail server); licences; no
+known vulnerabilities in runtime packages.
+
+### Known limits
+
+- "Choice made" and branch choices come with branching in Phase 4.
+- On another website, browsers usually hide the owner's sign-in from the embed, so the owner's own
+  views of an embed count. Explained in `docs/analytics.md`.
+- A bot that pretends to be a person's browser is counted.
+- Webhooks were tested against a local server, not against Zapier, Make or similar.
+- Changing `AUTH_SECRET` makes webhook signing secrets unreadable; the webhooks must then be added again.
+- The recorder's own steps don't fill in forms or variables; those are added in the editor.

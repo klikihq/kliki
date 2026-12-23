@@ -1,5 +1,6 @@
 import type { MessageKey, Vars } from '@kliki/i18n';
 import { DemoError, type DemoErrorCode } from './demos';
+import { RuleError } from './rule-error';
 import { WorkspaceError, type WorkspaceErrorCode } from './workspaces';
 
 /** What a form action returns. Messages are i18n keys, translated by the form. */
@@ -34,11 +35,14 @@ export const demoMessages: Record<DemoErrorCode, MessageKey> = {
   end_button: 'demoErrors.endButton',
   local_link: 'demoErrors.localLink',
   not_published: 'demoErrors.notPublished',
+  form_incomplete: 'demoErrors.formIncomplete',
+  variable_fallback: 'demoErrors.variableFallback',
 };
 
 /** Turns known rule violations into messages. Anything else is a real error and is rethrown. */
 export function toActionError(error: unknown): ActionState {
   if (error instanceof WorkspaceError) return { error: workspaceMessages[error.code] };
+  if (error instanceof RuleError) return { error: error.key };
   if (error instanceof DemoError) return { error: demoMessages[error.code] };
   throw error;
 }

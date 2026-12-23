@@ -44,8 +44,11 @@ export class DemoFileError extends Error {
   }
 }
 
-/** version n -> version n + 1. Empty until the format changes for the first time. */
-const migrations: Record<number, (file: Record<string, unknown>) => Record<string, unknown>> = {};
+/** version n -> version n + 1. */
+const migrations: Record<number, (file: Record<string, unknown>) => Record<string, unknown>> = {
+  // Version 2 added forms and variables. Both have defaults, so nothing needs filling in.
+  1: (file) => ({ ...file, version: 2 }),
+};
 
 /** Upgrades and validates parsed file data. */
 export function readDemoFile(data: unknown): DemoFile {

@@ -1,6 +1,13 @@
 /** Pure layout maths, kept apart from the DOM so it can be tested. */
 import type { CaptionSide } from './types';
 
+/** Puts values into {{name}}. Always shown as text, never as HTML. */
+export function withVariables(text: string, values: Record<string, string>): string {
+  return text.replace(/\{\{\s*([a-z][a-z0-9_]{0,39})\s*\}\}/g, (whole, name: string) =>
+    Object.prototype.hasOwnProperty.call(values, name) ? values[name]! : whole,
+  );
+}
+
 export type Rect = { x: number; y: number; w: number; h: number };
 export type Size = { w: number; h: number };
 

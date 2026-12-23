@@ -56,6 +56,18 @@ keep working: changes are sent when you're back. Don't close the tab while it sa
 
 **⌘Z / Ctrl+Z** undoes and **⇧⌘Z / Ctrl+Y** redoes. Press **?** to see every shortcut.
 
+## Ask questions with a form
+
+Any step, and the end screen, can have a form: select it, then **Add a form**. Questions can be text,
+email, phone, a choice or a consent tick box. Tick **Viewers must send it to go on** to hold people at
+that step. Answers appear under **Leads**.
+
+## Use people's own details
+
+Write `{{first_name}}` (or any name you like) in a caption, button or end message. The value comes
+from a tracked link, or from an answer when a question's **Use the answer as** has the same name. Give
+each one a fallback under **Variables**; it is shown to everyone else.
+
 ## 6. Preview and publish
 
 **Preview** shows the demo exactly as viewers will see it. Only members of your workspace can open
@@ -70,7 +82,12 @@ In **Share → Link settings** you can:
 - keep it **only for people with the link** (the default) or make it **public**, so search engines
   may list it;
 - set a **password** viewers must enter;
-- choose a date when the link **expires**.
+- choose a date when the link **expires**;
+- limit it to certain **email addresses**. Viewers get a code by email to prove an address is theirs.
+  This needs email to be set up on the server.
+
+**Tracked links**, further down, are links for one person or place. Each can carry its own values for
+your variables, and Results shows who came by it. The link's name is never visible to viewers.
 
 **Unpublish** stops the link and every embed. Your draft and versions are kept.
 
@@ -92,7 +109,16 @@ By default any website can show your demos. To allow only your own sites, an adm
 
 **Share → Download HTML file** gives you one file that plays offline in any browser, without this
 server. It holds your latest saved draft, and anyone can import it again. The file format is
-described in [demo-format.md](demo-format.md).
+described in [demo-format.md](demo-format.md). Forms are left out, and the file reports nothing back.
+
+## 9. See the results
+
+**Results**, on each demo, shows views, visitors, how many finished, where people stop, and single
+visits step by step. Your own visits don't count while you're signed in. What each number means and
+what is stored is in [analytics.md](analytics.md).
+
+**Leads** lists every form answer. Both can be downloaded as CSV. To send answers to another tool as
+they come in, an admin adds a [webhook](webhooks.md) in Settings.
 
 ## The look of your demos
 

@@ -1,5 +1,6 @@
 /** Inputs for sharing a published demo. */
 import { z } from 'zod';
+import { AllowedEmails } from './tracking';
 
 export const DEMO_PASSWORD_MIN = 4;
 export const DEMO_PASSWORD_MAX = 128;
@@ -19,6 +20,8 @@ export const SharingInput = z.object({
   removePassword: z.boolean(),
   /** yyyy-mm-dd in the editor's time zone, already turned into an ISO time by the form; empty = never. */
   expiresAt: z.union([z.literal(''), z.iso.datetime({ offset: true })]),
+  /** Left out = keep the current list. Empty = anyone. */
+  allowedEmails: AllowedEmails.optional(),
 });
 export type SharingInput = z.infer<typeof SharingInput>;
 

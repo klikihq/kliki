@@ -18,6 +18,7 @@
     "@kliki/db": "workspace:*",
     "@kliki/doc": "workspace:*",
     "@kliki/i18n": "workspace:*",
+    "@kliki/netguard": "workspace:*",
     "@kliki/player": "workspace:*",
     "@kliki/schema": "workspace:*",
     "@kliki/storage": "workspace:*",

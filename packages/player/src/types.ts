@@ -14,6 +14,23 @@ export type PlayerImage = {
   height: number;
 };
 
+export type FormProblem = 'required' | 'email' | 'phone' | 'choice' | 'tooLong';
+export type FormResult = { ok: boolean; problems?: Record<string, FormProblem> | undefined };
+
+export type PlayerForm = {
+  title: string;
+  submitText: string | null;
+  required: boolean;
+  fields: {
+    id: string;
+    type: 'text' | 'email' | 'phone' | 'choice' | 'consent';
+    label: string;
+    required: boolean;
+    options: string[];
+    variable: string | null;
+  }[];
+};
+
 export type PlayerStep = {
   id: string;
   image: PlayerImage;
@@ -27,6 +44,7 @@ export type PlayerStep = {
     side: CaptionSide;
   } | null;
   buttonText: string | null;
+  form?: PlayerForm | null;
 };
 
 export type PlayerTheme = {
@@ -54,16 +72,46 @@ export type PlayerLabels = {
   untitledStep: string;
   /** "{text} (opens in a new tab)" */
   newTab: string;
+  form: string;
+  /** "{label} (optional)" */
+  optional: string;
+  choose: string;
+  send: string;
+  sending: string;
+  sent: string;
+  sendFailed: string;
+  skip: string;
+  previewForm: string;
+  problems: Record<FormProblem, string>;
+  ask: string;
+  askYes: string;
+  askNo: string;
   /** Region name: "Interactive demo: {title}" */
   region: string;
 };
 
 export type PlayerMode = 'page' | 'embed' | 'preview' | 'file';
 
+/** Where to report visits. Absent in previews and downloaded files. */
+export type TrackSettings = { url: string; formUrl: string; token: string; ask: boolean };
+
+/** What the page around the player may listen to. */
+export type PlayerHooks = {
+  event?(type: 'step_seen' | 'step_completed' | 'button_clicked' | 'finished', step?: string): void;
+  submit?(place: string, answers: Record<string, string | boolean>): Promise<FormResult>;
+};
+
 export type PlayerData = {
   title: string;
   steps: PlayerStep[];
-  end: { message: string; button: { text: string; url: string } | null };
+  end: {
+    message: string;
+    button: { text: string; url: string } | null;
+    form?: PlayerForm | null;
+  };
+  /** Values for {{name}} in texts. Forms can change them while playing. */
+  variables?: Record<string, string>;
+  track?: TrackSettings;
   settings: { autoplay: boolean; autoplaySeconds: number };
   theme: PlayerTheme;
   labels: PlayerLabels;

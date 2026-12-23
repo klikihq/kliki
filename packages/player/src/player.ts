@@ -2,8 +2,16 @@
  * The demo player. Builds its own DOM inside `root`; all demo text is set with
  * textContent, never parsed as HTML.
  */
-import { fill, isSafeLink, NARROW_WIDTH, placeBubble, zoomTo } from './layout';
-import { HEIGHT_MESSAGE, type PlayerData, type PlayerImage, type PlayerStep } from './types';
+import { buildForm, type FormHandle } from './forms';
+import { fill, isSafeLink, NARROW_WIDTH, placeBubble, withVariables, zoomTo } from './layout';
+import {
+  HEIGHT_MESSAGE,
+  type PlayerData,
+  type PlayerForm,
+  type PlayerHooks,
+  type PlayerImage,
+  type PlayerStep,
+} from './types';
 
 export type PlayerHandle = {
   readonly index: number;
@@ -67,7 +75,7 @@ function setImage(img: HTMLImageElement, image: PlayerImage, sizes: string) {
   img.height = image.height;
 }
 
-export function mount(root: HTMLElement, data: PlayerData): PlayerHandle {
+export function mount(root: HTMLElement, data: PlayerData, hooks: PlayerHooks = {}): PlayerHandle {
   const { labels, steps } = data;
   const total = steps.length;
   const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
@@ -75,6 +83,38 @@ export function mount(root: HTMLElement, data: PlayerData): PlayerHandle {
   let playing = data.settings.autoplay && total > 1;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let hintTimer: ReturnType<typeof setTimeout> | undefined;
+  const variables = { ...data.variables };
+  const text = (value: string) => withVariables(value, variables);
+
+  // ---- Forms ---------------------------------------------------------------
+  const forms = new Map<string, FormHandle>();
+  function formFor(place: string, form: PlayerForm | null | undefined): FormHandle | null {
+    if (!form) return null;
+    let handle = forms.get(place);
+    if (!handle) {
+      handle = buildForm(
+        { ...form, title: text(form.title) },
+        labels,
+        !hooks.submit,
+        (answers) => hooks.submit?.(place, answers) ?? Promise.resolve({ ok: true }),
+        (given) => {
+          Object.assign(variables, given);
+          if (place === 'end') {
+            showEnd();
+            postHeight();
+          } else if (steps[index]?.id === place) next(true);
+        },
+      );
+      forms.set(place, handle);
+    }
+    return handle;
+  }
+  /** The form that must be sent before going on, if any. */
+  function waitingForm(): FormHandle | null {
+    const step = steps[index];
+    const handle = step?.form?.required ? formFor(step.id, step.form) : null;
+    return handle && !handle.sent ? handle : null;
+  }
 
   // ---- Structure -----------------------------------------------------------
   root.replaceChildren();
@@ -113,7 +153,8 @@ export function mount(root: HTMLElement, data: PlayerData): PlayerHandle {
   const nextButton = el('button', 'kp-btn');
   nextButton.type = 'button';
   actions.append(backText, nextButton);
-  bubble.append(caption, actions);
+  const formSlot = el('div', 'kp-form-slot');
+  bubble.append(caption, formSlot, actions);
   frame.append(stage, bubble);
 
   const bar = el('div', 'kp-bar');
@@ -137,17 +178,17 @@ export function mount(root: HTMLElement, data: PlayerData): PlayerHandle {
   end.hidden = true;
   const endTitle = el('h2', 'kp-end-title', labels.endTitle);
   endTitle.tabIndex = -1;
-  const endMessage = el('p', 'kp-end-message', data.end.message);
-  endMessage.hidden = !data.end.message;
+  const endMessage = el('p', 'kp-end-message');
+  const endForm = el('div', 'kp-form-slot');
   const endActions = el('div', 'kp-actions');
   const button = data.end.button && isSafeLink(data.end.button.url) ? data.end.button : null;
+  const link = el('a', 'kp-btn');
   if (button) {
-    const link = el('a', 'kp-btn', button.text);
+    link.addEventListener('click', () => hooks.event?.('button_clicked'));
     link.href = button.url;
     link.rel = 'noopener noreferrer';
     if (data.mode !== 'page') {
       link.target = '_blank';
-      link.setAttribute('aria-label', fill(labels.newTab, { text: button.text }));
     }
     endActions.append(link);
   }
@@ -160,17 +201,33 @@ export function mount(root: HTMLElement, data: PlayerData): PlayerHandle {
     setImage(logo, data.theme.logo, '160px');
     end.append(logo);
   }
-  end.append(endTitle, endMessage, endActions);
+  end.append(endTitle, endMessage, endForm, endActions);
+
+  /** Texts of the last screen, which answers given on the way may have changed. */
+  function showEnd() {
+    endMessage.textContent = text(data.end.message);
+    endMessage.hidden = !data.end.message;
+    if (button) {
+      link.textContent = text(button.text);
+      if (data.mode !== 'page')
+        link.setAttribute('aria-label', fill(labels.newTab, { text: text(button.text) }));
+    }
+    const form = formFor('end', data.end.form);
+    if (form && !endForm.contains(form.node)) endForm.replaceChildren(form.node);
+  }
 
   root.append(live, frame, end, bar);
 
   // ---- Behaviour ------------------------------------------------------------
   function announce(step: PlayerStep) {
-    live.textContent = `${fill(labels.stepOf, { n: index + 1, total })}. ${step.caption || labels.untitledStep}`;
+    live.textContent = `${fill(labels.stepOf, { n: index + 1, total })}. ${text(step.caption) || labels.untitledStep}`;
   }
 
   function schedule() {
     clearTimeout(timer);
+    const step = steps[index];
+    // Autoplay waits while there is something to fill in.
+    if (step?.form && !formFor(step.id, step.form)?.sent) return;
     if (playing && index < total)
       timer = setTimeout(() => next(), data.settings.autoplaySeconds * 1000);
   }
@@ -276,8 +333,10 @@ export function mount(root: HTMLElement, data: PlayerData): PlayerHandle {
     progressFill.style.width = `${total ? (Math.min(index + 1, total) / total) * 100 : 100}%`;
     count.textContent = `${Math.min(index + 1, total)} / ${total}`;
     backIcon.disabled = index === 0;
-    nextIcon.disabled = atEnd;
+    nextIcon.disabled = atEnd || !!waitingForm();
     if (atEnd) {
+      showEnd();
+      hooks.event?.('finished');
       frame.hidden = true;
       end.hidden = false;
       live.textContent = labels.endTitle;
@@ -313,9 +372,15 @@ export function mount(root: HTMLElement, data: PlayerData): PlayerHandle {
     stage.style.aspectRatio = `${step.image.width} / ${step.image.height}`;
     zoom.querySelector('.kp-img')?.remove();
     zoom.prepend(entry.img);
-    caption.textContent = step.caption;
+    caption.textContent = text(step.caption);
     caption.hidden = !step.caption;
-    nextButton.textContent = step.buttonText || labels.next;
+    const form = formFor(step.id, step.form);
+    formSlot.replaceChildren(...(form ? [form.node] : []));
+    bubble.classList.toggle('kp-bubble--form', !!form);
+    const nextText = text(step.buttonText || (form && !form.sent ? labels.skip : labels.next));
+    nextButton.textContent = nextText;
+    nextButton.hidden = !!waitingForm();
+    nextButton.classList.toggle('kp-btn--quiet', !!form && !form.sent);
     backText.hidden = index === 0;
     if (step.hotspot) {
       hot.hidden = false;
@@ -326,23 +391,30 @@ export function mount(root: HTMLElement, data: PlayerData): PlayerHandle {
       hot.style.height = `${step.hotspot.h}%`;
       hot.setAttribute(
         'aria-label',
-        `${step.buttonText || labels.next}: ${step.caption || labels.untitledStep}`.slice(0, 160),
+        `${nextText}: ${text(step.caption) || labels.untitledStep}`.slice(0, 160),
       );
     } else {
       hot.hidden = true;
     }
     announce(step);
+    hooks.event?.('step_seen', step.id);
     layout();
     preload();
     schedule();
-    if (focus) (step.hotspot ? hot : nextButton).focus({ preventScroll: true });
+    if (!focus) return;
+    if (form && !form.sent) form.focus();
+    else (step.hotspot ? hot : nextButton).focus({ preventScroll: true });
   }
 
   function go(target: number, focus = false) {
     index = Math.max(0, Math.min(total, target));
     render(focus);
   }
-  const next = (focus = false) => go(index + 1, focus);
+  const next = (focus = false) => {
+    const step = steps[index];
+    if (step) hooks.event?.('step_completed', step.id);
+    go(index + 1, focus);
+  };
   const back = (focus = false) => go(index - 1, focus);
   const restart = (focus = false) => go(0, focus);
 
@@ -363,7 +435,10 @@ export function mount(root: HTMLElement, data: PlayerData): PlayerHandle {
   // Clicks while the next image loads must not skip a step nobody has seen.
   const forward = (focus: boolean) =>
     user(() => {
-      if (!root.hasAttribute('aria-busy')) next(focus);
+      if (root.hasAttribute('aria-busy')) return;
+      const form = waitingForm();
+      if (form) form.focus();
+      else next(focus);
     });
 
   hot.addEventListener('click', forward(true));

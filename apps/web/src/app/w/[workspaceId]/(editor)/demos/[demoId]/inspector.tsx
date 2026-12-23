@@ -28,6 +28,7 @@ import { useId, useState } from 'react';
 import { useT } from '@/components/i18n';
 import { apiErrorMessage } from '@/lib/api-errors';
 import type { Area } from './canvas';
+import { FormSection, VariablesSection } from './form-editor';
 import type { Notice } from './editor';
 import type { DemoDoc, SignedImage } from './use-demo-doc';
 
@@ -50,7 +51,7 @@ type Props = {
   selectedCount: number;
 };
 
-function Textarea(props: React.ComponentProps<'textarea'>) {
+export function Textarea(props: React.ComponentProps<'textarea'>) {
   return (
     <textarea
       {...props}
@@ -59,7 +60,7 @@ function Textarea(props: React.ComponentProps<'textarea'>) {
   );
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+export function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="flex flex-col gap-3 border-b border-line px-4 py-4 last:border-b-0">
       <h2 className="text-sm font-semibold">{title}</h2>
@@ -112,6 +113,9 @@ function StepPanel(props: Props & { step: DraftStep }) {
             />
           )}
         </Field>
+        <p className="text-sm text-muted">
+          {t('editor.captionVariables', { example: '{{first_name}}' })}
+        </p>
         <Field label={t('editor.buttonText')} hint={t('editor.buttonTextHint')}>
           {(p) => (
             <Input
@@ -195,6 +199,8 @@ function StepPanel(props: Props & { step: DraftStep }) {
         )}
       </Section>
 
+      <FormSection key={step.id} doc={doc} place={step.id} form={step.form ?? null} />
+      <VariablesSection doc={doc} variables={props.demo.variables} />
       <BlurSection {...props} />
 
       <Section
@@ -405,6 +411,8 @@ function EndPanel({ doc, demo }: Props) {
           )}
         </Field>
       </Section>
+      <FormSection key="end" doc={doc} place="end" form={demo.endForm} />
+      <VariablesSection doc={doc} variables={demo.variables} />
       <Section title={t('editor.playback')}>
         <label className="flex items-center gap-2 text-sm" htmlFor={`${id}-autoplay`}>
           <input

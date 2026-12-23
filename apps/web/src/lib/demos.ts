@@ -27,7 +27,9 @@ export type DemoErrorCode =
   | 'no_steps'
   | 'end_button'
   | 'local_link'
-  | 'not_published';
+  | 'not_published'
+  | 'form_incomplete'
+  | 'variable_fallback';
 
 export class DemoError extends Error {
   constructor(public readonly code: DemoErrorCode) {
@@ -46,8 +48,18 @@ export function newPublicId(): string {
   return randomBytes(9).toString('base64url');
 }
 
+/**
+ * Tells whether two demos are the same. Forms and variables are left out when
+ * there are none, so demos published before those existed don't look changed.
+ */
 export function hashContent(content: DemoContent): string {
-  return createHash('sha256').update(JSON.stringify(content)).digest('hex');
+  const text = JSON.stringify(content, (key, value: unknown) =>
+    (key === 'form' && value === null) ||
+    (key === 'variables' && Array.isArray(value) && !value.length)
+      ? undefined
+      : value,
+  );
+  return createHash('sha256').update(text).digest('hex');
 }
 
 /** The demo, if the actor's role allows the action. Unknown ids and other workspaces look the same. */
@@ -260,10 +272,15 @@ export async function publishDemo(actorId: string, demoId: string) {
   if (endProblem) throw new DemoError('end_button');
   const parsed = PublishableContent.safeParse(content);
   if (!parsed.success) {
+    const has = (message: string) => parsed.error.issues.some((i) => i.message === message);
     throw new DemoError(
-      parsed.error.issues.some((i) => i.message === 'demo.noSteps')
+      has('demo.noSteps')
         ? 'no_steps'
-        : 'invalid_content',
+        : has('demo.formIncomplete')
+          ? 'form_incomplete'
+          : has('demo.variableFallback')
+            ? 'variable_fallback'
+            : 'invalid_content',
     );
   }
   if (getEnv().NODE_ENV === 'production' && hasLocalLinks(parsed.data))
@@ -394,7 +411,12 @@ export async function updateSharing(actorId: string, input: SharingInput) {
   await db.$transaction(async (tx) => {
     await tx.demo.update({
       where: { id: demo.id },
-      data: { visibility: input.visibility, passwordHash, expiresAt },
+      data: {
+        visibility: input.visibility,
+        passwordHash,
+        expiresAt,
+        ...(input.allowedEmails ? { allowedEmails: input.allowedEmails } : {}),
+      },
     });
     await audit(tx, {
       action: 'demo.sharing',
@@ -405,6 +427,7 @@ export async function updateSharing(actorId: string, input: SharingInput) {
       metadata: {
         visibility: input.visibility,
         password: passwordHash ? 'set' : 'none',
+        approvedEmails: (input.allowedEmails ?? demo.allowedEmails).length,
         expiresAt: expiresAt?.toISOString() ?? null,
       },
     });
@@ -442,7 +465,10 @@ export type PublicDemo =
         workspaceId: string;
         visibility: 'public' | 'unlisted';
         passwordHash: string | null;
+        allowedEmails: string[];
+        askFirst: boolean;
       };
+      versionId: string;
       content: DemoContent;
     };
 
@@ -450,7 +476,7 @@ export async function resolvePublicDemo(publicId: string, now = new Date()): Pro
   if (!/^[A-Za-z0-9_-]{8,32}$/.test(publicId)) return { status: 'not_found' };
   const demo = await db.demo.findUnique({
     where: { publicId },
-    include: { publishedVersion: true },
+    include: { publishedVersion: true, workspace: { select: { askFirst: true } } },
   });
   if (!demo) return { status: 'not_found' };
   if (!demo.publishedVersion) return { status: 'not_published' };
@@ -463,7 +489,10 @@ export async function resolvePublicDemo(publicId: string, now = new Date()): Pro
       workspaceId: demo.workspaceId,
       visibility: demo.visibility,
       passwordHash: demo.passwordHash,
+      allowedEmails: demo.allowedEmails,
+      askFirst: demo.workspace.askFirst,
     },
+    versionId: demo.publishedVersion.id,
     content: DemoContent.parse(demo.publishedVersion.content),
   };
 }

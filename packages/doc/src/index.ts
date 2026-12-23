@@ -3,9 +3,10 @@
  *
  * Layout (version 1)
  *   meta:  Y.Map   title (Y.Text), endMessage (Y.Text), endButtonText, endButtonUrl,
- *                  autoplay, autoplaySeconds, version
+ *                  autoplay, autoplaySeconds, version,
+ *                  endForm (plain object or null), variables (plain object: name -> fallback)
  *   steps: Y.Map   step id -> Y.Map { id, order, kind, assetId, caption (Y.Text),
- *                                     hotspot (plain object or null), buttonText }
+ *                                     hotspot, form (plain objects or null), buttonText }
  *
  * Steps are keyed by id and sorted by `order` (see ./order.ts), so moving one
  * never recreates it. Text that people type is Y.Text, so it merges letter by
@@ -18,7 +19,10 @@ import {
   DEMO_LIMITS,
   DemoContent,
   defaultSettings,
+  FORM_LIMITS,
   isAllowedLink,
+  usedVariables,
+  type DemoForm,
   type DemoSettings,
   type Hotspot,
   type Step,
@@ -80,9 +84,14 @@ export function initDemoDoc(
       'autoplaySeconds',
       content?.settings.autoplaySeconds ?? defaultSettings.autoplaySeconds,
     );
+    meta.set('endForm', content?.end.form ?? null);
+    meta.set('variables', fallbacksOf(content));
     if (content?.steps.length) insertSteps(doc, content.steps, null, null, newId, true);
   });
 }
+
+const fallbacksOf = (content?: DemoContent): Record<string, string> =>
+  Object.fromEntries((content?.variables ?? []).map((v) => [v.name, v.fallback]));
 
 export type DraftStep = Step & { order: string };
 
@@ -96,6 +105,7 @@ function readStep(map: StepMap): DraftStep {
     caption: caption instanceof Y.Text ? caption.toString() : '',
     hotspot: (map.get('hotspot') as Hotspot | null | undefined) ?? null,
     buttonText: (map.get('buttonText') as string | null | undefined) ?? null,
+    form: (map.get('form') as DemoForm | null | undefined) ?? null,
   };
 }
 
@@ -137,7 +147,8 @@ export function readDemo(doc: Y.Doc): DemoContent {
   const button = readEndButton(doc);
   const title = meta.get('title');
   const message = meta.get('endMessage');
-  return {
+  const fallbacks = (meta.get('variables') as Record<string, string> | undefined) ?? {};
+  const content = {
     title: title instanceof Y.Text ? title.toString() : '',
     steps: readSteps(doc).map(({ order: _order, ...step }) => step),
     end: {
@@ -146,9 +157,21 @@ export function readDemo(doc: Y.Doc): DemoContent {
         endButtonProblem(doc) === null && button.text.trim()
           ? { text: button.text.trim(), url: button.url.trim() }
           : null,
+      form: readEndForm(doc),
     },
     settings: readSettings(doc),
   };
+  return {
+    ...content,
+    variables: usedVariables(content).map((name) => ({
+      name,
+      fallback: String(fallbacks[name] ?? ''),
+    })),
+  };
+}
+
+export function readEndForm(doc: Y.Doc): DemoForm | null {
+  return (metaMap(doc).get('endForm') as DemoForm | null | undefined) ?? null;
 }
 
 /** Reads and validates. Returns null if the document breaks the format's rules. */
@@ -168,7 +191,7 @@ export function docAssetIds(doc: Y.Doc): string[] {
 // ---------------------------------------------------------------------------
 
 export type NewStep = Pick<Step, 'assetId'> &
-  Partial<Pick<Step, 'caption' | 'hotspot' | 'buttonText'>>;
+  Partial<Pick<Step, 'caption' | 'hotspot' | 'buttonText' | 'form'>>;
 
 function randomId(): string {
   return globalThis.crypto.randomUUID();
@@ -206,6 +229,7 @@ function insertSteps(
         ['caption', new Y.Text((step.caption ?? '').slice(0, DEMO_LIMITS.caption))],
         ['hotspot', step.hotspot ? clampHotspot(step.hotspot) : null],
         ['buttonText', step.buttonText ?? null],
+        ['form', step.form ?? null],
       ]),
     );
     return id;
@@ -269,11 +293,12 @@ export function duplicateSteps(
   if (!copies.length) return [];
   return addSteps(
     doc,
-    copies.map(({ assetId, caption, hotspot, buttonText }) => ({
+    copies.map(({ assetId, caption, hotspot, buttonText, form }) => ({
       assetId,
       caption,
       hotspot,
       buttonText,
+      form,
     })),
     copies.at(-1)!.id,
     newId,
@@ -289,11 +314,12 @@ export function pasteSteps(
 ): string[] {
   return addSteps(
     doc,
-    steps.map(({ assetId, caption, hotspot, buttonText }) => ({
+    steps.map(({ assetId, caption, hotspot, buttonText, form }) => ({
       assetId,
       caption,
       hotspot,
       buttonText,
+      form,
     })),
     afterId,
     newId,
@@ -333,6 +359,22 @@ export function setHotspot(doc: Y.Doc, stepId: string, hotspot: Hotspot | null):
 export function setButtonText(doc: Y.Doc, stepId: string, text: string | null): void {
   const value = text === null || text.trim() === '' ? null : text.slice(0, DEMO_LIMITS.buttonText);
   doc.transact(() => stepsMap(doc).get(stepId)?.set('buttonText', value));
+}
+
+/** Sets or removes the form of a step, or of the end screen. */
+export function setForm(doc: Y.Doc, place: string | 'end', form: DemoForm | null): void {
+  doc.transact(() => {
+    if (place === 'end') metaMap(doc).set('endForm', form);
+    else stepsMap(doc).get(place)?.set('form', form);
+  });
+}
+
+export function setFallback(doc: Y.Doc, name: string, fallback: string): void {
+  doc.transact(() => {
+    const meta = metaMap(doc);
+    const current = (meta.get('variables') as Record<string, string> | undefined) ?? {};
+    meta.set('variables', { ...current, [name]: fallback.slice(0, FORM_LIMITS.fallback) });
+  });
 }
 
 export function setEndButton(doc: Y.Doc, button: { text?: string; url?: string }): void {
@@ -394,6 +436,8 @@ export function replaceContent(
     updateText(endMessageText(doc), content.end.message);
     setEndButton(doc, { text: content.end.button?.text ?? '', url: content.end.button?.url ?? '' });
     setSettings(doc, content.settings);
+    setForm(doc, 'end', content.end.form);
+    metaMap(doc).set('variables', fallbacksOf(content));
     const map = stepsMap(doc);
     const keep = new Set(content.steps.map((s) => s.id));
     for (const id of [...map.keys()]) if (!keep.has(id)) map.delete(id);
@@ -405,6 +449,7 @@ export function replaceContent(
         updateText(textIn(existing, 'caption'), step.caption);
         existing.set('hotspot', step.hotspot);
         existing.set('buttonText', step.buttonText);
+        existing.set('form', step.form);
       } else {
         if (existing) map.delete(step.id);
         const id = existing ? newId() : step.id;

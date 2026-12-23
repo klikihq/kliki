@@ -8,7 +8,7 @@ Every package below was checked against a list of licences that can be combined 
 Native packages built for one kind of computer are listed once, as `<platform>`.
 fsevents is only installed on macOS.
 
-## Used by the running app (372)
+## Used by the running app (373)
 
 | Package | Version | Licence | Source |
 | --- | --- | --- | --- |
@@ -270,6 +270,7 @@ fsevents is only installed on macOS.
 | happy-dom | 21.0.4 | MIT | <https://github.com/capricorn86/happy-dom> |
 | iconv-lite | 0.7.3 | MIT | <https://github.com/pillarjs/iconv-lite> |
 | internmap | 2.0.3 | ISC | <https://github.com/mbostock/internmap/> |
+| ipaddr.js | 2.5.0 | MIT | <https://github.com/whitequark/ipaddr.js#readme> |
 | is-property | 1.0.2 | MIT | <https://github.com/mikolalysenko/is-property#readme> |
 | isexe | 2.0.0 | ISC | <https://github.com/isaacs/isexe#readme> |
 | isomorphic.js | 0.2.5 | MIT | <https://github.com/dmonad/isomorphic.js#readme> |

@@ -77,3 +77,5 @@ export * from './theme';
 export * from './demo-file';
 export * from './sharing';
 export * from './recording';
+export * from './forms';
+export * from './tracking';

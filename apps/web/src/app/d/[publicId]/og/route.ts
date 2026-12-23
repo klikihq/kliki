@@ -3,12 +3,14 @@ import { readAssetBytes } from '@/lib/assets';
 import { resolvePublicDemo } from '@/lib/demos';
 import { socialImage } from '@/lib/images';
 
-/** Preview image for link unfurls: the first step. Not shown for password-protected demos. */
+/** Preview image for link unfurls: the first step. Not shown for demos with a password or an email list. */
 export async function GET(_request: Request, context: RouteContext<'/d/[publicId]/og'>) {
   const { publicId } = await context.params;
   const found = await resolvePublicDemo(publicId);
   const first =
-    found.status === 'ok' && !found.demo.passwordHash ? found.content.steps[0] : undefined;
+    found.status === 'ok' && !found.demo.passwordHash && !found.demo.allowedEmails.length
+      ? found.content.steps[0]
+      : undefined;
   if (found.status !== 'ok' || !first) return new Response('Not found', { status: 404 });
   const asset = await db.asset.findFirst({
     where: { id: first.assetId, workspaceId: found.demo.workspaceId },

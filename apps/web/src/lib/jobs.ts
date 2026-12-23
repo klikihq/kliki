@@ -2,9 +2,13 @@ import 'server-only';
 import { PgBoss } from 'pg-boss';
 import { getEnv } from '@/env';
 import { runFileCleanup } from './cleanup';
+import { runRetention } from './people';
+import { deliverDue } from './webhooks';
 
 const shared = globalThis as unknown as { __jobs?: Promise<PgBoss> };
 const CLEANUP = 'files-cleanup';
+const RETENTION = 'visits-retention';
+const WEBHOOKS_EVERY_MS = 3000;
 
 /**
  * Background jobs, kept in the same PostgreSQL (schema "jobs"). Several app
@@ -20,7 +24,32 @@ export function startJobs(): Promise<PgBoss> {
     await boss.work(CLEANUP, async () => {
       await runFileCleanup();
     });
+    await boss.createQueue(RETENTION);
+    await boss.schedule(RETENTION, '20 * * * *');
+    await boss.work(RETENTION, async () => {
+      await runRetention();
+    });
+    startWebhooks();
     return boss;
   })();
   return shared.__jobs;
+}
+
+/** Looks for webhook messages to send. They wait in their own table, so none is lost in a restart. */
+function startWebhooks() {
+  let busy = false;
+  const timer = setInterval(() => {
+    if (busy) return;
+    busy = true;
+    void (async () => {
+      while ((await deliverDue()) === 20);
+    })()
+      .catch((error: unknown) =>
+        console.error('Webhooks:', error instanceof Error ? error.message : error),
+      )
+      .finally(() => {
+        busy = false;
+      });
+  }, WEBHOOKS_EVERY_MS);
+  timer.unref();
 }

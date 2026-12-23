@@ -1,7 +1,7 @@
 'use client';
 
 import type { MessageKey } from '@kliki/i18n';
-import { DEMO_PASSWORD_MAX } from '@kliki/schema';
+import { DEMO_PASSWORD_MAX, type Variable } from '@kliki/schema';
 import {
   Alert,
   Button,
@@ -21,6 +21,7 @@ import { publishDemoAction, unpublishDemoAction, updateSharingAction } from '@/a
 import { FormMessage, SubmitButton, useFieldError } from '@/components/form-bits';
 import { useT } from '@/components/i18n';
 import type { ActionState } from '@/lib/action-state';
+import { TrackedLinks } from './tracked-links';
 
 export type Sharing = {
   published: boolean;
@@ -28,6 +29,9 @@ export type Sharing = {
   changed: boolean;
   visibility: 'unlisted' | 'public';
   hasPassword: boolean;
+  allowedEmails: string[];
+  /** False when the server can't send the codes. */
+  canEmail: boolean;
   /** ISO time, or null for never. */
   expiresAt: string | null;
 };
@@ -47,6 +51,9 @@ type Props = {
   canManageEmbed: boolean;
   embedDomains: string[];
   flush: () => Promise<boolean>;
+  variables: Variable[];
+  hasForms: boolean;
+  canDeletePeople: boolean;
 };
 
 export function CopyField({
@@ -196,6 +203,12 @@ export function ShareDialog(props: Props) {
           {props.canPublish && published ? (
             <>
               <SharingForm demoId={props.demoId} sharing={props.sharing} />
+              <TrackedLinks
+                demoId={props.demoId}
+                link={link}
+                variables={props.variables}
+                canDeletePeople={props.canDeletePeople}
+              />
               <EmbedCodes
                 appUrl={props.appUrl}
                 publicId={props.publicId}
@@ -211,6 +224,9 @@ export function ShareDialog(props: Props) {
           <section className="flex flex-col gap-2 border-t border-line pt-4">
             <h3 className="font-semibold">{t('share.downloadTitle')}</h3>
             <p className="text-sm text-muted">{t('share.downloadBody')}</p>
+            {props.hasForms ? (
+              <p className="text-sm text-muted">{t('share.downloadForms')}</p>
+            ) : null}
             <div>
               <a
                 href={`/api/demos/${props.demoId}/export`}
@@ -322,6 +338,26 @@ function SharingForm({ demoId, sharing }: { demoId: string; sharing: Sharing }) 
             <Input {...p} type="date" value={date} onChange={(e) => setDate(e.target.value)} />
           )}
         </Field>
+        {sharing.canEmail || sharing.allowedEmails.length ? (
+          <Field
+            label={t('share.allowedEmails')}
+            hint={t('share.allowedEmailsHint')}
+            error={error('allowedEmails')}
+          >
+            {(p) => (
+              <textarea
+                {...p}
+                name="allowedEmails"
+                rows={3}
+                defaultValue={state.values?.['allowedEmails'] ?? sharing.allowedEmails.join('\n')}
+                className="w-full rounded-lg border border-line bg-paper px-3 py-2 text-base sm:text-sm"
+              />
+            )}
+          </Field>
+        ) : null}
+        {sharing.canEmail ? null : (
+          <p className="text-sm text-muted">{t('share.allowedEmailsOff')}</p>
+        )}
         <FormMessage state={state} />
         <div>
           <SubmitButton size="sm">{t('share.saveSettings')}</SubmitButton>

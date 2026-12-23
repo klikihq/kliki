@@ -278,7 +278,6 @@ export function EmbedDomainsForm({
           <SubmitButton variant="secondary">{t('embed.add')}</SubmitButton>
         </div>
       </form>
-      <p className="text-sm text-muted">{t('embed.allowedEmails')}</p>
     </div>
   );
 }

@@ -18,6 +18,25 @@ const labels = {
   untitledStep: 'Continue',
   newTab: '{text} (opens in a new tab)',
   region: 'Interactive demo: {title}',
+  form: 'Questions',
+  optional: '{label} (optional)',
+  choose: 'Choose',
+  send: 'Send',
+  sending: 'Sending',
+  sent: 'Thanks',
+  sendFailed: "Couldn't send",
+  skip: 'Skip',
+  previewForm: 'Not sent in previews',
+  problems: {
+    required: 'Fill this in',
+    email: 'Bad email',
+    phone: 'Bad phone',
+    choice: 'Choose one',
+    tooLong: 'Too long',
+  },
+  ask: 'May we?',
+  askYes: 'Yes',
+  askNo: 'No',
 };
 
 function demo(overrides: Partial<PlayerData> = {}): PlayerData {
@@ -169,5 +188,98 @@ describe('layout', () => {
     expect(z.scale).toBeGreaterThan(1);
     expect(z.x).toBeLessThanOrEqual(0);
     expect(z.x).toBeGreaterThanOrEqual(360 - 360 * z.scale);
+  });
+});
+
+describe('forms, variables and events', () => {
+  const field = (id: string, more: object = {}) => ({
+    id,
+    type: 'text' as const,
+    label: id,
+    required: true,
+    options: [],
+    variable: null,
+    ...more,
+  });
+  const withForm = (required: boolean) => {
+    const data = demo({ variables: { first_name: 'there' } });
+    data.steps[1]!.form = {
+      title: 'About you',
+      submitText: null,
+      required,
+      fields: [field('Name', { variable: 'first_name' }), field('Note', { required: false })],
+    };
+    data.steps[0]!.caption = 'Hi {{first_name}}';
+    data.steps[2]!.caption = 'Done, {{ first_name }}. {{unknown}}';
+    data.end.message = 'Bye {{first_name}}';
+    return data;
+  };
+  const type = (name: string, value: string) => {
+    const label = [...root.querySelectorAll('label')].find((l) => l.textContent!.startsWith(name))!;
+    (document.getElementById(label.htmlFor) as HTMLInputElement).value = value;
+  };
+  const send = () =>
+    q('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+  const wait = () => new Promise((r) => setTimeout(r, 5));
+
+  it('holds the viewer at a required form, then uses the answer in later texts', async () => {
+    const events: string[] = [];
+    const sent: unknown[] = [];
+    mount(root, withForm(true), {
+      event: (t, s) => void events.push(s ? `${t}:${s}` : t),
+      submit: async (place, answers) => {
+        sent.push([place, answers]);
+        return { ok: true };
+      },
+    });
+    expect(q('.kp-caption').textContent).toBe('Hi there');
+    q('.kp-hot').click();
+    await wait();
+    q('.kp-hot').click(); // Blocked: the form comes first.
+    await wait();
+    expect(q('.kp-count').textContent).toBe('2 / 3');
+    send();
+    expect(q('.kp-field-error').textContent).toBe('Fill this in');
+    expect(sent).toEqual([]);
+    type('Name', '<b>Maya</b>');
+    send();
+    await wait();
+    expect(sent).toEqual([['s2', { Name: '<b>Maya</b>', Note: '' }]]);
+    expect(q('.kp-caption').textContent).toBe('Done, <b>Maya</b>. {{unknown}}');
+    expect(root.querySelector('b')).toBeNull();
+    q('.kp-actions .kp-btn:not(.kp-btn--quiet)').click();
+    await wait();
+    expect(q('.kp-end-message').textContent).toBe('Bye <b>Maya</b>');
+    expect(events).toEqual([
+      'step_seen:s1',
+      'step_completed:s1',
+      'step_seen:s2',
+      'step_completed:s2',
+      'step_seen:s3',
+      'step_completed:s3',
+      'finished',
+    ]);
+  });
+
+  it('lets people skip an optional form, and shows what the server refused', async () => {
+    let answer: { ok: boolean; problems?: Record<string, 'email'> } = {
+      ok: false,
+      problems: { Name: 'email' },
+    };
+    mount(root, withForm(false), { submit: () => Promise.resolve(answer) });
+    q('.kp-hot').click();
+    await wait();
+    type('Name', 'x');
+    send();
+    await wait();
+    expect(q('.kp-field-error').textContent).toBe('Bad email');
+    answer = { ok: false };
+    send();
+    await wait();
+    expect(q('[role="alert"]').textContent).toBe("Couldn't send");
+    const skip = [...root.querySelectorAll('button')].find((b) => b.textContent === 'Skip')!;
+    skip.click();
+    await wait();
+    expect(q('.kp-count').textContent).toBe('3 / 3');
   });
 });

@@ -1,6 +1,7 @@
 // Database schema. Phase 0: login, workspaces, members, invites, audit log.
 // Phase 1: demos, versions, editor documents, images, themes, embed domains.
 // Phase 2: connected recorders and their recordings.
+// Phase 3: tracked links, visits, form answers, webhooks.
 // Later phases add their own tables (see docs/PROGRESS.md).
 //
 // Conventions
@@ -119,6 +120,17 @@ model Workspace {
   theme          Theme?
   allowedDomains AllowedDomain[]
   recordings     Recording[]
+
+  /// Viewers are asked before anything about their visit is stored.
+  askFirst       Boolean @default(false)
+  /// Visits are deleted after this many days. null = kept.
+  keepVisitsDays Int?    @default(365)
+  keepLeadsDays  Int?
+
+  shareLinks ShareLink[]
+  visits     ViewSession[]
+  responses  FormResponse[]
+  webhooks   Webhook[]
 }
 
 model Member {
@@ -207,12 +219,17 @@ model Demo {
   /// scrypt hash of the demo password, if any.
   passwordHash       String?
   expiresAt          DateTime?    @db.Timestamptz(3)
+  /// Only these addresses (or @domains) may open it, after a code by email. Empty = no limit.
+  allowedEmails      String[]     @default([])
   createdAt          DateTime     @default(now()) @db.Timestamptz(3)
   updatedAt          DateTime     @updatedAt @db.Timestamptz(3)
 
   versions  DemoVersion[]   @relation("DemoVersions")
   document  CollabDocument?
   recording Recording?
+  links     ShareLink[]
+  visits    ViewSession[]
+  responses FormResponse[]
 
   @@index([workspaceId, updatedAt])
 }
@@ -379,4 +396,143 @@ model RecordingStep {
   data        Json
 
   @@unique([recordingId, index])
+}
+
+// ---------------------------------------------------------------------------
+// Analytics and leads (Phase 3). No table here holds an IP address.
+// ---------------------------------------------------------------------------
+
+/// A link made for one person or place, such as "Maya at Acme" or "Newsletter".
+model ShareLink {
+  id          String    @id @default(uuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  demoId      String
+  demo        Demo      @relation(fields: [demoId], references: [id], onDelete: Cascade)
+  /// Random part of the address. The name and values never appear in it.
+  code        String    @unique
+  name        String
+  /// Variable values for this link: name -> text.
+  values      Json
+  createdById String?
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+
+  visits    ViewSession[]
+  responses FormResponse[]
+
+  @@index([demoId, createdAt])
+}
+
+/// One opening of a demo. Numbers in reports are counted from these and their events.
+model ViewSession {
+  /// Chosen by the server when it sends the page.
+  id          String     @id
+  workspaceId String
+  workspace   Workspace  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  demoId      String
+  demo        Demo       @relation(fields: [demoId], references: [id], onDelete: Cascade)
+  versionId   String
+  /// Hash of a random id kept in the browser, different in every workspace.
+  visitorId   String
+  linkId      String?
+  link        ShareLink? @relation(fields: [linkId], references: [id], onDelete: SetNull)
+  /// Host name only, such as example.com.
+  referrer    String?
+  device      String
+  embedded    Boolean
+  /// Time the demo was on screen and in use.
+  activeMs    Int        @default(0)
+  startedAt   DateTime   @db.Timestamptz(3)
+  finishedAt  DateTime?  @db.Timestamptz(3)
+
+  events    ViewEvent[]
+  responses FormResponse[]
+
+  @@index([demoId, startedAt])
+  @@index([workspaceId, startedAt])
+  @@index([visitorId])
+}
+
+model ViewEvent {
+  id        BigInt      @id @default(autoincrement())
+  sessionId String
+  session   ViewSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  /// The player's own counter. null for events the server adds itself.
+  seq       Int?
+  type      String
+  /// Step id, or "end" for a form on the last screen.
+  stepId    String?
+  at        DateTime    @db.Timestamptz(3)
+
+  @@unique([sessionId, seq])
+  @@index([sessionId, type, stepId])
+}
+
+model FormResponse {
+  /// Chosen by the player, so sending twice stores one answer.
+  id          String       @id
+  workspaceId String
+  workspace   Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  demoId      String
+  demo        Demo         @relation(fields: [demoId], references: [id], onDelete: Cascade)
+  /// Empty when the viewer didn't want their visit stored.
+  sessionId   String?
+  session     ViewSession? @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+  visitorId   String?
+  linkId      String?
+  link        ShareLink?   @relation(fields: [linkId], references: [id], onDelete: SetNull)
+  place       String
+  /// Questions as they were asked, with the answers (FormAnswer in packages/schema).
+  answers     Json
+  /// Copies from the answers, for lists and for finding everything about one person.
+  email       String?
+  name        String?
+  createdAt   DateTime     @default(now()) @db.Timestamptz(3)
+
+  @@index([workspaceId, createdAt])
+  @@index([demoId, createdAt])
+  @@index([visitorId])
+}
+
+model Webhook {
+  id          String    @id @default(uuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  url         String
+  events      String[]
+  /// Signing secret, encrypted with a key derived from AUTH_SECRET.
+  secret      String
+  enabled     Boolean   @default(true)
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+
+  deliveries WebhookDelivery[]
+
+  @@index([workspaceId])
+}
+
+/// Messages to send and what came of them. Written together with what they
+/// report, so a crash can't lose one.
+model WebhookDelivery {
+  id         String    @id @default(uuid())
+  webhookId  String
+  webhook    Webhook   @relation(fields: [webhookId], references: [id], onDelete: Cascade)
+  event      String
+  payload    Json
+  /// waiting, sent or failed.
+  status     String    @default("waiting")
+  attempts   Int       @default(0)
+  /// When to try next. Moved ahead while a try is under way, so two servers don't both send.
+  nextAt     DateTime  @default(now()) @db.Timestamptz(3)
+  httpStatus Int?
+  error      String?
+  /// Who it is about, so deleting a person also deletes it.
+  sessionId  String?
+  responseId String?
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+  sentAt     DateTime? @db.Timestamptz(3)
+
+  @@index([webhookId, createdAt])
+  @@index([status, nextAt])
+  @@index([sessionId])
+  @@index([responseId])
 }

@@ -22,7 +22,7 @@ export function playerAssetPath(kind: 'js' | 'css'): string {
 }
 
 /** Policy for pages that show a demo. Only our own player runs; images come from file storage. */
-export function playerCsp(frameAncestors: string): string {
+export function playerCsp(frameAncestors: string, options = { sends: false }): string {
   const files = fileOrigin();
   const self = new URL(getEnv().APP_URL).origin;
   const img = files === self ? "'self'" : `'self' ${files}`;
@@ -31,6 +31,8 @@ export function playerCsp(frameAncestors: string): string {
     "script-src 'self'",
     "style-src 'self'",
     `img-src ${img}`,
+    // Only pages that report visits or send forms may contact this server.
+    ...(options.sends ? ["connect-src 'self'"] : []),
     "base-uri 'none'",
     "form-action 'self'",
     `frame-ancestors ${frameAncestors}`,
@@ -91,16 +93,81 @@ export function messagePage(title: string, message: string, extra = ''): string 
   );
 }
 
-/** Asks for a demo's password. Posts back to the same address. */
+type Question = {
+  title: string;
+  body: string;
+  action: string;
+  submit: string;
+  error?: string | undefined;
+  field: { name: string; label: string; attributes: string };
+  /** Sent along unchanged. */
+  hidden?: Record<string, string>;
+  /** More HTML after the form. */
+  after?: string;
+};
+
+/** A page with one question, posted back to the demo's own address. */
+function questionPage(q: Question): string {
+  const hidden = Object.entries(q.hidden ?? {})
+    .map(([name, value]) => `<input type="hidden" name="${name}" value="${escapeHtml(value)}">`)
+    .join('');
+  const form = `<form method="post" action="${escapeHtml(q.action)}" class="kp-form">${hidden}
+<label for="answer">${escapeHtml(q.field.label)}</label>
+<input id="answer" name="${q.field.name}" ${q.field.attributes} required${q.error ? ' aria-invalid="true" aria-describedby="answer-error"' : ''} autofocus>
+${q.error ? `<p id="answer-error" class="kp-form-error" role="alert">${escapeHtml(q.error)}</p>` : ''}
+<button type="submit" class="kp-btn">${escapeHtml(q.submit)}</button>
+</form>${q.after ?? ''}`;
+  return messagePage(q.title, q.body, form);
+}
+
 export function passwordPage(action: string, error?: string): string {
   const t = getT();
-  const form = `<form method="post" action="${escapeHtml(action)}" class="kp-form">
-<label for="password">${escapeHtml(t('publicDemo.passwordLabel'))}</label>
-<input id="password" name="password" type="password" required autocomplete="current-password" maxlength="128"${error ? ' aria-invalid="true" aria-describedby="password-error"' : ''} autofocus>
-${error ? `<p id="password-error" class="kp-form-error" role="alert">${escapeHtml(error)}</p>` : ''}
-<button type="submit" class="kp-btn">${escapeHtml(t('publicDemo.passwordSubmit'))}</button>
-</form>`;
-  return messagePage(t('publicDemo.passwordTitle'), t('publicDemo.passwordBody'), form);
+  return questionPage({
+    title: t('publicDemo.passwordTitle'),
+    body: t('publicDemo.passwordBody'),
+    action,
+    error,
+    submit: t('publicDemo.passwordSubmit'),
+    field: {
+      name: 'password',
+      label: t('publicDemo.passwordLabel'),
+      attributes: 'type="password" autocomplete="current-password" maxlength="128"',
+    },
+  });
+}
+
+export function emailPage(action: string, error?: string): string {
+  const t = getT();
+  return questionPage({
+    title: t('publicDemo.emailTitle'),
+    body: t('publicDemo.emailBody'),
+    action,
+    error,
+    submit: t('publicDemo.emailSubmit'),
+    field: {
+      name: 'email',
+      label: t('fields.email'),
+      attributes: 'type="email" autocomplete="email" maxlength="254"',
+    },
+  });
+}
+
+export function codePage(action: string, email: string, error?: string): string {
+  const t = getT();
+  return questionPage({
+    title: t('publicDemo.codeTitle'),
+    body: t('publicDemo.codeBody', { email }),
+    action,
+    error,
+    submit: t('publicDemo.codeSubmit'),
+    hidden: { email },
+    field: {
+      name: 'code',
+      label: t('publicDemo.codeLabel'),
+      attributes: 'type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="12"',
+    },
+    after: `<p><a href="${escapeHtml(action)}">${escapeHtml(t('publicDemo.codeAgain'))}</a></p>`,
+  });
 }
 
 export function htmlResponse(

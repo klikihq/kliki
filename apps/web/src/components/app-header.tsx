@@ -24,16 +24,18 @@ type Props = {
   current: { id: string; name: string };
   workspaces: { id: string; name: string }[];
   user: { name: string; email: string };
+  showLeads: boolean;
   showSettings: boolean;
 };
 
-export function AppHeader({ current, workspaces, user, showSettings }: Props) {
+export function AppHeader({ current, workspaces, user, showLeads, showSettings }: Props) {
   const t = useT();
   const router = useRouter();
   const pathname = usePathname();
   const base = `/w/${current.id}`;
   const links = [
     { href: base, label: t('nav.home') },
+    ...(showLeads ? [{ href: `${base}/leads`, label: t('nav.leads') }] : []),
     { href: `${base}/members`, label: t('nav.members') },
     ...(showSettings ? [{ href: `${base}/settings`, label: t('nav.settings') }] : []),
   ];

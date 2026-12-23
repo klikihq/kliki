@@ -42,7 +42,7 @@ export default async function WorkspaceHome(props: PageProps<'/w/[workspaceId]'>
       {demos.length ? (
         <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-label={t('home.demos')}>
           {demos.map((demo) => (
-            <li key={demo.id}>
+            <li key={demo.id} className="relative">
               <Link
                 href={`/w/${workspaceId}/demos/${demo.id}`}
                 className="group flex h-full flex-col overflow-hidden rounded-2xl border border-line bg-paper hover:border-ink/30"
@@ -71,7 +71,15 @@ export default async function WorkspaceHome(props: PageProps<'/w/[workspaceId]'>
                     })}{' '}
                     · <LocalTime iso={demo.updatedAt} />
                   </span>
+                  <span aria-hidden="true" className="h-7" />
                 </div>
+              </Link>
+              <Link
+                href={`/w/${workspaceId}/demos/${demo.id}/results`}
+                className="absolute bottom-3 left-4 rounded text-sm font-medium underline"
+                aria-label={t('results.of', { title: demo.title || t('editor.untitled') })}
+              >
+                {t('results.title')}
               </Link>
             </li>
           ))}

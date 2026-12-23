@@ -30,6 +30,7 @@
         "ALLOW_REGISTRATION",
         "SETUP_TOKEN",
         "TRUST_PROXY",
+        "ALLOW_PRIVATE_NETWORK",
         "BACKGROUND_JOBS",
         "STORAGE_*",
         "S3_*",

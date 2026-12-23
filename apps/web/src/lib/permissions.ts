@@ -7,6 +7,12 @@ export type Action =
   | 'demos.edit'
   | 'demos.publish'
   | 'demos.delete'
+  | 'results.view'
+  | 'leads.view'
+  | 'links.manage'
+  | 'people.delete'
+  | 'privacy.manage'
+  | 'webhooks.manage'
   | 'theme.manage'
   | 'embed.manage'
   | 'members.manage'
@@ -20,6 +26,13 @@ const minimumRole: Record<Action, Role> = {
   'demos.edit': 'editor',
   'demos.publish': 'editor',
   'demos.delete': 'editor',
+  // Totals only. Single visits and answers can name people, so they need an editor.
+  'results.view': 'viewer',
+  'leads.view': 'editor',
+  'links.manage': 'editor',
+  'people.delete': 'admin',
+  'privacy.manage': 'admin',
+  'webhooks.manage': 'admin',
   'theme.manage': 'admin',
   'embed.manage': 'admin',
   'members.manage': 'admin',

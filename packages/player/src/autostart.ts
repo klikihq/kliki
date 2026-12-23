@@ -7,6 +7,7 @@
  * (id "demo-file"), and the player data points at them as "ref:<id>".
  */
 import { mount } from './player';
+import { track } from './track';
 import { PLAYER_DATA_ID, PLAYER_ROOT_ID, type PlayerData, type PlayerImage } from './types';
 
 const FILE_DATA_ID = 'demo-file';
@@ -41,7 +42,10 @@ function start() {
   if (!source || !root) return;
   try {
     const data = JSON.parse(source.textContent || '') as PlayerData;
-    mount(root, data.mode === 'file' ? resolveRefs(data) : data);
+    const hooks = data.track
+      ? track(data.track, data.labels, data.settings.autoplay, root)
+      : undefined;
+    mount(root, data.mode === 'file' ? resolveRefs(data) : data, hooks);
   } catch {
     root.textContent = root.dataset['failed'] || 'This demo could not be shown.';
   }

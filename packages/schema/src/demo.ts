@@ -9,8 +9,9 @@
  * DEMO_FORMAT_VERSION and a migration in ./demo-file.ts.
  */
 import { z } from 'zod';
+import { DemoForm, FORM_LIMITS, formProblem, Variable, variablesIn } from './forms';
 
-export const DEMO_FORMAT_VERSION = 1;
+export const DEMO_FORMAT_VERSION = 2;
 
 export const DEMO_LIMITS = {
   steps: 300,
@@ -79,6 +80,8 @@ export const Step = z.object({
   hotspot: Hotspot.nullable(),
   /** Text of the "next" button. null = the default wording. */
   buttonText: z.string().max(DEMO_LIMITS.buttonText, 'validation.tooLong').nullable(),
+  /** Questions shown with this step. The defaults also read version 1 content. */
+  form: DemoForm.nullable().default(null),
 });
 export type Step = z.infer<typeof Step>;
 
@@ -91,6 +94,7 @@ export const EndScreen = z.object({
       url: Link,
     })
     .nullable(),
+  form: DemoForm.nullable().default(null),
 });
 export type EndScreen = z.infer<typeof EndScreen>;
 
@@ -106,18 +110,50 @@ export const DemoContent = z.object({
   steps: z.array(Step).max(DEMO_LIMITS.steps, 'demo.tooManySteps'),
   end: EndScreen,
   settings: DemoSettings,
+  /** Every variable used in the demo, with what to show when it has no value. */
+  variables: z.array(Variable).max(FORM_LIMITS.variables).default([]),
 });
 export type DemoContent = z.infer<typeof DemoContent>;
 
+/** Names used as {{name}} in the demo's texts, or filled by its forms. */
+export function usedVariables(content: Pick<DemoContent, 'steps' | 'end'>): string[] {
+  const forms = [...content.steps.map((s) => s.form), content.end.form];
+  const names = variablesIn([
+    ...content.steps.flatMap((s) => [s.caption, s.buttonText, s.form?.title]),
+    content.end.message,
+    content.end.button?.text,
+    content.end.form?.title,
+  ]);
+  const filled = forms.flatMap(
+    (f) => f?.fields.flatMap((x) => (x.variable ? [x.variable] : [])) ?? [],
+  );
+  return [...new Set([...names, ...filled])];
+}
+
 export const PublishableContent = DemoContent.extend({
   steps: z.array(Step).min(1, 'demo.noSteps').max(DEMO_LIMITS.steps, 'demo.tooManySteps'),
-}).refine((c) => new Set(c.steps.map((s) => s.id)).size === c.steps.length, 'demo.duplicateStep');
+})
+  .refine((c) => new Set(c.steps.map((s) => s.id)).size === c.steps.length, 'demo.duplicateStep')
+  .refine(
+    (c) => [...c.steps.map((s) => s.form), c.end.form].every((f) => !f || !formProblem(f)),
+    'demo.formIncomplete',
+  )
+  .refine((c) => {
+    const ready = new Set(c.variables.filter((v) => v.fallback.trim()).map((v) => v.name));
+    return usedVariables(c).every((name) => ready.has(name));
+  }, 'demo.variableFallback');
 
 export const defaultSettings: DemoSettings = { autoplay: false, autoplaySeconds: 5 };
-export const defaultEnd: EndScreen = { message: '', button: null };
+export const defaultEnd: EndScreen = { message: '', button: null, form: null };
 
 export function emptyContent(title = ''): DemoContent {
-  return { title, steps: [], end: { ...defaultEnd }, settings: { ...defaultSettings } };
+  return {
+    title,
+    steps: [],
+    end: { ...defaultEnd },
+    settings: { ...defaultSettings },
+    variables: [],
+  };
 }
 
 /** Every asset a demo refers to, in step order, without repeats. */

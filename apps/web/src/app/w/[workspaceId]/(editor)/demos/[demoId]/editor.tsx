@@ -51,6 +51,7 @@ export type EditorProps = {
   workspaceId: string;
   demoId: string;
   publicId: string;
+  canDeletePeople: boolean;
   appUrl: string;
   initialState: string;
   initialImages: SignedImage[];
@@ -406,6 +407,12 @@ export function Editor(props: EditorProps) {
           >
             <RedoIcon />
           </Button>
+          <Link
+            href={`/w/${props.workspaceId}/demos/${props.demoId}/results`}
+            className={buttonVariants({ variant: 'ghost', size: 'sm' })}
+          >
+            {t('editor.results')}
+          </Link>
           <Button variant="ghost" size="sm" onClick={() => setDialog('versions')}>
             <HistoryIcon />
             <span className="hidden md:inline">{t('editor.versions')}</span>
@@ -542,6 +549,9 @@ export function Editor(props: EditorProps) {
         canManageEmbed={props.canManageEmbed}
         embedDomains={props.embedDomains}
         flush={() => demo.saver.flush()}
+        variables={demo.variables}
+        hasForms={demo.endForm !== null || steps.some((s) => s.form)}
+        canDeletePeople={props.canDeletePeople}
         workspaceId={props.workspaceId}
       />
       <VersionsDialog
