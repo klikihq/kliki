@@ -11,6 +11,7 @@ import { db } from '@kliki/db';
 import { DemoFileError, extractDemoFileJson, jsonForScript } from '@kliki/schema';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { GET as getFile } from '@/app/api/files/[...key]/route';
+import { GET as getPreview } from '@/app/w/[workspaceId]/(editor)/demos/[demoId]/preview/route';
 import { getEnv } from '@/env';
 import { makeUser, resetDatabase } from '../../test/db';
 import { makePng, setupTempStorage } from '../../test/files';
@@ -261,5 +262,21 @@ describe('public pages', () => {
     );
     expect((await call(url.search, ['..', '..', 'etc', 'passwd'])).status).toBe(404);
     expect((await call('')).status).toBe(404);
+  });
+
+  it('sends signed-out visitors of a preview to the public sign-in address', async () => {
+    // As behind Docker or a proxy: the request arrives on an internal address.
+    const path =
+      '/w/11111111-1111-4111-8111-111111111111/demos/22222222-2222-4222-8222-222222222222/preview';
+    const response = await getPreview(new Request(`http://internal-host:3000${path}`), {
+      params: Promise.resolve({
+        workspaceId: '11111111-1111-4111-8111-111111111111',
+        demoId: '22222222-2222-4222-8222-222222222222',
+      }),
+    });
+    expect(response.status).toBe(303);
+    expect(response.headers.get('location')).toBe(
+      `${new URL(getEnv().APP_URL).origin}/sign-in?next=${encodeURIComponent(path)}`,
+    );
   });
 });

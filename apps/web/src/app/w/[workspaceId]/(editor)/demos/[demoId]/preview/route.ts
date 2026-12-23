@@ -1,3 +1,4 @@
+import { getEnv } from '@/env';
 import { EDITOR_LINK_SECONDS } from '@/lib/assets';
 import { getDraft } from '@/lib/demos';
 import { getAuth } from '@/lib/auth';
@@ -16,9 +17,13 @@ export async function GET(
   const t = getT();
   const csp = playerCsp("'self'");
   const session = await getAuth().api.getSession({ headers: request.headers });
+  // Behind Docker or a proxy, request.url is the internal address; visitors need the public one.
   if (!session)
     return Response.redirect(
-      new URL(`/sign-in?next=${encodeURIComponent(new URL(request.url).pathname)}`, request.url),
+      new URL(
+        `/sign-in?next=${encodeURIComponent(new URL(request.url).pathname)}`,
+        getEnv().APP_URL,
+      ),
       303,
     );
   try {
