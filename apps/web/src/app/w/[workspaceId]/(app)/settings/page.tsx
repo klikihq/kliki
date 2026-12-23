@@ -3,7 +3,10 @@ import { NoAccess } from '@/components/no-access';
 import { getT } from '@/lib/i18n';
 import { can } from '@/lib/permissions';
 import { loadWorkspace } from '@/lib/workspace-context';
+import { PUBLIC_LINK_SECONDS, signAssets } from '@/lib/assets';
+import { listEmbedDomains, themeFor } from '@/lib/theme';
 import { DeleteWorkspaceForm, RenameForm } from './forms';
+import { EmbedDomainsForm, LogoForm, ThemeForm } from './theme-forms';
 
 export const metadata: Metadata = { title: 'Settings' };
 
@@ -13,6 +16,11 @@ export default async function SettingsPage(props: PageProps<'/w/[workspaceId]/se
   if (!member) return null;
   if (!can(member.role, 'workspace.rename')) return <NoAccess />;
   const t = getT();
+  const { logoAssetId, ...theme } = await themeFor(workspaceId);
+  const [logo] = logoAssetId
+    ? await signAssets(workspaceId, [logoAssetId], PUBLIC_LINK_SECONDS)
+    : [];
+  const domains = await listEmbedDomains(workspaceId);
 
   return (
     <div className="flex flex-col gap-12">
@@ -23,6 +31,25 @@ export default async function SettingsPage(props: PageProps<'/w/[workspaceId]/se
         </h2>
         <RenameForm workspaceId={workspaceId} name={member.workspace.name} />
       </section>
+      {can(member.role, 'theme.manage') ? (
+        <section aria-labelledby="theme-title">
+          <h2 id="theme-title" className="text-xl font-semibold">
+            {t('theme.title')}
+          </h2>
+          <p className="mt-1 text-muted">{t('theme.intro')}</p>
+          <ThemeForm workspaceId={workspaceId} theme={theme} />
+          <LogoForm workspaceId={workspaceId} logo={logo ?? null} />
+        </section>
+      ) : null}
+      {can(member.role, 'embed.manage') ? (
+        <section aria-labelledby="embedding-title" id="embedding" className="scroll-mt-8">
+          <h2 id="embedding-title" className="text-xl font-semibold">
+            {t('embed.settingsTitle')}
+          </h2>
+          <p className="mt-1 text-muted">{t('embed.settingsIntro')}</p>
+          <EmbedDomainsForm workspaceId={workspaceId} domains={domains} />
+        </section>
+      ) : null}
       {can(member.role, 'workspace.delete') ? (
         <section
           aria-labelledby="danger-title"

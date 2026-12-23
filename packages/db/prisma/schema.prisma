@@ -1,4 +1,5 @@
-// Database schema. Phase 0 tables: login, workspaces, members, invites, audit log.
+// Database schema. Phase 0: login, workspaces, members, invites, audit log.
+// Phase 1: demos, versions, editor documents, images, themes, embed domains.
 // Later phases add their own tables (see docs/PROGRESS.md).
 //
 // Conventions
@@ -36,6 +37,7 @@ model User {
   memberships    Member[]
   invitesCreated Invite[]   @relation("InviteCreatedBy")
   auditEvents    AuditLog[]
+  demosCreated   Demo[]     @relation("DemoCreatedBy")
 }
 
 model Session {
@@ -108,8 +110,12 @@ model Workspace {
   createdAt DateTime @default(now()) @db.Timestamptz(3)
   updatedAt DateTime @updatedAt @db.Timestamptz(3)
 
-  members Member[]
-  invites Invite[]
+  members        Member[]
+  invites        Invite[]
+  demos          Demo[]
+  assets         Asset[]
+  theme          Theme?
+  allowedDomains AllowedDomain[]
 }
 
 model Member {
@@ -161,4 +167,148 @@ model AuditLog {
 
   @@index([workspaceId, createdAt])
   @@index([actorId, createdAt])
+}
+
+// ---------------------------------------------------------------------------
+// Demos (Phase 1)
+// ---------------------------------------------------------------------------
+
+enum Visibility {
+  /// Anyone with the link; search engines are asked not to index it.
+  unlisted
+  /// Anyone with the link, and search engines may index it.
+  public
+}
+
+/// A demo. Its draft lives in CollabDocument (a Yjs document); each publish
+/// adds a DemoVersion. Title and counts here are copies for lists and search.
+model Demo {
+  id                 String       @id @default(uuid())
+  /// Random id used in public links. Never sequential, never the database id.
+  publicId           String       @unique
+  workspaceId        String
+  workspace          Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdById        String?
+  createdBy          User?        @relation("DemoCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  title              String       @default("")
+  stepCount          Int          @default(0)
+  coverAssetId       String?
+  /// Assets the draft refers to, for file clean-up.
+  draftAssetIds      String[]     @default([])
+  /// Hash of the draft content, to tell whether it differs from the live version.
+  draftHash          String       @default("")
+  publishedVersionId String?      @unique
+  publishedVersion   DemoVersion? @relation("LiveVersion", fields: [publishedVersionId], references: [id], onDelete: SetNull)
+  publishedAt        DateTime?    @db.Timestamptz(3)
+  visibility         Visibility   @default(unlisted)
+  /// scrypt hash of the demo password, if any.
+  passwordHash       String?
+  expiresAt          DateTime?    @db.Timestamptz(3)
+  createdAt          DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime     @updatedAt @db.Timestamptz(3)
+
+  versions DemoVersion[]   @relation("DemoVersions")
+  document CollabDocument?
+
+  @@index([workspaceId, updatedAt])
+}
+
+/// A published version. Never changes once written (a database trigger refuses updates).
+model DemoVersion {
+  id            String   @id @default(uuid())
+  demoId        String
+  demo          Demo     @relation("DemoVersions", fields: [demoId], references: [id], onDelete: Cascade)
+  workspaceId   String
+  number        Int
+  formatVersion Int
+  /// The demo content (see packages/schema/src/demo.ts).
+  content       Json
+  contentHash   String
+  assetIds      String[]
+  createdById   String?
+  createdAt     DateTime @default(now()) @db.Timestamptz(3)
+
+  liveFor Demo? @relation("LiveVersion")
+
+  @@unique([demoId, number])
+  @@index([workspaceId])
+}
+
+/// The editor's Yjs document for one demo. Images are never inside it, only asset ids.
+model CollabDocument {
+  id          String   @id @default(uuid())
+  demoId      String   @unique
+  demo        Demo     @relation(fields: [demoId], references: [id], onDelete: Cascade)
+  workspaceId String
+  state       Bytes
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+}
+
+/// An uploaded image. Belongs to a workspace so steps can be copied between its demos.
+/// Blurring rewrites the file in place: same id, new storage key, old files deleted.
+model Asset {
+  id                String         @id @default(uuid())
+  workspaceId       String
+  workspace         Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  kind              String
+  key               String
+  mime              String
+  width             Int
+  height            Int
+  bytes             Int
+  createdById       String?
+  redactedAt        DateTime?      @db.Timestamptz(3)
+  /// Set by the clean-up job when nothing refers to the asset; deleted a day later.
+  unreferencedSince DateTime?      @db.Timestamptz(3)
+  createdAt         DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime       @updatedAt @db.Timestamptz(3)
+  variants          AssetVariant[]
+
+  @@index([workspaceId])
+}
+
+/// A resized copy of an asset, for fast loading on small screens.
+model AssetVariant {
+  id      String @id @default(uuid())
+  assetId String
+  asset   Asset  @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  width   Int
+  height  Int
+  key     String
+  mime    String
+  bytes   Int
+
+  @@unique([assetId, width])
+}
+
+/// Files waiting to be deleted from storage. Written in the same transaction as
+/// the change that orphaned them, so a failed delete is retried, never forgotten.
+model StorageTombstone {
+  key       String   @id
+  attempts  Int      @default(0)
+  lastError String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+}
+
+/// How a workspace's demos look.
+model Theme {
+  workspaceId  String    @id
+  workspace    Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  color        String
+  font         String
+  radius       Int
+  hotspotStyle String
+  logoAssetId  String?
+  updatedAt    DateTime  @updatedAt @db.Timestamptz(3)
+}
+
+/// Sites allowed to embed this workspace's demos. None = any site.
+model AllowedDomain {
+  id          String    @id @default(uuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  domain      String
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+
+  @@unique([workspaceId, domain])
 }

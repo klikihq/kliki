@@ -1,0 +1,102 @@
+import { Logo } from '@kliki/brand/react';
+import { buttonVariants } from '@kliki/ui';
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { LocalTime } from '@/components/form-bits';
+import { listDemos } from '@/lib/demos';
+import { getT } from '@/lib/i18n';
+import { can } from '@/lib/permissions';
+import { loadWorkspace } from '@/lib/workspace-context';
+import { ImportDemoButton, NewDemoButton } from './home-actions';
+
+export async function generateMetadata(props: PageProps<'/w/[workspaceId]'>): Promise<Metadata> {
+  const { member } = await loadWorkspace((await props.params).workspaceId);
+  return { title: member?.workspace.name ?? 'Workspace' };
+}
+
+export default async function WorkspaceHome(props: PageProps<'/w/[workspaceId]'>) {
+  const { workspaceId } = await props.params;
+  const { user, member } = await loadWorkspace(workspaceId);
+  if (!member) return null; // The layout shows the no-access message.
+  const t = getT();
+  const canEdit = can(member.role, 'demos.edit');
+  const isAdmin = can(member.role, 'invites.manage');
+  const demos = await listDemos(user.id, workspaceId);
+
+  return (
+    <>
+      <div className="flex flex-wrap items-center gap-3">
+        <h1 className="mr-auto text-3xl font-semibold tracking-tight">{member.workspace.name}</h1>
+        {canEdit && demos.length ? (
+          <>
+            <ImportDemoButton workspaceId={workspaceId} variant="secondary" />
+            <NewDemoButton workspaceId={workspaceId} />
+          </>
+        ) : null}
+      </div>
+
+      {demos.length ? (
+        <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-label={t('home.demos')}>
+          {demos.map((demo) => (
+            <li key={demo.id}>
+              <Link
+                href={`/w/${workspaceId}/demos/${demo.id}`}
+                className="group flex h-full flex-col overflow-hidden rounded-2xl border border-line bg-paper hover:border-ink/30"
+              >
+                <div className="aspect-[16/10] bg-surface">
+                  {demo.cover ? (
+                    // Signed, short-lived links: Next's image optimiser can't cache them.
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={demo.cover.src}
+                      srcSet={demo.cover.srcset}
+                      sizes="(min-width: 1024px) 320px, (min-width: 640px) 50vw, 100vw"
+                      alt=""
+                      className="size-full object-cover object-top"
+                    />
+                  ) : null}
+                </div>
+                <div className="flex flex-1 flex-col gap-1 p-4">
+                  <span className="font-medium group-hover:underline">
+                    {demo.title || t('editor.untitled')}
+                  </span>
+                  <span className="text-sm text-muted">
+                    {t(`home.status.${demo.status}`)} ·{' '}
+                    {t(demo.stepCount === 1 ? 'home.stepOne' : 'home.steps', {
+                      count: demo.stepCount,
+                    })}{' '}
+                    · <LocalTime iso={demo.updatedAt} />
+                  </span>
+                </div>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <section className="mt-8 flex flex-col items-center rounded-2xl border border-dashed border-line px-6 py-16 text-center">
+          <Logo variant="icon" className="h-16" />
+          <h2 className="mt-6 text-xl font-semibold">
+            {canEdit ? t('home.emptyTitle') : t('home.emptyViewerTitle')}
+          </h2>
+          <p className="mt-2 max-w-md text-muted">
+            {canEdit ? t('home.emptyEditor') : t('home.emptyMember')}
+          </p>
+          {canEdit ? (
+            <div className="mt-6 flex flex-wrap justify-center gap-3">
+              <NewDemoButton workspaceId={workspaceId} />
+              <ImportDemoButton workspaceId={workspaceId} variant="secondary" />
+            </div>
+          ) : null}
+          {isAdmin ? (
+            <Link
+              href={`/w/${workspaceId}/members#invite`}
+              className={buttonVariants({ variant: 'ghost', className: 'mt-3' })}
+            >
+              {t('home.invite')}
+            </Link>
+          ) : null}
+        </section>
+      )}
+    </>
+  );
+}

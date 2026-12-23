@@ -51,3 +51,89 @@ export const SignOutIcon = (p: ComponentProps<'svg'>) => (
     <path d="M6.5 2.5H4a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h2.5M10 5l3 3-3 3M13 8H6.5" />
   </Icon>
 );
+
+export const UndoIcon = (p: ComponentProps<'svg'>) => (
+  <Icon {...p}>
+    <path d="M5.5 3.5L3 6l2.5 2.5M3 6h6.5a3.5 3.5 0 0 1 0 7H7" />
+  </Icon>
+);
+
+export const RedoIcon = (p: ComponentProps<'svg'>) => (
+  <Icon {...p}>
+    <path d="M10.5 3.5L13 6l-2.5 2.5M13 6H6.5a3.5 3.5 0 0 0 0 7H9" />
+  </Icon>
+);
+
+export const ArrowLeftIcon = (p: ComponentProps<'svg'>) => (
+  <Icon {...p}>
+    <path d="M13 8H3M7 4L3 8l4 4" />
+  </Icon>
+);
+
+export const PlayIcon = (p: ComponentProps<'svg'>) => (
+  <Icon {...p}>
+    <path d="M5 3.5v9l7.5-4.5L5 3.5z" />
+  </Icon>
+);
+
+export const TrashIcon = (p: ComponentProps<'svg'>) => (
+  <Icon {...p}>
+    <path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5" />
+  </Icon>
+);
+
+export const DuplicateIcon = CopyIcon;
+
+export const ImageIcon = (p: ComponentProps<'svg'>) => (
+  <Icon {...p}>
+    <rect x="2.5" y="3" width="11" height="10" rx="1.5" />
+    <circle cx="6" cy="6.5" r="1" />
+    <path d="M13.5 10.5l-3-3-5.5 5.5" />
+  </Icon>
+);
+
+export const UploadIcon = (p: ComponentProps<'svg'>) => (
+  <Icon {...p}>
+    <path d="M8 10.5V2.5M5 5.5l3-3 3 3M3 10.5v2a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-2" />
+  </Icon>
+);
+
+export const DownloadIcon = (p: ComponentProps<'svg'>) => (
+  <Icon {...p}>
+    <path d="M8 2.5v8M5 7.5l3 3 3-3M3 10.5v2a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-2" />
+  </Icon>
+);
+
+export const MoreIcon = (p: ComponentProps<'svg'>) => (
+  <Icon {...p}>
+    <circle cx="3.5" cy="8" r="0.6" fill="currentColor" />
+    <circle cx="8" cy="8" r="0.6" fill="currentColor" />
+    <circle cx="12.5" cy="8" r="0.6" fill="currentColor" />
+  </Icon>
+);
+
+export const GripIcon = (p: ComponentProps<'svg'>) => (
+  <Icon {...p}>
+    <path d="M6 4h.01M10 4h.01M6 8h.01M10 8h.01M6 12h.01M10 12h.01" strokeWidth="2.2" />
+  </Icon>
+);
+
+export const BlurIcon = (p: ComponentProps<'svg'>) => (
+  <Icon {...p}>
+    <rect x="2.5" y="2.5" width="11" height="11" rx="1.5" strokeDasharray="2 1.6" />
+    <path d="M5.5 8h5M5.5 5.5h5M5.5 10.5h5" />
+  </Icon>
+);
+
+export const HistoryIcon = (p: ComponentProps<'svg'>) => (
+  <Icon {...p}>
+    <path d="M2.5 8a5.5 5.5 0 1 0 1.6-3.9M2.5 2.5v2.5H5M8 5v3l2 1.5" />
+  </Icon>
+);
+
+export const KeyboardIcon = (p: ComponentProps<'svg'>) => (
+  <Icon {...p}>
+    <rect x="1.5" y="4" width="13" height="8" rx="1.5" />
+    <path d="M4 6.5h.01M6.5 6.5h.01M9 6.5h.01M11.5 6.5h.01M5 9.5h6" />
+  </Icon>
+);

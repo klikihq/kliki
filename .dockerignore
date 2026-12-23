@@ -13,3 +13,4 @@ e2e/.auth
 e2e/.data
 .git
 docs/brand/logo-options
+**/dist

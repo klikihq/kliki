@@ -30,6 +30,7 @@ The ones you are most likely to set:
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | empty                   | Adds "Continue with Google". New Google users still need an invite.                                              |
 | `STORAGE_DRIVER`, `S3_*`                   | local folder            | Use any S3-compatible storage instead of the `files` volume.                                                     |
 | `TRUST_PROXY`                              | `false`                 | See below.                                                                                                       |
+| `BACKGROUND_JOBS`                          | `on`                    | File clean-up runs inside the app every 15 minutes. With several copies of the app, one copy is enough.          |
 
 ## Sharing it with others
 
@@ -45,6 +46,30 @@ TRUST_PROXY=true
 your proxy adds. Login rate limits depend on that address. Only turn it on when the proxy is the
 only way to reach the app: anyone who can reach the app directly could otherwise choose their own
 address.
+
+## Demos on other websites
+
+Published demos have a share link (`/d/…`) and an embed address (`/embed/…`) for other sites.
+Embeds use `<APP_URL>/embed.js`, so `APP_URL` must be reachable from your visitors' browsers.
+
+- By default any website may embed a workspace's demos. An admin can limit this in
+  **Settings → Embedding**; browsers then refuse to show the demo inside other sites.
+- The share link can never be put inside a frame.
+- Demo pages run only this server's own player script, under a strict content security policy.
+  Images come from file storage through links that expire after a few hours (one hour in the
+  editor), so private files are never public.
+- With S3 storage, browsers load images straight from the bucket, so the bucket's address must be
+  reachable by visitors. The bucket itself stays private; every link is signed.
+
+## Files
+
+Uploaded screenshots are checked (PNG, JPEG or WebP only; never SVG), re-encoded without metadata
+and stored under generated names, with smaller copies for phones. Blurring or covering part of an
+image replaces the stored file and deletes the original and all its copies at once.
+
+Images that no demo, version or theme uses any more are deleted after 24 hours (so undo still works
+in an open editor). Deleting a workspace deletes its files straight away. If a deletion fails, it
+is retried every 15 minutes.
 
 ## Data and backups
 
@@ -71,7 +96,7 @@ Database changes are applied automatically when the app starts.
 
 ## Without Docker
 
-Run `pnpm build`, then start `apps/web/.next/standalone/apps/web/server.js` with
+Run `pnpm build:web`, then start `apps/web/.next/standalone/apps/web/server.js` with
 `node --require ./client-ip.cjs server.js` from that folder (`pnpm --filter @kliki/web start` does this).
 The app refuses to start in production without that preload, because login rate limits need it.
 Apply migrations first with `node docker/migrate.mjs packages/db/prisma/migrations`.

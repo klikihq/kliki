@@ -1,0 +1,52 @@
+/**
+ * Entry point of the browser bundle. Finds the demo data on the page and plays
+ * it. The data is JSON in a <script type="application/json"> element, so the
+ * page needs no inline script of its own.
+ *
+ * In an exported file the images are stored once, in the demo file data
+ * (id "demo-file"), and the player data points at them as "ref:<id>".
+ */
+import { mount } from './player';
+import { PLAYER_DATA_ID, PLAYER_ROOT_ID, type PlayerData, type PlayerImage } from './types';
+
+const FILE_DATA_ID = 'demo-file';
+type FileImages = Record<string, { type: string; data: string }>;
+
+function resolveRefs(data: PlayerData): PlayerData {
+  const source = document.getElementById(FILE_DATA_ID);
+  if (!source) return data;
+  const file = JSON.parse(source.textContent || '{}') as {
+    images?: FileImages;
+    theme?: { logo?: { type: string; data: string } | null };
+  };
+  const images = file.images || {};
+  const resolve = (image: PlayerImage): PlayerImage => {
+    if (!image.src.startsWith('ref:')) return image;
+    const id = image.src.slice(4);
+    const found = id === 'logo' ? file.theme?.logo : images[id];
+    return found
+      ? { ...image, src: `data:${found.type};base64,${found.data}`, srcset: undefined }
+      : image;
+  };
+  return {
+    ...data,
+    steps: data.steps.map((s) => ({ ...s, image: resolve(s.image) })),
+    theme: { ...data.theme, logo: data.theme.logo ? resolve(data.theme.logo) : null },
+  };
+}
+
+function start() {
+  const source = document.getElementById(PLAYER_DATA_ID);
+  const root = document.getElementById(PLAYER_ROOT_ID);
+  if (!source || !root) return;
+  try {
+    const data = JSON.parse(source.textContent || '') as PlayerData;
+    mount(root, data.mode === 'file' ? resolveRefs(data) : data);
+  } catch {
+    root.textContent = root.dataset['failed'] || 'This demo could not be shown.';
+  }
+}
+
+(window as unknown as { DemoPlayer: { mount: typeof mount } }).DemoPlayer = { mount };
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+else start();

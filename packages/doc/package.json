@@ -1,0 +1,22 @@
+{
+  "name": "@kliki/doc",
+  "version": "0.0.0",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "description": "The editor's data model: a Yjs document per demo.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@kliki/schema": "workspace:*",
+    "yjs": "^13.6.33"
+  },
+  "devDependencies": {
+    "vitest": "^5.1.2"
+  }
+}

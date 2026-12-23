@@ -40,6 +40,11 @@ const EnvSchema = z
     S3_SECRET_ACCESS_KEY: optional,
     S3_FORCE_PATH_STYLE: flag,
     TRUST_PROXY: flag,
+    /** Clean-up jobs. Turn off only on extra app servers, or in tests. */
+    BACKGROUND_JOBS: z.preprocess(
+      (v) => (v === '' ? undefined : v),
+      z.enum(['on', 'off']).default('on'),
+    ),
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV === 'production' && KNOWN_DEFAULT_SECRETS.has(env.AUTH_SECRET)) {

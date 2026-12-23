@@ -33,10 +33,10 @@ pnpm dev                    # http://localhost:3000
 | -------------------------------------------------- | ----------------------------------------------------------------- |
 | `pnpm lint`, `pnpm typecheck`, `pnpm format:check` | Code checks                                                       |
 | `pnpm db:test && pnpm test`                        | Unit tests (uses the `_test` database)                            |
-| `pnpm --filter @kliki/web build && pnpm test:e2e`  | Browser tests against the built app (uses the `_e2e` database)    |
-| `pnpm licenses`                                    | Checks dependency licences and rewrites `THIRD_PARTY_LICENSES.md` |
+| `pnpm build:web && pnpm test:e2e`                  | Browser tests against the built app (uses the `_e2e` database)    |
+| `pnpm run licenses`                                | Checks dependency licences and rewrites `THIRD_PARTY_LICENSES.md` |
 
-Layout: `apps/web` (Next.js app), `packages/*` (brand, db, i18n, schema, storage, ui), `e2e`
+Layout: `apps/web` (Next.js app), `packages/*` (brand, db, doc, i18n, player, schema, storage, ui), `e2e`
 (Playwright), `docker` (image and migrations).
 
 ## Privacy

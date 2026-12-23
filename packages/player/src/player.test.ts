@@ -1,0 +1,132 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { placeBubble, zoomTo } from './layout';
+import { mount } from './player';
+import type { PlayerData } from './types';
+
+const labels = {
+  next: 'Next',
+  back: 'Back',
+  restart: 'Restart',
+  stepOf: 'Step {n} of {total}',
+  fullscreen: 'Full screen',
+  exitFullscreen: 'Exit full screen',
+  pause: 'Pause',
+  play: 'Play',
+  endTitle: "That's the end",
+  imageFailed: "This image couldn't load.",
+  retry: 'Try again',
+  untitledStep: 'Continue',
+  newTab: '{text} (opens in a new tab)',
+  region: 'Interactive demo: {title}',
+};
+
+function demo(overrides: Partial<PlayerData> = {}): PlayerData {
+  return {
+    title: 'Tour',
+    steps: [1, 2, 3].map((n) => ({
+      id: `s${n}`,
+      image: { src: `https://img.example/${n}.webp`, width: 1600, height: 1000 },
+      caption: `Caption ${n}`,
+      hotspot:
+        n === 3
+          ? null
+          : { x: 10, y: 10, w: 10, h: 5, style: 'pulse' as const, side: 'auto' as const },
+      buttonText: null,
+    })),
+    end: { message: 'Thanks!', button: { text: 'Book a call', url: 'https://example.com/book' } },
+    settings: { autoplay: false, autoplaySeconds: 5 },
+    theme: { color: '#ff5a1f', textOnColor: '#000000', font: 'system-ui', radius: 12, logo: null },
+    labels,
+    mode: 'page',
+    ...overrides,
+  };
+}
+
+let root: HTMLElement;
+beforeEach(() => {
+  document.body.innerHTML = '<div id="root"></div>';
+  root = document.getElementById('root')!;
+});
+
+const q = (s: string) => root.querySelector<HTMLElement>(s)!;
+
+describe('player', () => {
+  it('walks through every step to the end screen', () => {
+    const player = mount(root, demo());
+    expect(q('.kp-caption').textContent).toBe('Caption 1');
+    expect(q('.kp-count').textContent).toBe('1 / 3');
+    q('.kp-hot').click();
+    expect(q('.kp-caption').textContent).toBe('Caption 2');
+    q('.kp-hot').click();
+    expect(q('.kp-hot').hidden).toBe(true); // step 3 has no hotspot
+    q('.kp-bubble .kp-btn:not(.kp-btn--quiet)').click();
+    expect(player.index).toBe(3);
+    expect(q('.kp-end').hidden).toBe(false);
+    expect(q('.kp-end a').getAttribute('href')).toBe('https://example.com/book');
+    q('.kp-end button').click();
+    expect(player.index).toBe(0);
+  });
+
+  it('never parses demo text as HTML', () => {
+    const data = demo();
+    data.steps[0]!.caption = '<img src=x onerror="window.hacked=1">';
+    data.end.message = '<b>bold</b>';
+    mount(root, data);
+    expect(root.querySelector('.kp-caption img')).toBeNull();
+    expect(q('.kp-caption').textContent).toContain('<img');
+  });
+
+  it('refuses unsafe end links', () => {
+    mount(root, demo({ end: { message: '', button: { text: 'Go', url: 'javascript:alert(1)' } } }));
+    expect(root.querySelector('.kp-end a')).toBeNull();
+  });
+
+  it('works with the keyboard and announces each step', () => {
+    mount(root, demo());
+    root.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    expect(q('.kp-sr').textContent).toBe('Step 2 of 3. Caption 2');
+    root.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+    expect(q('.kp-sr').textContent).toBe('Step 1 of 3. Caption 1');
+  });
+
+  it('autoplays with a pause control', () => {
+    vi.useFakeTimers();
+    const player = mount(root, demo({ settings: { autoplay: true, autoplaySeconds: 2 } }));
+    expect(q('.kp-bar [aria-label="Pause"]').hidden).toBe(false);
+    vi.advanceTimersByTime(2100);
+    expect(player.index).toBe(1);
+    q('.kp-bar [aria-label="Pause"]').click();
+    vi.advanceTimersByTime(10000);
+    expect(player.index).toBe(1);
+    vi.useRealTimers();
+  });
+});
+
+describe('layout', () => {
+  it('puts the caption where there is room', () => {
+    const stage = { w: 1000, h: 600 };
+    expect(
+      placeBubble(stage, { x: 100, y: 100, w: 50, h: 20 }, { w: 300, h: 120 }, 'auto').side,
+    ).toBe('bottom');
+    expect(
+      placeBubble(stage, { x: 100, y: 550, w: 50, h: 20 }, { w: 300, h: 120 }, 'auto').side,
+    ).toBe('top');
+    const placed = placeBubble(
+      stage,
+      { x: 980, y: 300, w: 10, h: 10 },
+      { w: 300, h: 120 },
+      'right',
+    );
+    expect(placed.left + 300).toBeLessThanOrEqual(1000);
+  });
+
+  it('zooms to the hotspot on narrow screens only', () => {
+    expect(
+      zoomTo({ w: 1000, h: 625 }, { w: 1600, h: 1000 }, { x: 10, y: 10, w: 50, h: 20 }).scale,
+    ).toBe(1);
+    const z = zoomTo({ w: 360, h: 225 }, { w: 1600, h: 1000 }, { x: 300, y: 150, w: 20, h: 10 });
+    expect(z.scale).toBeGreaterThan(1);
+    expect(z.x).toBeLessThanOrEqual(0);
+    expect(z.x).toBeGreaterThanOrEqual(360 - 360 * z.scale);
+  });
+});

@@ -1,0 +1,752 @@
+'use client';
+
+import {
+  addSteps,
+  deleteSteps,
+  duplicateSteps,
+  nudgeSteps,
+  pasteSteps,
+  titleText,
+  updateText,
+  type DraftStep,
+} from '@kliki/doc';
+import type { MessageKey, Vars } from '@kliki/i18n';
+import { DEMO_LIMITS, Step, type HotspotStyle } from '@kliki/schema';
+import {
+  Alert,
+  ArrowLeftIcon,
+  Button,
+  buttonVariants,
+  Dialog,
+  DialogContent,
+  HistoryIcon,
+  KeyboardIcon,
+  Menu,
+  MenuContent,
+  MenuItem,
+  MenuSeparator,
+  MenuTrigger,
+  MoreIcon,
+  PlayIcon,
+  RedoIcon,
+  TrashIcon,
+  UndoIcon,
+} from '@kliki/ui';
+import Link from 'next/link';
+import { useActionState, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { z } from 'zod';
+import { deleteDemoAction } from '@/actions/demos';
+import { SubmitButton } from '@/components/form-bits';
+import { useT } from '@/components/i18n';
+import type { ActionState } from '@/lib/action-state';
+import { Canvas, type Area } from './canvas';
+import { Inspector } from './inspector';
+import { ShareDialog, type Sharing } from './share-dialog';
+import { StepList } from './step-list';
+import { imageFiles, uploadImage, UploadError } from './upload';
+import { useDemoDoc, useImages, type SignedImage } from './use-demo-doc';
+import { VersionsDialog } from './versions-dialog';
+
+export type EditorProps = {
+  workspaceId: string;
+  demoId: string;
+  publicId: string;
+  appUrl: string;
+  initialState: string;
+  initialImages: SignedImage[];
+  theme: { color: string; hotspotStyle: HotspotStyle };
+  sharing: Sharing;
+  canPublish: boolean;
+  canDelete: boolean;
+  canManageEmbed: boolean;
+  embedDomains: string[];
+};
+
+export type Notice = { tone: 'error' | 'success' | 'info'; key: MessageKey; vars?: Vars } | null;
+
+const CLIPBOARD_TYPE = 'demo-steps';
+const ClipboardSteps = z.object({
+  type: z.literal(CLIPBOARD_TYPE),
+  workspaceId: z.string(),
+  steps: z.array(Step).min(1).max(DEMO_LIMITS.steps),
+});
+
+function isTyping(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  return target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName);
+}
+
+const mod = (event: KeyboardEvent | React.KeyboardEvent) => event.metaKey || event.ctrlKey;
+
+export function Editor(props: EditorProps) {
+  const t = useT();
+  const demo = useDemoDoc(props.demoId, props.initialState);
+  const { doc, undo, steps } = demo;
+  const { images, add: addImage } = useImages(
+    props.workspaceId,
+    props.initialImages,
+    steps.map((s) => s.assetId),
+  );
+
+  const [focusState, setFocus] = useState<string | 'end' | null>(() => steps[0]?.id ?? null);
+  const [selectedState, setSelected] = useState<string[]>(() => (steps[0] ? [steps[0].id] : []));
+  const [blurAreas, setBlurAreas] = useState<Area[] | null>(null);
+  const [uploading, setUploading] = useState<{ done: number; total: number } | null>(null);
+  const [notice, setNotice] = useState<Notice>(null);
+  const [dialog, setDialog] = useState<'share' | 'versions' | 'shortcuts' | 'delete' | null>(null);
+  const [changedSincePublish, setChangedSincePublish] = useState(props.sharing.changed);
+
+  // Focus and selection only point at steps that still exist (after undo, delete or restore).
+  const ids = useMemo(() => new Set(steps.map((s) => s.id)), [steps]);
+  const { focus, selected } = useMemo(() => {
+    const kept = selectedState.filter((id) => ids.has(id));
+    const f: string | 'end' | null =
+      focusState === 'end'
+        ? 'end'
+        : focusState && ids.has(focusState)
+          ? focusState
+          : (kept[0] ?? steps[0]?.id ?? null);
+    return { focus: f, selected: kept.length || f === 'end' || f === null ? kept : [f] };
+  }, [focusState, selectedState, ids, steps]);
+
+  useEffect(() => {
+    const onLocalChange = (_: Uint8Array, origin: unknown) => {
+      if (origin !== 'remote') setChangedSincePublish(true);
+    };
+    doc.on('update', onLocalChange);
+    return () => doc.off('update', onLocalChange);
+  }, [doc]);
+
+  const focusStep = useMemo(() => steps.find((s) => s.id === focus) ?? null, [steps, focus]);
+  const focusIndex = focusStep ? steps.indexOf(focusStep) : -1;
+
+  const select = useCallback(
+    (id: string | 'end', how: 'only' | 'toggle' | 'range' = 'only') => {
+      setBlurAreas(null);
+      if (id === 'end') {
+        setFocus('end');
+        setSelected([]);
+        return;
+      }
+      setFocus(id);
+      setSelected((current) => {
+        if (how === 'toggle')
+          return current.includes(id) ? current.filter((x) => x !== id) : [...current, id];
+        if (how === 'range') {
+          const anchor = current.at(-1);
+          const from = steps.findIndex((s) => s.id === anchor);
+          const to = steps.findIndex((s) => s.id === id);
+          if (from < 0 || to < 0) return [id];
+          const [a, b] = from < to ? [from, to] : [to, from];
+          return steps.slice(a, b + 1).map((s) => s.id);
+        }
+        return [id];
+      });
+    },
+    [steps],
+  );
+
+  // ---------------------------------------------------------------------------
+  // Step actions
+  // ---------------------------------------------------------------------------
+
+  const selection = useCallback(
+    () => steps.filter((s) => selected.includes(s.id)).map((s) => s.id),
+    [steps, selected],
+  );
+
+  const removeSelected = useCallback(() => {
+    const list = selection();
+    if (!list.length) return;
+    const last = steps.findIndex((s) => s.id === list.at(-1));
+    const after =
+      steps.slice(last + 1).find((s) => !list.includes(s.id)) ??
+      steps
+        .slice(0, last)
+        .reverse()
+        .find((s) => !list.includes(s.id));
+    deleteSteps(doc, list);
+    setNotice({
+      tone: 'info',
+      key: list.length === 1 ? 'editor.deletedOne' : 'editor.deletedMany',
+      vars: { count: list.length },
+    });
+    if (after) {
+      setFocus(after.id);
+      setSelected([after.id]);
+    }
+  }, [doc, selection, steps]);
+
+  const duplicateSelected = useCallback(() => {
+    const created = duplicateSteps(doc, selection());
+    if (created.length) {
+      setFocus(created[0]!);
+      setSelected(created);
+    }
+  }, [doc, selection]);
+
+  const move = useCallback(
+    (direction: -1 | 1) => nudgeSteps(doc, selection(), direction),
+    [doc, selection],
+  );
+
+  const addFiles = useCallback(
+    async (files: File[]) => {
+      if (!files.length) return;
+      setNotice(null);
+      setUploading({ done: 0, total: files.length });
+      let after: string | 'end' = focus && focus !== 'end' ? focus : 'end';
+      let firstNew: string | null = null;
+      let failed: MessageKey | null = null;
+      for (const [i, file] of files.entries()) {
+        try {
+          const image = await uploadImage(props.demoId, file);
+          addImage(image);
+          const [id] = addSteps(doc, [{ assetId: image.id }], after);
+          if (id) {
+            after = id;
+            firstNew ??= id;
+          }
+        } catch (error) {
+          failed = error instanceof UploadError ? error.key : 'common.errorGeneric';
+        }
+        setUploading({ done: i + 1, total: files.length });
+      }
+      setUploading(null);
+      if (firstNew) {
+        setFocus(firstNew);
+        setSelected([firstNew]);
+      }
+      if (failed) setNotice({ tone: 'error', key: failed });
+    },
+    [addImage, doc, focus, props.demoId],
+  );
+
+  // ---------------------------------------------------------------------------
+  // Keyboard, copy and paste
+  // ---------------------------------------------------------------------------
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (dialog) return;
+      const typing = isTyping(event.target);
+      const key = event.key.toLowerCase();
+      if (mod(event) && key === 'z' && !typing) {
+        event.preventDefault();
+        if (event.shiftKey) undo.redo();
+        else undo.undo();
+        return;
+      }
+      if (mod(event) && key === 'y' && !typing) {
+        event.preventDefault();
+        undo.redo();
+        return;
+      }
+      if (mod(event) && key === 's') {
+        event.preventDefault();
+        void demo.saver.flush();
+        return;
+      }
+      if (typing) return;
+      if (mod(event) && key === 'd') {
+        event.preventDefault();
+        duplicateSelected();
+      } else if ((event.key === 'Delete' || event.key === 'Backspace') && !mod(event)) {
+        if (selected.length && !blurAreas) {
+          event.preventDefault();
+          removeSelected();
+        }
+      } else if (event.key === '?') {
+        event.preventDefault();
+        setDialog('shortcuts');
+      } else if (event.key === 'Escape' && blurAreas) {
+        setBlurAreas(null);
+      }
+    };
+
+    const onCopy = (event: ClipboardEvent) => {
+      if (isTyping(event.target) || window.getSelection()?.toString()) return;
+      const list = steps.filter((s) => selected.includes(s.id));
+      if (!list.length || !event.clipboardData) return;
+      const payload = {
+        type: CLIPBOARD_TYPE,
+        workspaceId: props.workspaceId,
+        steps: list.map(({ order: _order, ...step }) => step),
+      };
+      event.clipboardData.setData('text/plain', JSON.stringify(payload));
+      event.preventDefault();
+      setNotice({
+        tone: 'info',
+        key: list.length === 1 ? 'editor.copiedOne' : 'editor.copiedMany',
+        vars: { count: list.length },
+      });
+    };
+
+    const onPaste = (event: ClipboardEvent) => {
+      if (isTyping(event.target) || !event.clipboardData) return;
+      const files = imageFiles(event.clipboardData.items);
+      if (files.length) {
+        event.preventDefault();
+        void addFiles(files);
+        return;
+      }
+      const raw = event.clipboardData.getData('text/plain');
+      if (!raw.includes(CLIPBOARD_TYPE)) return;
+      let parsed;
+      try {
+        parsed = ClipboardSteps.safeParse(JSON.parse(raw));
+      } catch {
+        return;
+      }
+      if (!parsed.success) return;
+      event.preventDefault();
+      if (parsed.data.workspaceId !== props.workspaceId) {
+        setNotice({ tone: 'error', key: 'editor.pasteOtherWorkspace' });
+        return;
+      }
+      const created = pasteSteps(doc, parsed.data.steps, focus && focus !== 'end' ? focus : 'end');
+      if (created.length) {
+        setFocus(created[0]!);
+        setSelected(created);
+      }
+    };
+
+    window.addEventListener('keydown', onKey);
+    document.addEventListener('copy', onCopy);
+    document.addEventListener('paste', onPaste);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      document.removeEventListener('copy', onCopy);
+      document.removeEventListener('paste', onPaste);
+    };
+  }, [
+    addFiles,
+    blurAreas,
+    demo.saver,
+    dialog,
+    doc,
+    duplicateSelected,
+    focus,
+    props.workspaceId,
+    removeSelected,
+    selected,
+    steps,
+    undo,
+  ]);
+
+  // ---------------------------------------------------------------------------
+
+  const previewHref = `/w/${props.workspaceId}/demos/${props.demoId}/preview`;
+  async function openPreview(event: React.MouseEvent) {
+    // Save first so the preview shows the latest changes.
+    if (!demo.saver.dirty) return;
+    event.preventDefault();
+    const tab = window.open('about:blank', '_blank');
+    await demo.saver.flush();
+    if (tab) tab.location.href = previewHref;
+    else window.open(previewHref, '_blank');
+  }
+
+  return (
+    <div className="flex h-dvh flex-col bg-paper">
+      <header className="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2">
+        <Link
+          href={`/w/${props.workspaceId}`}
+          className={buttonVariants({ variant: 'ghost', size: 'sm', className: 'px-2' })}
+          aria-label={t('editor.back')}
+        >
+          <ArrowLeftIcon />
+        </Link>
+        <TitleField
+          value={demo.title}
+          onChange={(v) => updateText(titleText(doc), v, DEMO_LIMITS.title)}
+        />
+        <SaveIndicator
+          status={demo.status}
+          error={demo.saveError}
+          onRetry={() => void demo.saver.flush()}
+        />
+        <div className="ml-auto flex items-center gap-1">
+          <Button
+            variant="ghost"
+            size="sm"
+            className="px-2"
+            onClick={() => undo.undo()}
+            disabled={!demo.canUndo}
+            aria-label={t('editor.undo')}
+            title={t('editor.undo')}
+          >
+            <UndoIcon />
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="px-2"
+            onClick={() => undo.redo()}
+            disabled={!demo.canRedo}
+            aria-label={t('editor.redo')}
+            title={t('editor.redo')}
+          >
+            <RedoIcon />
+          </Button>
+          <Button variant="ghost" size="sm" onClick={() => setDialog('versions')}>
+            <HistoryIcon />
+            <span className="hidden md:inline">{t('editor.versions')}</span>
+          </Button>
+          <a
+            href={previewHref}
+            target="_blank"
+            rel="noopener"
+            onClick={openPreview}
+            className={buttonVariants({ variant: 'secondary', size: 'sm' })}
+          >
+            <PlayIcon />
+            <span className="hidden sm:inline">{t('editor.preview')}</span>
+          </a>
+          <Button size="sm" onClick={() => setDialog('share')}>
+            {props.sharing.published ? t('editor.share') : t('editor.publish')}
+          </Button>
+          <Menu>
+            <MenuTrigger
+              className={buttonVariants({ variant: 'ghost', size: 'sm', className: 'px-2' })}
+              aria-label={t('editor.more')}
+            >
+              <MoreIcon />
+            </MenuTrigger>
+            <MenuContent align="end">
+              <MenuItem onSelect={() => setDialog('shortcuts')}>
+                <KeyboardIcon />
+                {t('editor.shortcuts')}
+              </MenuItem>
+              {props.canDelete ? (
+                <>
+                  <MenuSeparator />
+                  <MenuItem onSelect={() => setDialog('delete')} className="text-danger">
+                    <TrashIcon />
+                    {t('editor.deleteDemo')}
+                  </MenuItem>
+                </>
+              ) : null}
+            </MenuContent>
+          </Menu>
+        </div>
+      </header>
+
+      <div className="flex min-h-0 flex-1 flex-col md:flex-row">
+        <StepList
+          steps={steps}
+          images={images}
+          focus={focus}
+          selected={selected}
+          endProblem={demo.endProblem !== null}
+          uploading={uploading}
+          onSelect={select}
+          onFiles={addFiles}
+          doc={doc}
+          onMove={move}
+        />
+
+        <main
+          id="main"
+          className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-auto bg-surface"
+        >
+          {notice ? (
+            <div className="sticky top-0 z-10 p-3">
+              <Alert tone={notice.tone} className="flex items-center gap-3 shadow-sm">
+                <span className="flex-1">{t(notice.key, notice.vars)}</span>
+                {notice.key.startsWith('editor.deleted') && demo.canUndo ? (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      undo.undo();
+                      setNotice(null);
+                    }}
+                  >
+                    {t('editor.undo')}
+                  </Button>
+                ) : null}
+                <Button variant="ghost" size="sm" onClick={() => setNotice(null)}>
+                  {t('common.dismiss')}
+                </Button>
+              </Alert>
+            </div>
+          ) : null}
+          {focusStep ? (
+            <Canvas
+              key={focusStep.id}
+              step={focusStep}
+              image={images.get(focusStep.assetId) ?? null}
+              doc={doc}
+              index={focusIndex}
+              total={steps.length}
+              themeColor={props.theme.color}
+              blurAreas={blurAreas}
+              onBlurAreas={setBlurAreas}
+            />
+          ) : focus === 'end' ? (
+            <EndPreview message={demo.endMessage} button={demo.endButton} />
+          ) : (
+            <EmptyCanvas onFiles={addFiles} uploading={uploading} />
+          )}
+        </main>
+
+        <Inspector
+          doc={doc}
+          step={focusStep}
+          isEnd={focus === 'end'}
+          demo={demo}
+          themeStyle={props.theme.hotspotStyle}
+          image={focusStep ? (images.get(focusStep.assetId) ?? null) : null}
+          blurAreas={blurAreas}
+          onBlurAreas={setBlurAreas}
+          onImageReplaced={addImage}
+          onNotice={setNotice}
+          onDuplicate={duplicateSelected}
+          onDelete={removeSelected}
+          onMove={move}
+          isFirst={focusIndex === 0}
+          isLast={focusIndex === steps.length - 1}
+          selectedCount={selected.length}
+        />
+      </div>
+
+      <ShareDialog
+        open={dialog === 'share'}
+        onOpenChange={(open) => setDialog(open ? 'share' : null)}
+        demoId={props.demoId}
+        publicId={props.publicId}
+        appUrl={props.appUrl}
+        title={demo.title}
+        sharing={props.sharing}
+        changed={changedSincePublish}
+        onPublished={() => setChangedSincePublish(false)}
+        canPublish={props.canPublish}
+        canManageEmbed={props.canManageEmbed}
+        embedDomains={props.embedDomains}
+        flush={() => demo.saver.flush()}
+        workspaceId={props.workspaceId}
+      />
+      <VersionsDialog
+        open={dialog === 'versions'}
+        onOpenChange={(open) => setDialog(open ? 'versions' : null)}
+        demoId={props.demoId}
+        doc={doc}
+        canPublish={props.canPublish}
+        onRestored={() => setNotice({ tone: 'success', key: 'versions.restored' })}
+      />
+      <ShortcutsDialog
+        open={dialog === 'shortcuts'}
+        onOpenChange={(open) => setDialog(open ? 'shortcuts' : null)}
+      />
+      {props.canDelete ? (
+        <DeleteDialog
+          open={dialog === 'delete'}
+          onOpenChange={(open) => setDialog(open ? 'delete' : null)}
+          demoId={props.demoId}
+          title={demo.title}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+function TitleField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const t = useT();
+  return (
+    <input
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      maxLength={DEMO_LIMITS.title}
+      placeholder={t('editor.untitled')}
+      aria-label={t('editor.titleLabel')}
+      className="h-9 min-w-0 flex-1 rounded-lg border border-transparent bg-transparent px-2 text-base font-semibold hover:border-line focus:border-line sm:max-w-sm"
+    />
+  );
+}
+
+function SaveIndicator({
+  status,
+  error,
+  onRetry,
+}: {
+  status: string;
+  error: MessageKey | null;
+  onRetry: () => void;
+}) {
+  const t = useT();
+  const label: Record<string, MessageKey> = {
+    saved: 'editor.saved',
+    unsaved: 'editor.unsaved',
+    saving: 'editor.saving',
+    error: 'editor.saveFailed',
+    offline: 'editor.offline',
+    signedOut: 'apiErrors.signedOut',
+  };
+  const bad = status === 'error' || status === 'offline' || status === 'signedOut';
+  return (
+    <div className="flex items-center gap-2 text-sm" role="status" aria-live="polite">
+      <span className={bad ? 'text-danger' : 'text-muted'}>
+        {t(label[status] ?? 'editor.saved')}
+        {status === 'error' && error ? `: ${t(error)}` : ''}
+      </span>
+      {status === 'signedOut' ? (
+        <a href="/sign-in" target="_blank" rel="noopener" className="font-medium underline">
+          {t('signIn.submit')}
+        </a>
+      ) : bad ? (
+        <button type="button" onClick={onRetry} className="font-medium underline">
+          {t('errors.retry')}
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+function EmptyCanvas({
+  onFiles,
+  uploading,
+}: {
+  onFiles: (files: File[]) => void;
+  uploading: { done: number; total: number } | null;
+}) {
+  const t = useT();
+  const input = useRef<HTMLInputElement>(null);
+  const [over, setOver] = useState(false);
+  return (
+    <div
+      className={`m-4 flex flex-1 flex-col items-center justify-center rounded-2xl border-2 border-dashed p-8 text-center sm:m-8 ${over ? 'border-ink bg-paper' : 'border-line'}`}
+      onDragOver={(e) => {
+        if (e.dataTransfer.types.includes('Files')) {
+          e.preventDefault();
+          setOver(true);
+        }
+      }}
+      onDragLeave={() => setOver(false)}
+      onDrop={(e) => {
+        e.preventDefault();
+        setOver(false);
+        onFiles(imageFiles(e.dataTransfer.files));
+      }}
+    >
+      <h2 className="text-xl font-semibold">{t('editor.emptyTitle')}</h2>
+      <p className="mt-2 max-w-md text-muted">{t('editor.emptyBody')}</p>
+      <input
+        ref={input}
+        type="file"
+        multiple
+        accept="image/png,image/jpeg,image/webp"
+        className="sr-only"
+        tabIndex={-1}
+        aria-hidden="true"
+        onChange={(e) => {
+          const files = imageFiles(e.target.files);
+          e.target.value = '';
+          onFiles(files);
+        }}
+      />
+      <Button className="mt-6" onClick={() => input.current?.click()} disabled={!!uploading}>
+        {uploading ? t('editor.uploading', uploading) : t('editor.chooseScreenshots')}
+      </Button>
+    </div>
+  );
+}
+
+function EndPreview({
+  message,
+  button,
+}: {
+  message: string;
+  button: { text: string; url: string };
+}) {
+  const t = useT();
+  return (
+    <div className="m-4 flex flex-1 items-center justify-center sm:m-8">
+      <div className="w-full max-w-lg rounded-2xl border border-line bg-paper p-8 text-center">
+        <p className="text-sm font-medium text-muted">{t('editor.endScreen')}</p>
+        <h2 className="mt-3 text-2xl font-semibold">{t('player.endTitle')}</h2>
+        {message ? <p className="mt-3 whitespace-pre-wrap text-muted">{message}</p> : null}
+        <div className="mt-6 flex flex-wrap justify-center gap-3">
+          {button.text ? <span className={buttonVariants()}>{button.text}</span> : null}
+          <span className={buttonVariants({ variant: 'secondary' })}>{t('player.restart')}</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ShortcutsDialog({
+  open,
+  onOpenChange,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const t = useT();
+  const rows: [string, MessageKey][] = [
+    ['⌘/Ctrl Z', 'shortcuts.undo'],
+    ['⌘/Ctrl Shift Z', 'shortcuts.redo'],
+    ['↑ ↓', 'shortcuts.selectStep'],
+    ['Shift / ⌘ click', 'shortcuts.multiSelect'],
+    ['Alt ↑ ↓', 'shortcuts.moveStep'],
+    ['⌘/Ctrl D', 'shortcuts.duplicate'],
+    ['⌘/Ctrl C, ⌘/Ctrl V', 'shortcuts.copyPaste'],
+    ['Delete', 'shortcuts.delete'],
+    ['← ↑ → ↓', 'shortcuts.moveHotspot'],
+    ['Shift ← ↑ → ↓', 'shortcuts.resizeHotspot'],
+    ['⌘/Ctrl S', 'shortcuts.save'],
+    ['?', 'shortcuts.help'],
+  ];
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent title={t('editor.shortcuts')} closeLabel={t('common.close')}>
+        <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
+          {rows.map(([keys, label]) => (
+            <div key={label} className="contents">
+              <dt>
+                <kbd className="rounded border border-line bg-surface px-1.5 py-0.5 font-mono text-xs">
+                  {keys}
+                </kbd>
+              </dt>
+              <dd className="text-muted">{t(label)}</dd>
+            </div>
+          ))}
+        </dl>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function DeleteDialog({
+  open,
+  onOpenChange,
+  demoId,
+  title,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  demoId: string;
+  title: string;
+}) {
+  const t = useT();
+  const [state, action] = useActionState(deleteDemoAction, {} as ActionState);
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent title={t('editor.deleteTitle')} closeLabel={t('common.close')}>
+        <form action={action} className="flex flex-col gap-4">
+          <input type="hidden" name="demoId" value={demoId} />
+          <p>{t('editor.deleteBody', { title: title || t('editor.untitled') })}</p>
+          {state.error ? <Alert tone="error">{t(state.error)}</Alert> : null}
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" onClick={() => onOpenChange(false)}>
+              {t('common.cancel')}
+            </Button>
+            <SubmitButton variant="danger">{t('editor.deleteDemo')}</SubmitButton>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export type { DraftStep };

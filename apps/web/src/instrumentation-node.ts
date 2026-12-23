@@ -19,3 +19,14 @@ try {
   console.error(error instanceof Error ? error.message : error);
   process.exit(1);
 }
+
+if (getEnv().BACKGROUND_JOBS === 'on') {
+  void import('./lib/jobs')
+    .then(({ startJobs }) => startJobs())
+    .catch((error: unknown) =>
+      console.error(
+        'Background jobs did not start:',
+        error instanceof Error ? error.message : error,
+      ),
+    );
+}

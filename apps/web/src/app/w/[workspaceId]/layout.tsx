@@ -1,13 +1,11 @@
-import { AppHeader } from '@/components/app-header';
 import { NoAccess } from '@/components/no-access';
 import { getT } from '@/lib/i18n';
-import { can } from '@/lib/permissions';
 import { loadWorkspace } from '@/lib/workspace-context';
-import { listWorkspaces } from '@/lib/workspaces';
 
+/** Members only. The (app) and (editor) groups add their own chrome. */
 export default async function WorkspaceLayout(props: LayoutProps<'/w/[workspaceId]'>) {
   const { workspaceId } = await props.params;
-  const { user, member } = await loadWorkspace(workspaceId);
+  const { member } = await loadWorkspace(workspaceId);
   const t = getT();
 
   if (!member) {
@@ -18,7 +16,6 @@ export default async function WorkspaceLayout(props: LayoutProps<'/w/[workspaceI
     );
   }
 
-  const workspaces = await listWorkspaces(user.id);
   return (
     <>
       <a
@@ -27,15 +24,7 @@ export default async function WorkspaceLayout(props: LayoutProps<'/w/[workspaceI
       >
         {t('nav.skipToContent')}
       </a>
-      <AppHeader
-        current={{ id: member.workspace.id, name: member.workspace.name }}
-        workspaces={workspaces}
-        user={{ name: user.name, email: user.email }}
-        showSettings={can(member.role, 'workspace.rename')}
-      />
-      <main id="main" className="mx-auto max-w-5xl px-4 py-8 sm:py-12">
-        {props.children}
-      </main>
+      {props.children}
     </>
   );
 }

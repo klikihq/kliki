@@ -1,0 +1,170 @@
+import 'server-only';
+import { createHash } from 'node:crypto';
+import { brand } from '@kliki/brand';
+import { db } from '@kliki/db';
+import { PLAYER_DATA_ID, PLAYER_ROOT_ID, type PlayerImage } from '@kliki/player';
+import { playerCss, playerJs, playerScriptHash } from '@kliki/player/bundle';
+import {
+  DEMO_FILE_KIND,
+  DEMO_FILE_SCRIPT_ID,
+  DEMO_FORMAT_VERSION,
+  DemoContent,
+  DemoFileError,
+  extractDemoFileJson,
+  jsonForScript,
+  readDemoFile,
+  type DemoFile,
+  type FileImage,
+} from '@kliki/schema';
+import { readAssetBytes, storeImportedImage } from './assets';
+import { audit } from './audit';
+import { createDemoFromContent, getDraft } from './demos';
+import { escapeHtml } from './html';
+import { getT } from './i18n';
+import { toPlayerData } from './player-data';
+import { themeFor } from './theme';
+import { requireAccess } from './workspaces';
+
+/** Largest file accepted for import. */
+export const MAX_IMPORT_BYTES = 150 * 1024 * 1024;
+/** Images in an export are at most this wide; full-size masters can be far bigger than needed. */
+const EXPORT_WIDTH = 2400;
+
+const asType = (mime: string): FileImage['type'] =>
+  mime === 'image/png' || mime === 'image/jpeg' ? mime : 'image/webp';
+
+async function fileImages(workspaceId: string, ids: string[]): Promise<Record<string, FileImage>> {
+  if (!ids.length) return {};
+  const assets = await db.asset.findMany({
+    where: { workspaceId, id: { in: [...new Set(ids)] } },
+    include: { variants: { orderBy: { width: 'asc' } } },
+  });
+  const out: Record<string, FileImage> = {};
+  for (const asset of assets) {
+    const variant = asset.variants.filter((v) => v.width <= EXPORT_WIDTH).at(-1);
+    const source = variant
+      ? { key: variant.key, mime: variant.mime, width: variant.width, height: variant.height }
+      : { key: asset.key, mime: asset.mime, width: asset.width, height: asset.height };
+    const bytes = await readAssetBytes(source.key);
+    out[asset.id] = {
+      type: asType(source.mime),
+      width: source.width,
+      height: source.height,
+      data: bytes.toString('base64'),
+    };
+  }
+  return out;
+}
+
+const sha256 = (text: string) => `'sha256-${createHash('sha256').update(text).digest('base64')}'`;
+
+/** Builds the exported page: plays with no network access and can be imported again. */
+export function standaloneHtml(file: DemoFile): string {
+  const t = getT();
+  const images = new Map<string, PlayerImage>(
+    Object.entries(file.images).map(([id, image]) => [
+      id,
+      { src: `ref:${id}`, width: image.width, height: image.height },
+    ]),
+  );
+  const logo = file.theme.logo
+    ? { src: 'ref:logo', width: file.theme.logo.width, height: file.theme.logo.height }
+    : null;
+  const data = toPlayerData(file.demo, { ...file.theme, logoAssetId: null }, images, logo, 'file');
+  const csp = [
+    "default-src 'none'",
+    'img-src data:',
+    `style-src ${sha256(playerCss)}`,
+    `script-src '${playerScriptHash}'`,
+    "base-uri 'none'",
+    "form-action 'none'",
+  ].join('; ');
+  const title = file.demo.title || brand.name;
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="${csp}">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="generator" content="${escapeHtml(brand.name)}">
+<title>${escapeHtml(title)}</title>
+<style>${playerCss}</style>
+</head>
+<body class="kp-page">
+<main class="kp-main kp-main--file">
+<div id="${PLAYER_ROOT_ID}" class="kp-host" data-failed="${escapeHtml(t('player.failed'))}"><noscript>${escapeHtml(t('player.noScript'))}</noscript></div>
+</main>
+<script type="application/json" id="${DEMO_FILE_SCRIPT_ID}">${jsonForScript(file)}</script>
+<script type="application/json" id="${PLAYER_DATA_ID}">${jsonForScript(data)}</script>
+<script>${playerJs}</script>
+</body>
+</html>
+`;
+}
+
+/** The draft as a single offline HTML file. Anyone who can view the demo may export it. */
+export async function exportDemo(actorId: string, demoId: string) {
+  const { demo, content } = await getDraft(actorId, demoId);
+  const theme = await themeFor(demo.workspaceId);
+  const images = await fileImages(
+    demo.workspaceId,
+    content.steps.map((s) => s.assetId),
+  );
+  for (const step of content.steps)
+    if (!images[step.assetId]) throw new Error('An image of this demo is missing.');
+  const logo = theme.logoAssetId
+    ? ((await fileImages(demo.workspaceId, [theme.logoAssetId]))[theme.logoAssetId] ?? null)
+    : null;
+  const { logoAssetId: _unused, ...themeValues } = theme;
+  const file: DemoFile = {
+    kind: DEMO_FILE_KIND,
+    version: DEMO_FORMAT_VERSION,
+    exportedAt: new Date().toISOString(),
+    demo: content,
+    theme: { ...themeValues, logo },
+    images,
+  };
+  await audit(db, {
+    action: 'demo.export',
+    actorId,
+    workspaceId: demo.workspaceId,
+    targetType: 'demo',
+    targetId: demo.id,
+  });
+  return { html: standaloneHtml(file), title: content.title };
+}
+
+export function exportFileName(title: string): string {
+  const slug = title
+    .normalize('NFKD')
+    .replace(/[^\w\s-]/g, '')
+    .trim()
+    .replace(/[\s_]+/g, '-')
+    .toLowerCase()
+    .slice(0, 60);
+  return `${slug || 'demo'}.html`;
+}
+
+/**
+ * Creates a demo from an exported file. Only the JSON data is read; the
+ * file's scripts are never run. Every image is checked and re-encoded like an
+ * upload. The workspace's own theme applies, not the file's.
+ */
+export async function importDemo(actorId: string, workspaceId: string, html: string) {
+  await requireAccess(workspaceId, actorId, 'demos.edit');
+  const file = readDemoFile(extractDemoFileJson(html));
+  const ids = new Map<string, string>();
+  for (const step of file.demo.steps) {
+    if (ids.has(step.assetId)) continue;
+    const image = file.images[step.assetId];
+    if (!image) throw new DemoFileError('invalid');
+    const asset = await storeImportedImage(actorId, workspaceId, Buffer.from(image.data, 'base64'));
+    ids.set(step.assetId, asset.id);
+  }
+  const content = DemoContent.parse({
+    ...file.demo,
+    steps: file.demo.steps.map((s) => ({ ...s, assetId: ids.get(s.assetId)! })),
+  });
+  return createDemoFromContent(actorId, workspaceId, content);
+}

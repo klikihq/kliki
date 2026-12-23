@@ -1,0 +1,441 @@
+/**
+ * The editor's data model: one Yjs document per demo.
+ *
+ * Layout (version 1)
+ *   meta:  Y.Map   title (Y.Text), endMessage (Y.Text), endButtonText, endButtonUrl,
+ *                  autoplay, autoplaySeconds, version
+ *   steps: Y.Map   step id -> Y.Map { id, order, kind, assetId, caption (Y.Text),
+ *                                     hotspot (plain object or null), buttonText }
+ *
+ * Steps are keyed by id and sorted by `order` (see ./order.ts), so moving one
+ * never recreates it. Text that people type is Y.Text, so it merges letter by
+ * letter once live co-editing arrives. Images are only referenced by asset id.
+ *
+ * Every change goes through the functions below, each in one transaction,
+ * so one undo step undoes one action.
+ */
+import {
+  DEMO_LIMITS,
+  DemoContent,
+  defaultSettings,
+  isAllowedLink,
+  type DemoSettings,
+  type Hotspot,
+  type Step,
+} from '@kliki/schema';
+import * as Y from 'yjs';
+import { compareOrder, keysBetween } from './order';
+
+export { Y };
+export { keyBetween, keysBetween, compareOrder } from './order';
+
+export const DOC_VERSION = 1;
+
+type StepMap = Y.Map<unknown>;
+
+export function metaMap(doc: Y.Doc): Y.Map<unknown> {
+  return doc.getMap('meta');
+}
+
+export function stepsMap(doc: Y.Doc): Y.Map<StepMap> {
+  return doc.getMap('steps') as Y.Map<StepMap>;
+}
+
+function textIn(map: Y.Map<unknown>, key: string): Y.Text {
+  const value = map.get(key);
+  if (value instanceof Y.Text) return value;
+  const text = new Y.Text(typeof value === 'string' ? value : '');
+  map.set(key, text);
+  return text;
+}
+
+export function titleText(doc: Y.Doc): Y.Text {
+  return textIn(metaMap(doc), 'title');
+}
+
+export function endMessageText(doc: Y.Doc): Y.Text {
+  return textIn(metaMap(doc), 'endMessage');
+}
+
+export function captionText(doc: Y.Doc, stepId: string): Y.Text | null {
+  const step = stepsMap(doc).get(stepId);
+  return step ? textIn(step, 'caption') : null;
+}
+
+/** Creates the top-level structure. Call once, when the demo is created. */
+export function initDemoDoc(
+  doc: Y.Doc,
+  content?: DemoContent,
+  newId: () => string = randomId,
+): void {
+  doc.transact(() => {
+    const meta = metaMap(doc);
+    meta.set('version', DOC_VERSION);
+    meta.set('title', new Y.Text(content?.title ?? ''));
+    meta.set('endMessage', new Y.Text(content?.end.message ?? ''));
+    meta.set('endButtonText', content?.end.button?.text ?? '');
+    meta.set('endButtonUrl', content?.end.button?.url ?? '');
+    meta.set('autoplay', content?.settings.autoplay ?? defaultSettings.autoplay);
+    meta.set(
+      'autoplaySeconds',
+      content?.settings.autoplaySeconds ?? defaultSettings.autoplaySeconds,
+    );
+    if (content?.steps.length) insertSteps(doc, content.steps, null, null, newId, true);
+  });
+}
+
+export type DraftStep = Step & { order: string };
+
+function readStep(map: StepMap): DraftStep {
+  const caption = map.get('caption');
+  return {
+    id: String(map.get('id')),
+    order: String(map.get('order')),
+    kind: 'image',
+    assetId: String(map.get('assetId')),
+    caption: caption instanceof Y.Text ? caption.toString() : '',
+    hotspot: (map.get('hotspot') as Hotspot | null | undefined) ?? null,
+    buttonText: (map.get('buttonText') as string | null | undefined) ?? null,
+  };
+}
+
+export function readSteps(doc: Y.Doc): DraftStep[] {
+  const steps: DraftStep[] = [];
+  stepsMap(doc).forEach((map) => steps.push(readStep(map)));
+  return steps.sort(compareOrder);
+}
+
+/** What someone typed for the end screen button, valid or not. */
+export function readEndButton(doc: Y.Doc): { text: string; url: string } {
+  const meta = metaMap(doc);
+  return {
+    text: String(meta.get('endButtonText') ?? ''),
+    url: String(meta.get('endButtonUrl') ?? ''),
+  };
+}
+
+/** True when the end screen button is half filled in or has a link that isn't allowed. */
+export function endButtonProblem(doc: Y.Doc): 'incomplete' | 'bad_link' | null {
+  const { text, url } = readEndButton(doc);
+  if (!text.trim() && !url.trim()) return null;
+  if (!text.trim() || !url.trim()) return 'incomplete';
+  return isAllowedLink(url.trim()) ? null : 'bad_link';
+}
+
+export function readSettings(doc: Y.Doc): DemoSettings {
+  const meta = metaMap(doc);
+  const seconds = Number(meta.get('autoplaySeconds'));
+  return {
+    autoplay: meta.get('autoplay') === true,
+    autoplaySeconds: Number.isInteger(seconds) ? seconds : defaultSettings.autoplaySeconds,
+  };
+}
+
+/** The demo as plain data. An unfinished end-screen button is left out. */
+export function readDemo(doc: Y.Doc): DemoContent {
+  const meta = metaMap(doc);
+  const button = readEndButton(doc);
+  const title = meta.get('title');
+  const message = meta.get('endMessage');
+  return {
+    title: title instanceof Y.Text ? title.toString() : '',
+    steps: readSteps(doc).map(({ order: _order, ...step }) => step),
+    end: {
+      message: message instanceof Y.Text ? message.toString() : '',
+      button:
+        endButtonProblem(doc) === null && button.text.trim()
+          ? { text: button.text.trim(), url: button.url.trim() }
+          : null,
+    },
+    settings: readSettings(doc),
+  };
+}
+
+/** Reads and validates. Returns null if the document breaks the format's rules. */
+export function readValidDemo(doc: Y.Doc): DemoContent | null {
+  const parsed = DemoContent.safeParse(readDemo(doc));
+  return parsed.success ? parsed.data : null;
+}
+
+export function docAssetIds(doc: Y.Doc): string[] {
+  const ids = new Set<string>();
+  stepsMap(doc).forEach((map) => ids.add(String(map.get('assetId'))));
+  return [...ids];
+}
+
+// ---------------------------------------------------------------------------
+// Changes
+// ---------------------------------------------------------------------------
+
+export type NewStep = Pick<Step, 'assetId'> &
+  Partial<Pick<Step, 'caption' | 'hotspot' | 'buttonText'>>;
+
+function randomId(): string {
+  return globalThis.crypto.randomUUID();
+}
+
+/** The order keys around a position: after `afterId`, or at the start if null, or the end if 'end'. */
+function neighbours(doc: Y.Doc, afterId: string | null | 'end', skip: Set<string> = new Set()) {
+  const steps = readSteps(doc).filter((s) => !skip.has(s.id));
+  if (afterId === 'end') return { before: steps.at(-1)?.order ?? null, after: null };
+  if (afterId === null) return { before: null, after: steps[0]?.order ?? null };
+  const index = steps.findIndex((s) => s.id === afterId);
+  if (index < 0) return { before: steps.at(-1)?.order ?? null, after: null };
+  return { before: steps[index]?.order ?? null, after: steps[index + 1]?.order ?? null };
+}
+
+function insertSteps(
+  doc: Y.Doc,
+  steps: NewStep[],
+  before: string | null,
+  after: string | null,
+  newId: () => string,
+  keepIds = false,
+): string[] {
+  const keys = keysBetween(before, after, steps.length);
+  const map = stepsMap(doc);
+  return steps.map((step, i) => {
+    const id = keepIds && 'id' in step && typeof step.id === 'string' ? step.id : newId();
+    map.set(
+      id,
+      new Y.Map<unknown>([
+        ['id', id],
+        ['order', keys[i]],
+        ['kind', 'image'],
+        ['assetId', step.assetId],
+        ['caption', new Y.Text((step.caption ?? '').slice(0, DEMO_LIMITS.caption))],
+        ['hotspot', step.hotspot ? clampHotspot(step.hotspot) : null],
+        ['buttonText', step.buttonText ?? null],
+      ]),
+    );
+    return id;
+  });
+}
+
+/** Adds steps after `afterId` (null = at the start, 'end' = at the end). Returns their ids. */
+export function addSteps(
+  doc: Y.Doc,
+  steps: NewStep[],
+  afterId: string | null | 'end' = 'end',
+  newId: () => string = randomId,
+): string[] {
+  let ids: string[] = [];
+  doc.transact(() => {
+    const { before, after } = neighbours(doc, afterId);
+    ids = insertSteps(doc, steps, before, after, newId);
+  });
+  return ids;
+}
+
+/** Moves steps (kept in their current relative order) to sit after `afterId`. */
+export function moveSteps(doc: Y.Doc, ids: string[], afterId: string | null | 'end'): void {
+  const moving = new Set(ids);
+  doc.transact(() => {
+    const ordered = readSteps(doc).filter((s) => moving.has(s.id));
+    if (!ordered.length) return;
+    const { before, after } = neighbours(doc, afterId, moving);
+    const keys = keysBetween(before, after, ordered.length);
+    const map = stepsMap(doc);
+    ordered.forEach((step, i) => map.get(step.id)?.set('order', keys[i]));
+  });
+}
+
+/** Moves one step up or down by one place. */
+export function nudgeSteps(doc: Y.Doc, ids: string[], direction: -1 | 1): void {
+  const steps = readSteps(doc);
+  const selected = new Set(ids);
+  const indexes = steps.flatMap((s, i) => (selected.has(s.id) ? [i] : []));
+  if (!indexes.length) return;
+  if (direction === -1) {
+    const first = indexes[0]!;
+    if (first === 0) return;
+    const target = steps[first - 2]?.id ?? null;
+    moveSteps(doc, ids, target);
+  } else {
+    const last = indexes.at(-1)!;
+    if (last === steps.length - 1) return;
+    moveSteps(doc, ids, steps[last + 1]!.id);
+  }
+}
+
+/** Copies steps; each copy goes right after the last selected step. Returns the new ids. */
+export function duplicateSteps(
+  doc: Y.Doc,
+  ids: string[],
+  newId: () => string = randomId,
+): string[] {
+  const selected = new Set(ids);
+  const copies = readSteps(doc).filter((s) => selected.has(s.id));
+  if (!copies.length) return [];
+  return addSteps(
+    doc,
+    copies.map(({ assetId, caption, hotspot, buttonText }) => ({
+      assetId,
+      caption,
+      hotspot,
+      buttonText,
+    })),
+    copies.at(-1)!.id,
+    newId,
+  );
+}
+
+/** Pastes steps copied from this or another demo in the same workspace. */
+export function pasteSteps(
+  doc: Y.Doc,
+  steps: Step[],
+  afterId: string | null | 'end',
+  newId: () => string = randomId,
+): string[] {
+  return addSteps(
+    doc,
+    steps.map(({ assetId, caption, hotspot, buttonText }) => ({
+      assetId,
+      caption,
+      hotspot,
+      buttonText,
+    })),
+    afterId,
+    newId,
+  );
+}
+
+export function deleteSteps(doc: Y.Doc, ids: string[]): void {
+  doc.transact(() => {
+    for (const id of ids) stepsMap(doc).delete(id);
+  });
+}
+
+const round = (n: number) => Math.round(n * 100) / 100;
+
+/** Keeps a hotspot inside the image and above the minimum size. */
+export function clampHotspot(h: Hotspot): Hotspot {
+  const w = round(Math.min(100, Math.max(0.5, h.w)));
+  const hh = round(Math.min(100, Math.max(0.5, h.h)));
+  return {
+    x: round(Math.min(100 - w, Math.max(0, h.x))),
+    y: round(Math.min(100 - hh, Math.max(0, h.y))),
+    w,
+    h: hh,
+    style: h.style,
+    side: h.side,
+  };
+}
+
+export function setHotspot(doc: Y.Doc, stepId: string, hotspot: Hotspot | null): void {
+  doc.transact(() =>
+    stepsMap(doc)
+      .get(stepId)
+      ?.set('hotspot', hotspot ? clampHotspot(hotspot) : null),
+  );
+}
+
+export function setButtonText(doc: Y.Doc, stepId: string, text: string | null): void {
+  const value = text === null || text.trim() === '' ? null : text.slice(0, DEMO_LIMITS.buttonText);
+  doc.transact(() => stepsMap(doc).get(stepId)?.set('buttonText', value));
+}
+
+export function setEndButton(doc: Y.Doc, button: { text?: string; url?: string }): void {
+  doc.transact(() => {
+    const meta = metaMap(doc);
+    if (button.text !== undefined)
+      meta.set('endButtonText', button.text.slice(0, DEMO_LIMITS.buttonText));
+    if (button.url !== undefined) meta.set('endButtonUrl', button.url.slice(0, DEMO_LIMITS.url));
+  });
+}
+
+export function setSettings(doc: Y.Doc, settings: Partial<DemoSettings>): void {
+  doc.transact(() => {
+    const meta = metaMap(doc);
+    if (settings.autoplay !== undefined) meta.set('autoplay', settings.autoplay);
+    if (settings.autoplaySeconds !== undefined) {
+      const s = Math.round(settings.autoplaySeconds);
+      meta.set(
+        'autoplaySeconds',
+        Math.min(DEMO_LIMITS.autoplayMax, Math.max(DEMO_LIMITS.autoplayMin, s)),
+      );
+    }
+  });
+}
+
+/**
+ * Makes `text` read `value` by changing only what differs, so the cursor of
+ * anyone else typing in it stays where it is.
+ */
+export function updateText(text: Y.Text, value: string, max = Infinity): void {
+  const next = value.slice(0, max);
+  const current = text.toString();
+  if (current === next) return;
+  let start = 0;
+  while (start < current.length && start < next.length && current[start] === next[start]) start++;
+  let endCurrent = current.length;
+  let endNext = next.length;
+  while (endCurrent > start && endNext > start && current[endCurrent - 1] === next[endNext - 1]) {
+    endCurrent--;
+    endNext--;
+  }
+  text.doc!.transact(() => {
+    if (endCurrent > start) text.delete(start, endCurrent - start);
+    if (endNext > start) text.insert(start, next.slice(start, endNext));
+  });
+}
+
+/**
+ * Replaces the whole demo with `content`, such as an earlier version.
+ * Steps that exist in both keep their id; one undo brings the old draft back.
+ */
+export function replaceContent(
+  doc: Y.Doc,
+  content: DemoContent,
+  newId: () => string = randomId,
+): void {
+  doc.transact(() => {
+    updateText(titleText(doc), content.title);
+    updateText(endMessageText(doc), content.end.message);
+    setEndButton(doc, { text: content.end.button?.text ?? '', url: content.end.button?.url ?? '' });
+    setSettings(doc, content.settings);
+    const map = stepsMap(doc);
+    const keep = new Set(content.steps.map((s) => s.id));
+    for (const id of [...map.keys()]) if (!keep.has(id)) map.delete(id);
+    const keys = keysBetween(null, null, content.steps.length);
+    content.steps.forEach((step, i) => {
+      const existing = map.get(step.id);
+      if (existing && existing.get('assetId') === step.assetId) {
+        existing.set('order', keys[i]);
+        updateText(textIn(existing, 'caption'), step.caption);
+        existing.set('hotspot', step.hotspot);
+        existing.set('buttonText', step.buttonText);
+      } else {
+        if (existing) map.delete(step.id);
+        const id = existing ? newId() : step.id;
+        insertSteps(doc, [{ ...step, id } as NewStep & { id: string }], null, null, () => id, true);
+        map.get(id)?.set('order', keys[i]);
+      }
+    });
+  });
+}
+
+/** Encodes the whole document, for storage. */
+export function encodeDoc(doc: Y.Doc): Uint8Array {
+  return Y.encodeStateAsUpdate(doc);
+}
+
+export function docFromUpdate(update: Uint8Array): Y.Doc {
+  const doc = new Y.Doc();
+  if (update.byteLength) Y.applyUpdate(doc, update);
+  return doc;
+}
+
+/** A new document holding `content`, encoded. */
+export function encodeNewDemo(content: DemoContent, newId: () => string = randomId): Uint8Array {
+  const doc = new Y.Doc();
+  initDemoDoc(doc, content, newId);
+  return encodeDoc(doc);
+}
+
+/** Undo for one person's own changes only (remote changes use another origin). */
+export function createUndoManager(doc: Y.Doc): Y.UndoManager {
+  return new Y.UndoManager([metaMap(doc), stepsMap(doc)], { captureTimeout: 400 });
+}
+
+export const REMOTE = 'remote';

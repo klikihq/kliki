@@ -1,0 +1,440 @@
+'use client';
+
+import {
+  captionText,
+  endMessageText,
+  setButtonText,
+  setEndButton,
+  setHotspot,
+  setSettings,
+  updateText,
+  type DraftStep,
+  type Y,
+} from '@kliki/doc';
+import { captionSides, DEMO_LIMITS, hotspotStyles, type HotspotStyle } from '@kliki/schema';
+import {
+  Alert,
+  BlurIcon,
+  Button,
+  Dialog,
+  DialogContent,
+  DuplicateIcon,
+  Field,
+  Input,
+  Select,
+  TrashIcon,
+} from '@kliki/ui';
+import { useId, useState } from 'react';
+import { useT } from '@/components/i18n';
+import { apiErrorMessage } from '@/lib/api-errors';
+import type { Area } from './canvas';
+import type { Notice } from './editor';
+import type { DemoDoc, SignedImage } from './use-demo-doc';
+
+type Props = {
+  doc: Y.Doc;
+  step: DraftStep | null;
+  isEnd: boolean;
+  demo: DemoDoc;
+  themeStyle: HotspotStyle;
+  image: SignedImage | null;
+  blurAreas: Area[] | null;
+  onBlurAreas: (areas: Area[] | null) => void;
+  onImageReplaced: (image: SignedImage) => void;
+  onNotice: (notice: Notice) => void;
+  onDuplicate: () => void;
+  onDelete: () => void;
+  onMove: (direction: -1 | 1) => void;
+  isFirst: boolean;
+  isLast: boolean;
+  selectedCount: number;
+};
+
+function Textarea(props: React.ComponentProps<'textarea'>) {
+  return (
+    <textarea
+      {...props}
+      className="min-h-24 w-full rounded-lg border border-line bg-paper px-3 py-2 text-base text-ink placeholder:text-muted/70 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus sm:text-sm"
+    />
+  );
+}
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="flex flex-col gap-3 border-b border-line px-4 py-4 last:border-b-0">
+      <h2 className="text-sm font-semibold">{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+export function Inspector(props: Props) {
+  const t = useT();
+  return (
+    <aside
+      aria-label={t('editor.inspector')}
+      className="shrink-0 overflow-y-auto border-line bg-paper max-md:max-h-[45dvh] max-md:border-t md:w-80 md:border-l"
+    >
+      {props.step ? (
+        <StepPanel {...props} step={props.step} />
+      ) : props.isEnd ? (
+        <EndPanel {...props} />
+      ) : (
+        <p className="p-4 text-sm text-muted">{t('editor.nothingSelected')}</p>
+      )}
+    </aside>
+  );
+}
+
+function StepPanel(props: Props & { step: DraftStep }) {
+  const t = useT();
+  const { doc, step } = props;
+  const hotspot = step.hotspot;
+  const many = props.selectedCount > 1;
+
+  return (
+    <>
+      <Section title={t('editor.caption')}>
+        <Field
+          label={t('editor.captionLabel')}
+          hint={`${step.caption.length} / ${DEMO_LIMITS.caption}`}
+        >
+          {(p) => (
+            <Textarea
+              {...p}
+              value={step.caption}
+              maxLength={DEMO_LIMITS.caption}
+              placeholder={t('editor.captionPlaceholder')}
+              onChange={(e) => {
+                const text = captionText(doc, step.id);
+                if (text) updateText(text, e.target.value, DEMO_LIMITS.caption);
+              }}
+            />
+          )}
+        </Field>
+        <Field label={t('editor.buttonText')} hint={t('editor.buttonTextHint')}>
+          {(p) => (
+            <Input
+              {...p}
+              value={step.buttonText ?? ''}
+              maxLength={DEMO_LIMITS.buttonText}
+              placeholder={t('player.next')}
+              onChange={(e) => setButtonText(doc, step.id, e.target.value)}
+            />
+          )}
+        </Field>
+      </Section>
+
+      <Section title={t('editor.hotspot')}>
+        {hotspot ? (
+          <>
+            <Field label={t('editor.hotspotStyle')}>
+              {(p) => (
+                <Select
+                  {...p}
+                  value={hotspot.style ?? ''}
+                  onChange={(e) =>
+                    setHotspot(doc, step.id, {
+                      ...hotspot,
+                      style: (e.target.value || null) as HotspotStyle | null,
+                    })
+                  }
+                >
+                  <option value="">
+                    {t('editor.styleTheme', { style: t(`hotspotStyles.${props.themeStyle}`) })}
+                  </option>
+                  {hotspotStyles.map((s) => (
+                    <option key={s} value={s}>
+                      {t(`hotspotStyles.${s}`)}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            </Field>
+            <Field label={t('editor.captionSide')}>
+              {(p) => (
+                <Select
+                  {...p}
+                  value={hotspot.side}
+                  onChange={(e) =>
+                    setHotspot(doc, step.id, {
+                      ...hotspot,
+                      side: e.target.value as typeof hotspot.side,
+                    })
+                  }
+                >
+                  {captionSides.map((s) => (
+                    <option key={s} value={s}>
+                      {t(`captionSides.${s}`)}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            </Field>
+            <div>
+              <Button variant="secondary" size="sm" onClick={() => setHotspot(doc, step.id, null)}>
+                {t('editor.removeHotspot')}
+              </Button>
+            </div>
+          </>
+        ) : (
+          <>
+            <p className="text-sm text-muted">{t('editor.noHotspot')}</p>
+            <div>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() =>
+                  setHotspot(doc, step.id, { x: 44, y: 46, w: 12, h: 8, style: null, side: 'auto' })
+                }
+              >
+                {t('editor.addHotspot')}
+              </Button>
+            </div>
+          </>
+        )}
+      </Section>
+
+      <BlurSection {...props} />
+
+      <Section
+        title={
+          many ? t('editor.selectedSteps', { count: props.selectedCount }) : t('editor.stepSection')
+        }
+      >
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => props.onMove(-1)}
+            disabled={props.isFirst}
+          >
+            {t('editor.moveUp')}
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => props.onMove(1)}
+            disabled={props.isLast}
+          >
+            {t('editor.moveDown')}
+          </Button>
+          <Button variant="secondary" size="sm" onClick={props.onDuplicate}>
+            <DuplicateIcon />
+            {t('editor.duplicate')}
+          </Button>
+          <Button variant="secondary" size="sm" onClick={props.onDelete} className="text-danger">
+            <TrashIcon />
+            {t('editor.delete')}
+          </Button>
+        </div>
+      </Section>
+    </>
+  );
+}
+
+function BlurSection(props: Props & { step: DraftStep }) {
+  const t = useT();
+  const [confirm, setConfirm] = useState<'blur' | 'redact' | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const areas = props.blurAreas;
+
+  async function apply(mode: 'blur' | 'redact') {
+    if (!areas?.length) return;
+    setBusy(true);
+    setError(null);
+    try {
+      // Save first, so the server knows this step uses the image.
+      await props.demo.saver.flush();
+      const response = await fetch(`/api/assets/${props.step.assetId}/redact`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ areas, mode }),
+      });
+      const body = (await response.json().catch(() => ({}))) as SignedImage & { error?: string };
+      if (!response.ok) {
+        setError(t(apiErrorMessage(body.error)));
+        return;
+      }
+      props.onImageReplaced(body);
+      props.onBlurAreas(null);
+      setConfirm(null);
+      props.onNotice({
+        tone: 'success',
+        key: mode === 'blur' ? 'editor.blurred' : 'editor.redacted',
+      });
+    } catch {
+      setError(t('common.errorOffline'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Section title={t('editor.hide')}>
+      {areas === null ? (
+        <>
+          <p className="text-sm text-muted">{t('editor.hideIntro')}</p>
+          <div>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => props.onBlurAreas([])}
+              disabled={!props.image}
+            >
+              <BlurIcon />
+              {t('editor.markAreas')}
+            </Button>
+          </div>
+        </>
+      ) : (
+        <>
+          <p className="text-sm" role="status">
+            {areas.length ? t('editor.areasMarked', { count: areas.length }) : t('editor.markHint')}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" disabled={!areas.length} onClick={() => setConfirm('blur')}>
+              {t('editor.applyBlur')}
+            </Button>
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={!areas.length}
+              onClick={() => setConfirm('redact')}
+            >
+              {t('editor.applyRedact')}
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => props.onBlurAreas(null)}>
+              {t('common.cancel')}
+            </Button>
+          </div>
+        </>
+      )}
+      <Dialog open={confirm !== null} onOpenChange={(open) => !open && !busy && setConfirm(null)}>
+        <DialogContent title={t('editor.hideConfirmTitle')} closeLabel={t('common.close')}>
+          <div className="flex flex-col gap-4">
+            <p>{t('editor.hideConfirmBody')}</p>
+            <p className="text-sm text-muted">{t('editor.hideConfirmScope')}</p>
+            {error ? <Alert tone="error">{error}</Alert> : null}
+            <div className="flex justify-end gap-2">
+              <Button variant="secondary" onClick={() => setConfirm(null)} disabled={busy}>
+                {t('common.cancel')}
+              </Button>
+              <Button
+                variant="danger"
+                onClick={() => confirm && void apply(confirm)}
+                disabled={busy}
+              >
+                {busy
+                  ? t('common.working')
+                  : confirm === 'redact'
+                    ? t('editor.applyRedact')
+                    : t('editor.applyBlur')}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </Section>
+  );
+}
+
+function EndPanel({ doc, demo }: Props) {
+  const t = useT();
+  const id = useId();
+  const problem = demo.endProblem;
+  return (
+    <>
+      <Section title={t('editor.endScreen')}>
+        <Field
+          label={t('editor.endMessage')}
+          hint={`${demo.endMessage.length} / ${DEMO_LIMITS.endMessage}`}
+        >
+          {(p) => (
+            <Textarea
+              {...p}
+              value={demo.endMessage}
+              maxLength={DEMO_LIMITS.endMessage}
+              placeholder={t('editor.endMessagePlaceholder')}
+              onChange={(e) =>
+                updateText(endMessageText(doc), e.target.value, DEMO_LIMITS.endMessage)
+              }
+            />
+          )}
+        </Field>
+        <Field
+          label={t('editor.endButtonText')}
+          error={
+            problem === 'incomplete' && !demo.endButton.text.trim()
+              ? t('editor.endButtonNeedsText')
+              : undefined
+          }
+        >
+          {(p) => (
+            <Input
+              {...p}
+              value={demo.endButton.text}
+              maxLength={DEMO_LIMITS.buttonText}
+              placeholder={t('editor.endButtonTextPlaceholder')}
+              onChange={(e) => setEndButton(doc, { text: e.target.value })}
+            />
+          )}
+        </Field>
+        <Field
+          label={t('editor.endButtonUrl')}
+          hint={t('editor.endButtonUrlHint')}
+          error={
+            problem === 'bad_link'
+              ? t('validation.badLink')
+              : problem === 'incomplete' && !demo.endButton.url.trim()
+                ? t('editor.endButtonNeedsUrl')
+                : undefined
+          }
+        >
+          {(p) => (
+            <Input
+              {...p}
+              type="url"
+              inputMode="url"
+              value={demo.endButton.url}
+              maxLength={DEMO_LIMITS.url}
+              placeholder="https://"
+              onChange={(e) => setEndButton(doc, { url: e.target.value.trim() })}
+            />
+          )}
+        </Field>
+      </Section>
+      <Section title={t('editor.playback')}>
+        <label className="flex items-center gap-2 text-sm" htmlFor={`${id}-autoplay`}>
+          <input
+            id={`${id}-autoplay`}
+            type="checkbox"
+            className="size-4"
+            checked={demo.settings.autoplay}
+            onChange={(e) => setSettings(doc, { autoplay: e.target.checked })}
+          />
+          {t('editor.autoplay')}
+        </label>
+        {demo.settings.autoplay ? (
+          <Field label={t('editor.autoplaySeconds')}>
+            {(p) => (
+              <Input
+                {...p}
+                type="number"
+                min={DEMO_LIMITS.autoplayMin}
+                max={DEMO_LIMITS.autoplayMax}
+                value={demo.settings.autoplaySeconds}
+                onChange={(e) => {
+                  const n = Number(e.target.value);
+                  if (Number.isFinite(n) && n > 0) setSettings(doc, { autoplaySeconds: n });
+                }}
+              />
+            )}
+          </Field>
+        ) : null}
+        <p className="text-sm text-muted">{t('editor.autoplayHint')}</p>
+      </Section>
+    </>
+  );
+}

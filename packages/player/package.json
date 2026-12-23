@@ -1,0 +1,26 @@
+{
+  "name": "@kliki/player",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "description": "Plays interactive demos. Plain TypeScript, no framework, under 40 KB gzipped.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./bundle": {
+      "types": "./dist/bundle.d.mts",
+      "default": "./dist/bundle.mjs"
+    }
+  },
+  "scripts": {
+    "generate": "node scripts/build.mjs",
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "happy-dom": "^21.0.4",
+    "vitest": "^5.1.2"
+  }
+}

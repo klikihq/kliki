@@ -3,7 +3,12 @@ import { roleRank, type Role } from '@kliki/schema';
 /** What a workspace role allows. The server checks these on every action. */
 export type Action =
   | 'workspace.view'
+  | 'demos.view'
   | 'demos.edit'
+  | 'demos.publish'
+  | 'demos.delete'
+  | 'theme.manage'
+  | 'embed.manage'
   | 'members.manage'
   | 'invites.manage'
   | 'workspace.rename'
@@ -11,7 +16,12 @@ export type Action =
 
 const minimumRole: Record<Action, Role> = {
   'workspace.view': 'viewer',
+  'demos.view': 'viewer',
   'demos.edit': 'editor',
+  'demos.publish': 'editor',
+  'demos.delete': 'editor',
+  'theme.manage': 'admin',
+  'embed.manage': 'admin',
   'members.manage': 'admin',
   'invites.manage': 'admin',
   'workspace.rename': 'admin',

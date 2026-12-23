@@ -70,7 +70,19 @@ export async function renameWorkspace(actorId: string, workspaceId: string, name
 export async function deleteWorkspace(actorId: string, workspaceId: string, confirmName: string) {
   const member = await requireAccess(workspaceId, actorId, 'workspace.delete');
   if (confirmName.trim() !== member.workspace.name) throw new WorkspaceError('name_mismatch');
-  await db.$transaction(async (tx) => {
+  const keys = await db.$transaction(async (tx) => {
+    // Every stored file of the workspace goes with it; the clean-up job retries any that fail.
+    const assets = await tx.asset.findMany({
+      where: { workspaceId },
+      select: { key: true, variants: { select: { key: true } } },
+    });
+    const keys = assets.flatMap((a) => [a.key, ...a.variants.map((v) => v.key)]);
+    if (keys.length) {
+      await tx.storageTombstone.createMany({
+        data: keys.map((key) => ({ key })),
+        skipDuplicates: true,
+      });
+    }
     await tx.workspace.delete({ where: { id: workspaceId } });
     await audit(tx, {
       action: 'workspace.delete',
@@ -78,7 +90,12 @@ export async function deleteWorkspace(actorId: string, workspaceId: string, conf
       workspaceId,
       metadata: { name: member.workspace.name },
     });
+    return keys;
   });
+  if (keys.length) {
+    const { deleteStoredFiles } = await import('./assets');
+    await deleteStoredFiles(keys);
+  }
 }
 
 export async function listMembers(actorId: string, workspaceId: string) {

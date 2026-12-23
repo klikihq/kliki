@@ -22,7 +22,7 @@ test('an invited editor joins, and the invite link stops working', async ({ brow
     name: 'Eddie Editor',
     email: 'eddie@example.com',
   });
-  await expect(editor.page.getByRole('heading', { name: 'Your workspace is ready' })).toBeVisible();
+  await expect(editor.page.getByRole('heading', { level: 1, name: workspaceName })).toBeVisible();
   await expect(editor.page.getByText(workspaceName).first()).toBeVisible();
 
   // The owner sees the new member with the invited role.

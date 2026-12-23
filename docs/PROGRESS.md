@@ -33,7 +33,7 @@ Packages beyond the spec's list: `packages/brand`, `packages/i18n`. Planned for 
 - [x] Docker: `compose.yaml` generates secrets on first start, applies migrations (`docker/migrate.mjs`), publishes on 127.0.0.1 only.
 - [x] CI (`.github/workflows/ci.yml`): lint, format, types, unit tests, licences, audit, browser tests, Docker + browser tests against the container, gitleaks. Not run on GitHub yet (no remote).
 - [x] Seed data (`pnpm db:seed`, development only).
-- [x] `LICENSE` (AGPL-3.0), `packages/schema/LICENSE` (MIT), `THIRD_PARTY_LICENSES.md` (checked by `pnpm licenses`).
+- [x] `LICENSE` (AGPL-3.0), `packages/schema/LICENSE` (MIT), `THIRD_PARTY_LICENSES.md` (checked by `pnpm run licenses`).
 
 ### Decisions worth knowing
 
@@ -48,3 +48,38 @@ Packages beyond the spec's list: `packages/brand`, `packages/i18n`. Planned for 
 - Real S3, real SMTP delivery and real Google sign-in haven't been tried.
 - No file upload/download route yet (nothing uses files until Phase 1).
 - CI has only been run locally piece by piece (same commands), not on GitHub.
+
+## Phase 1: screenshot demos — done 2026-12-23, waiting for review
+
+- [x] Upload screenshots (drop, paste, choose). The real type, size and dimensions are checked, SVG is refused, files are re-encoded, and the server picks the file names. Resized copies are made for the player.
+- [x] Editor on a Yjs document (one computer for now): step list with drag and keyboard reorder, multi-select, copy and paste between demos in a workspace, undo/redo per gesture, shortcuts (`?`).
+- [x] Hotspots (click, drag, keys; pulse, ring, box; caption side), captions, Next button text, end screen with call to action, autoplay.
+- [x] Blur and cover. They are applied to the stored image; the original and every derived size are deleted.
+- [x] Workspace theme (colour with contrast check, font, rounding, hotspot style, logo).
+- [x] Player: plain TypeScript, MIT, 5.7 KB gzipped (budget 40 KB). Keyboard, screen reader live region, ≥44 px tap areas, works at 390 px.
+- [x] Autosave: binary Yjs updates, offline and retry, warns before leaving with unsaved changes.
+- [x] Publish creates an immutable version (a database trigger refuses changes). Version list, restore into the editor, make an older version live.
+- [x] Links: unlisted or public, password (hashed, rate-limited, signed cookie), expiry date, unpublish. Random public ids.
+- [x] Embeds: inline, pop-up and floating button, with code for HTML, React, WordPress, Shopify and Webflow. Workspace list of allowed sites.
+- [x] Standalone HTML export that plays offline under a strict CSP; import of that file. Format documented in `docs/demo-format.md`.
+- [x] Unreferenced files are deleted by a background job (pg-boss, every 15 minutes).
+- [x] User guide: `docs/guide.md`.
+
+### Decisions worth knowing
+
+- The draft is a Yjs document stored as one binary blob; published versions are plain JSON (`DemoContent` in `packages/schema`). There are no step or hotspot tables.
+- Blur and cover rewrite the asset in place (same id, new file). This also changes published versions that use the image; the confirm dialog says so. That is the only way to meet "restoring a version must not bring back redacted content".
+- Background jobs run inside the web process (`BACKGROUND_JOBS=on`, the default). No separate worker yet.
+- Allowed-sites entries have no scheme (`example.com`, `*.example.com`); on an https server the browser then only allows https pages. No sites listed means any site (`frame-ancestors *`).
+- Limiting a demo to approved email addresses needs viewer sign-in and is left for Phase 3; the settings page says so.
+- "Prototype import" is import of our own exported file, since no `prototype.html` was supplied.
+- Viewers (the role) who open a demo in the editor are sent to the preview.
+- `pnpm test` no longer runs the browser tests; use `pnpm build:web && pnpm test:e2e`.
+- Images unused for 24 hours are deleted. If you undo a step deletion after that, the editor reports the image is missing.
+
+### Not done or not verified in Phase 1
+
+- Real S3 storage is still untested (local storage is tested).
+- CI hasn't run on GitHub.
+- The editor is made for a computer; on a phone it works but isn't comfortable.
+- The close button label in the embed script's pop-up is English only.

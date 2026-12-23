@@ -13,7 +13,18 @@ export type AuditAction =
   | 'member.leave'
   | 'invite.create'
   | 'invite.revoke'
-  | 'invite.accept';
+  | 'invite.accept'
+  | 'demo.create'
+  | 'demo.import'
+  | 'demo.publish'
+  | 'demo.unpublish'
+  | 'demo.version_live'
+  | 'demo.sharing'
+  | 'demo.export'
+  | 'demo.delete'
+  | 'asset.redact'
+  | 'theme.update'
+  | 'embed.domains';
 
 export type AuditEntry = {
   action: AuditAction;

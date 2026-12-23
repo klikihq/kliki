@@ -14,9 +14,9 @@ WORKDIR /src
 COPY pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm fetch
 COPY . .
+# build:web also builds what the app needs first (database client, demo player).
 RUN pnpm install --offline --frozen-lockfile \
- && pnpm --filter @kliki/db generate \
- && pnpm --filter @kliki/web build
+ && pnpm build:web
 
 FROM ${NODE_IMAGE} AS runtime
 ENV NODE_ENV=production \

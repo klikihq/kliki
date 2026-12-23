@@ -21,7 +21,7 @@ test('a fresh server walks the first person through setup', async ({ page }) => 
   await page.getByRole('button', { name: 'Create workspace' }).click();
 
   await expect(page).toHaveURL(/\/w\/[0-9a-f-]{36}$/);
-  await expect(page.getByRole('heading', { name: 'Your workspace is ready' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Make your first demo' })).toBeVisible();
   const workspaceId = new URL(page.url()).pathname.split('/')[2]!;
 
   await page.context().storageState({ path: adminState });

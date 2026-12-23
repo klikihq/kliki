@@ -1,0 +1,406 @@
+/* Demo player. Everything is scoped under .kp so it can sit inside any page. */
+.kp {
+  --kp-color: #ff5a1f;
+  --kp-on: #000;
+  --kp-font: ui-sans-serif, system-ui, sans-serif;
+  --kp-radius: 12px;
+  --kp-ink: #17161c;
+  --kp-paper: #fff;
+  --kp-muted: #5b5a66;
+  --kp-line: #e4e4e9;
+  --kp-focus: #2f6bff;
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  font-family: var(--kp-font);
+  font-size: 16px;
+  line-height: 1.45;
+  color: var(--kp-ink);
+  background: var(--kp-paper);
+  -webkit-tap-highlight-color: transparent;
+}
+.kp *,
+.kp *::before,
+.kp *::after {
+  box-sizing: border-box;
+}
+.kp [hidden] {
+  display: none !important;
+}
+.kp :focus-visible {
+  outline: 3px solid var(--kp-focus);
+  outline-offset: 2px;
+}
+.kp-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.kp-frame {
+  position: relative;
+}
+.kp-stage {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  border-radius: var(--kp-radius) var(--kp-radius) 0 0;
+  background: #f2f2f5;
+}
+.kp-zoom {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 0;
+  transition: transform 0.35s ease;
+}
+.kp-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+/* Hotspot: the whole area is clickable, at least 44 px for fingers. */
+.kp-hot {
+  position: absolute;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  border-radius: calc(var(--kp-radius) / 2);
+}
+.kp-hot::before {
+  content: '';
+  position: absolute;
+  inset: min(0px, calc((100% - 44px) / 2));
+}
+.kp-mark {
+  position: absolute;
+  pointer-events: none;
+}
+.kp-hot--pulse .kp-mark {
+  left: 50%;
+  top: 50%;
+  width: 18px;
+  height: 18px;
+  margin: -9px 0 0 -9px;
+  border-radius: 50%;
+  background: var(--kp-color);
+  box-shadow:
+    0 0 0 3px var(--kp-paper),
+    0 2px 8px rgb(0 0 0 / 0.3);
+}
+.kp-hot--pulse .kp-mark::after {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border-radius: 50%;
+  border: 3px solid var(--kp-color);
+  animation: kp-pulse 1.6s ease-out infinite;
+}
+.kp-hot--ring .kp-mark {
+  inset: -4px;
+  border-radius: 50%;
+  border: 3px solid var(--kp-color);
+  box-shadow: 0 0 0 2px var(--kp-paper);
+}
+.kp-hot--box .kp-mark {
+  inset: -3px;
+  border-radius: calc(var(--kp-radius) / 2);
+  border: 3px solid var(--kp-color);
+  box-shadow:
+    0 0 0 2px var(--kp-paper),
+    0 0 0 9999px rgb(0 0 0 / 0.18);
+}
+.kp-hot.kp-hint .kp-mark {
+  animation: kp-hint 0.6s ease-in-out 2;
+}
+@keyframes kp-pulse {
+  from {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  to {
+    transform: scale(2.6);
+    opacity: 0;
+  }
+}
+@keyframes kp-hint {
+  50% {
+    transform: scale(1.25);
+  }
+}
+
+/* Caption bubble: beside the hotspot on wide screens, under the image on narrow ones. */
+.kp-bubble {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 2;
+  width: min(320px, calc(100% - 16px));
+  padding: 14px 16px;
+  border-radius: var(--kp-radius);
+  background: var(--kp-paper);
+  color: var(--kp-ink);
+  box-shadow:
+    0 8px 28px rgb(0 0 0 / 0.22),
+    0 0 0 1px rgb(0 0 0 / 0.06);
+}
+.kp-caption {
+  margin: 0 0 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.kp-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.kp-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: calc(var(--kp-radius) * 0.75);
+  background: var(--kp-color);
+  color: var(--kp-on);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+.kp-btn--quiet {
+  background: transparent;
+  color: var(--kp-ink);
+  box-shadow: inset 0 0 0 1px var(--kp-line);
+}
+.kp--narrow .kp-bubble {
+  position: static;
+  width: 100%;
+  border-radius: 0;
+  box-shadow: none;
+  border-top: 1px solid var(--kp-line);
+}
+
+/* Bar: progress and controls. */
+.kp-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 8px;
+  border-top: 1px solid var(--kp-line);
+  border-radius: 0 0 var(--kp-radius) var(--kp-radius);
+}
+.kp-progress {
+  flex: 1;
+  height: 6px;
+  margin: 0 8px;
+  border-radius: 3px;
+  background: var(--kp-line);
+  overflow: hidden;
+}
+.kp-progress-fill {
+  height: 100%;
+  background: var(--kp-color);
+  transition: width 0.25s ease;
+}
+.kp-count {
+  min-width: 3.5em;
+  font-size: 14px;
+  color: var(--kp-muted);
+  font-variant-numeric: tabular-nums;
+}
+.kp-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--kp-ink);
+  cursor: pointer;
+}
+.kp-icon:hover {
+  background: #f2f2f5;
+}
+.kp-icon:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.kp-icon svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Messages and the end screen. */
+.kp-error,
+.kp-end {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 32px 20px;
+  text-align: center;
+}
+.kp-error {
+  position: absolute;
+  inset: 0;
+  background: rgb(255 255 255 / 0.94);
+}
+.kp-error p,
+.kp-end-message {
+  margin: 0;
+  max-width: 36em;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.kp-end {
+  min-height: 280px;
+  border-radius: var(--kp-radius) var(--kp-radius) 0 0;
+}
+.kp-end-title {
+  margin: 0;
+  font-size: 24px;
+  line-height: 1.2;
+}
+.kp-end-title:focus {
+  outline: none;
+}
+.kp-logo {
+  max-width: 160px;
+  max-height: 56px;
+  width: auto;
+  height: auto;
+}
+.kp--full {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  overflow: auto;
+  background: #fff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kp *,
+  .kp *::before,
+  .kp *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+.kp--still .kp-mark::after {
+  animation: none;
+}
+
+/* Pages that host a single demo (share link, embed, preview, message pages). */
+.kp-page {
+  margin: 0;
+  min-height: 100vh;
+  font-family:
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    sans-serif;
+  color: #17161c;
+  background: #f5f5f7;
+}
+.kp-page--embed {
+  min-height: 0;
+  background: transparent;
+}
+.kp-main {
+  box-sizing: border-box;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 24px 16px;
+}
+.kp-main--embed {
+  max-width: none;
+  padding: 0;
+}
+.kp-banner {
+  margin: 0;
+  padding: 10px 16px;
+  font-size: 14px;
+  text-align: center;
+  color: #17161c;
+  background: #fff4d6;
+  border-bottom: 1px solid #f0d58a;
+}
+.kp-notice {
+  display: grid;
+  min-height: 100vh;
+  place-items: center;
+}
+.kp-card {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 420px;
+  padding: 28px;
+  border: 1px solid #e4e4e9;
+  border-radius: 12px;
+  background: #fff;
+}
+.kp-card h1 {
+  margin: 0 0 8px;
+  font-size: 20px;
+}
+.kp-card p {
+  margin: 0;
+  color: #5b5a66;
+}
+.kp-form {
+  display: grid;
+  gap: 8px;
+  margin-top: 20px;
+}
+.kp-form label {
+  font-weight: 600;
+  font-size: 14px;
+}
+.kp-form input {
+  min-height: 44px;
+  padding: 8px 12px;
+  font: inherit;
+  border: 1px solid #c9c8d1;
+  border-radius: 8px;
+}
+.kp-form input:focus-visible,
+.kp-form button:focus-visible {
+  outline: 3px solid #2f6bff;
+  outline-offset: 2px;
+}
+.kp-form button {
+  min-height: 44px;
+  margin-top: 8px;
+  font: inherit;
+  font-weight: 600;
+  color: #fff;
+  background: #17161c;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.kp-form-error {
+  color: #b3261e;
+  font-size: 14px;
+}

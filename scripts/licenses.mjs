@@ -156,7 +156,7 @@ if (problems.length) {
 if (check) {
   const current = existsSync(outFile) ? readFileSync(outFile, 'utf8') : '';
   if (current !== markdown) {
-    console.error('THIRD_PARTY_LICENSES.md is out of date. Run: pnpm licenses');
+    console.error('THIRD_PARTY_LICENSES.md is out of date. Run: pnpm run licenses');
     process.exit(1);
   }
   console.log(`Licences OK (${runtime.length} runtime, ${tooling.length} tooling).`);

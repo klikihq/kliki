@@ -8,7 +8,6 @@ config({ path: fileURLToPath(new URL('../../.env', import.meta.url)), quiet: tru
 const securityHeaders = [
   { key: 'X-Content-Type-Options', value: 'nosniff' },
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
-  { key: 'X-Frame-Options', value: 'DENY' },
   { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
 ];
 
@@ -18,15 +17,21 @@ const nextConfig: NextConfig = {
   transpilePackages: [
     '@kliki/brand',
     '@kliki/db',
+    '@kliki/doc',
     '@kliki/i18n',
+    '@kliki/player',
     '@kliki/schema',
     '@kliki/storage',
     '@kliki/ui',
   ],
-  serverExternalPackages: ['@prisma/client', '@prisma/adapter-pg', 'pg'],
+  serverExternalPackages: ['@prisma/client', '@prisma/adapter-pg', 'pg', 'pg-boss', 'sharp', 'yjs'],
   poweredByHeader: false,
   async headers() {
-    return [{ source: '/:path*', headers: securityHeaders }];
+    // Embeds set their own frame-ancestors policy (see app/embed); everything else refuses frames.
+    return [
+      { source: '/:path*', headers: securityHeaders },
+      { source: '/:path((?!embed/).*)', headers: [{ key: 'X-Frame-Options', value: 'DENY' }] },
+    ];
   },
 };
 

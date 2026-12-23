@@ -10,7 +10,7 @@ export async function resetDatabase() {
     );
   }
   await db.$executeRawUnsafe(
-    'TRUNCATE "AuditLog", "Invite", "Member", "Workspace", "Session", "Account", "Verification", "RateLimit", "User" CASCADE',
+    'TRUNCATE "AuditLog", "AllowedDomain", "Theme", "StorageTombstone", "AssetVariant", "Asset", "CollabDocument", "DemoVersion", "Demo", "Invite", "Member", "Workspace", "Session", "Account", "Verification", "RateLimit", "User" CASCADE',
   );
 }
 

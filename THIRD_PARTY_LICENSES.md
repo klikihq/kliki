@@ -8,7 +8,7 @@ Every package below was checked against a list of licences that can be combined 
 Native packages built for one kind of computer are listed once, as `<platform>`.
 fsevents is only installed on macOS.
 
-## Used by the running app (351)
+## Used by the running app (371)
 
 | Package | Version | Licence | Source |
 | --- | --- | --- | --- |
@@ -78,6 +78,7 @@ fsevents is only installed on macOS.
 | @next/swc-<platform> | 16.5.3 | MIT | <https://github.com/vercel/next.js#readme> |
 | @noble/ciphers | 2.5.0 | MIT | <https://paulmillr.com/noble/> |
 | @noble/hashes | 2.5.1 | MIT | <https://paulmillr.com/noble/> |
+| @opentelemetry/api | 1.10.0 | Apache-2.0 | <https://github.com/open-telemetry/opentelemetry-js/tree/main/api> |
 | @oxc-project/types | 0.163.0 | MIT | <https://oxc.rs> |
 | @playwright/test | 1.66.1 | Apache-2.0 | <https://playwright.dev> |
 | @prisma/adapter-pg | 7.10.1 | Apache-2.0 | <https://github.com/prisma/orm#readme> |
@@ -182,6 +183,8 @@ fsevents is only installed on macOS.
 | @types/pg | 8.23.1 | MIT | <https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/pg> |
 | @types/react | 19.3.4 | MIT | <https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/react> |
 | @types/react-dom | 19.3.0 | MIT | <https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/react-dom> |
+| @types/whatwg-mimetype | 3.0.2 | MIT | <https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/whatwg-mimetype> |
+| @types/ws | 8.18.2 | MIT | <https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/ws> |
 | @visx/curve | 4.0.1-alpha.0 | MIT | <https://github.com/airbnb/visx#readme> |
 | @visx/event | 4.0.1-alpha.0 | MIT | <https://github.com/airbnb/visx#readme> |
 | @visx/grid | 4.0.1-alpha.0 | MIT | <https://github.com/airbnb/visx#readme> |
@@ -202,6 +205,7 @@ fsevents is only installed on macOS.
 | better-result | 2.10.0 | MIT | <https://better-result.dev> |
 | bowser | 2.15.1 | MIT | <https://github.com/bowser-js/bowser> |
 | browserslist | 4.30.0 | MIT | <https://github.com/browserslist/browserslist#readme> |
+| buffer-image-size | 0.6.4 | MIT | <https://github.com/evidentpoint/buffer-image-size#readme> |
 | c12 | 3.3.4 | MIT | <https://github.com/unjs/c12#readme> |
 | caniuse-lite | 1.0.30001835 | CC-BY-4.0 | <https://github.com/browserslist/caniuse-lite#readme> |
 | chai | 6.3.0 | MIT | <http://chaijs.com> |
@@ -212,6 +216,7 @@ fsevents is only installed on macOS.
 | clsx | 2.1.1 | MIT | <https://github.com/lukeed/clsx#readme> |
 | confbox | 0.2.4, 0.3.2 | MIT | <https://github.com/unjs/confbox#readme> |
 | convert-source-map | 2.0.0 | MIT | <https://github.com/thlorenz/convert-source-map> |
+| cron-parser | 5.11.0 | MIT | <https://github.com/harrisiirak/cron-parser#readme> |
 | cross-spawn | 7.1.2 | MIT | <https://github.com/moxystudio/node-cross-spawn> |
 | csstype | 3.2.4 | MIT | <https://github.com/frenic/csstype#readme> |
 | d3-array | 3.2.1, 3.2.4 | ISC | <https://d3js.org/d3-array/> |
@@ -237,6 +242,7 @@ fsevents is only installed on macOS.
 | electron-to-chromium | 1.5.514 | ISC | <https://github.com/Kilian/electron-to-chromium#readme> |
 | elkjs | 0.11.1 | EPL-2.0 | <https://github.com/kieler/elkjs#readme> |
 | empathic | 2.0.0 | MIT | <https://github.com/lukeed/empathic#readme> |
+| entities | 7.0.1 | BSD-2-Clause | <https://github.com/fb55/entities#readme> |
 | env-paths | 3.0.0 | MIT | <https://github.com/sindresorhus/env-paths#readme> |
 | es-module-lexer | 2.3.2 | MIT | <https://github.com/guybedford/es-module-lexer#readme> |
 | esbuild | 0.28.2 | MIT | <https://github.com/evanw/esbuild#readme> |
@@ -261,10 +267,12 @@ fsevents is only installed on macOS.
 | graceful-fs | 4.2.12 | BlueOak-1.0.0 | <https://github.com/isaacs/node-graceful-fs#readme> |
 | grammex | 3.1.13 | MIT | <https://github.com/fabiospampinato/grammex#readme> |
 | graphmatch | 1.1.1 | MIT | <https://github.com/fabiospampinato/graphmatch#readme> |
+| happy-dom | 21.0.4 | MIT | <https://github.com/capricorn86/happy-dom> |
 | iconv-lite | 0.7.3 | MIT | <https://github.com/pillarjs/iconv-lite> |
 | internmap | 2.0.3 | ISC | <https://github.com/mbostock/internmap/> |
 | is-property | 1.0.2 | MIT | <https://github.com/mikolalysenko/is-property#readme> |
 | isexe | 2.0.0 | ISC | <https://github.com/isaacs/isexe#readme> |
+| isomorphic.js | 0.2.5 | MIT | <https://github.com/dmonad/isomorphic.js#readme> |
 | jiti | 2.7.0 | MIT | <https://github.com/unjs/jiti#readme> |
 | jose | 6.3.1 | MIT | <https://github.com/panva/jose> |
 | js-tokens | 4.0.0 | MIT | <https://github.com/lydell/js-tokens#readme> |
@@ -272,12 +280,14 @@ fsevents is only installed on macOS.
 | json-schema-traverse | 1.0.0 | MIT | <https://github.com/epoberezkin/json-schema-traverse#readme> |
 | json5 | 2.2.3 | MIT | <http://json5.org/> |
 | kysely | 0.29.10 | MIT | <https://kysely.dev> |
+| lib0 | 0.2.121 | MIT | <https://github.com/dmonad/lib0#readme> |
 | lightningcss | 1.33.0 | MPL-2.0 | <https://github.com/parcel-bundler/lightningcss#readme> |
 | lightningcss-<platform> | 1.33.0 | MPL-2.0 | <https://github.com/parcel-bundler/lightningcss#readme> |
 | lodash | 4.18.1 | MIT | <https://lodash.com/> |
 | long | 5.3.2 | Apache-2.0 | <https://github.com/dcodeIO/long.js#readme> |
 | lru-cache | 5.1.1 | ISC | <https://github.com/isaacs/node-lru-cache#readme> |
 | lru.min | 1.1.5 | MIT | <https://github.com/wellwelwel/lru.min#readme> |
+| luxon | 3.7.2 | MIT | <https://github.com/moment/luxon#readme> |
 | magic-string | 1.5.2 | MIT | <https://github.com/made-in-common/magic-string#readme> |
 | ms | 2.1.3 | MIT | <https://github.com/vercel/ms#readme> |
 | mysql2 | 3.27.0 | MIT | <https://sidorares.github.io/node-mysql2/docs> |
@@ -286,12 +296,14 @@ fsevents is only installed on macOS.
 | next | 16.5.3 | MIT | <https://nextjs.org> |
 | node-releases | 2.0.70 | MIT | <https://github.com/chicoxyzzy/node-releases#readme> |
 | nodemailer | 11.1.0 | MIT-0 | <https://nodemailer.com/> |
+| non-error | 0.1.0 | MIT | <https://github.com/sindresorhus/non-error#readme> |
 | obug | 3.0.0 | MIT | <https://github.com/sxzz/obug#readme> |
 | ohash | 2.0.12 | MIT | <https://github.com/unjs/ohash#readme> |
 | path-key | 3.1.1 | MIT | <https://github.com/sindresorhus/path-key#readme> |
 | pathe | 2.0.3 | MIT | <https://github.com/unjs/pathe#readme> |
 | perfect-debounce | 2.1.0 | MIT | <https://github.com/unjs/perfect-debounce#readme> |
 | pg | 8.23.1 | MIT | <https://github.com/brianc/node-postgres> |
+| pg-boss | 12.43.0 | MIT | <https://pgboss.io> |
 | pg-cloudflare | 1.4.1 | MIT | <https://github.com/brianc/node-postgres#readme> |
 | pg-connection-string | 2.14.1 | MIT | <https://github.com/brianc/node-postgres/tree/master/packages/pg-connection-string> |
 | pg-int8 | 1.0.1 | ISC | <https://github.com/charmander/pg-int8#readme> |
@@ -328,10 +340,12 @@ fsevents is only installed on macOS.
 | robust-predicates | 3.0.3 | Unlicense | <https://github.com/mourner/robust-predicates#readme> |
 | rolldown | 1.5.1 | MIT | <https://rolldown.rs/> |
 | rou3 | 0.9.2 | MIT | <https://github.com/h3js/rou3#readme> |
+| rrule-temporal | 2.3.2 | MIT | <https://ggaabe.github.io/rrule-temporal/> |
 | safe-regex2 | 5.1.2 | MIT | <https://github.com/fastify/safe-regex2> |
 | safer-buffer | 2.1.2 | MIT | <https://github.com/ChALkeR/safer-buffer#readme> |
 | scheduler | 0.28.0 | MIT | <https://react.dev/> |
 | semver | 6.3.2, 7.8.6 | ISC | <https://github.com/npm/node-semver#readme> |
+| serialize-error | 13.1.0 | MIT | <https://github.com/sindresorhus/serialize-error#readme> |
 | server-only | 0.0.1 | MIT | <https://reactjs.org/> |
 | set-cookie-parser | 3.2.3 | MIT | <https://github.com/nfriedly/set-cookie-parser> |
 | sharp | 0.35.6 | Apache-2.0 | <https://sharp.pixelplumbing.com> |
@@ -343,12 +357,15 @@ fsevents is only installed on macOS.
 | sql-escaper | 1.10.5 | MIT | <https://github.com/mysqljs/sql-escaper#readme> |
 | std-env | 3.10.0, 4.3.0 | MIT | <https://github.com/unjs/std-env#readme> |
 | styled-jsx | 5.1.6 | MIT | <https://github.com/vercel/styled-jsx#readme> |
+| tagged-tag | 1.0.0 | MIT | <https://github.com/sindresorhus/tagged-tag#readme> |
 | tailwind-merge | 3.7.3 | MIT | <https://github.com/dcastil/tailwind-merge> |
+| temporal-spec | 1.0.1 | Apache-2.0 | <https://github.com/fullcalendar/temporal-polyfill#readme> |
 | tinybench | 6.2.6 | MIT | <https://github.com/tinylibs/tinybench#readme> |
 | tinyexec | 1.6.0 | MIT | <https://github.com/tinylibs/tinyexec#readme> |
 | tinyglobby | 0.2.17 | MIT | <https://superchupu.dev/tinyglobby> |
 | tslib | 2.9.1 | 0BSD | <https://www.typescriptlang.org/> |
 | tsx | 4.23.16 | MIT | <https://tsx.hirok.io> |
+| type-fest | 5.10.0 | (MIT OR CC0-1.0) | <https://github.com/sindresorhus/type-fest#readme> |
 | typescript | 6.0.3 | Apache-2.0 | <https://www.typescriptlang.org/> |
 | undici-types | 7.24.6 | MIT | <https://undici.nodejs.org> |
 | update-browserslist-db | 1.4.0 | MIT | <https://github.com/browserslist/update-db#readme> |
@@ -357,10 +374,13 @@ fsevents is only installed on macOS.
 | valibot | 1.4.2 | MIT | <https://valibot.dev> |
 | vite | 8.4.5 | MIT | <https://vite.dev> |
 | vitest | 5.1.2 | MIT | <https://vitest.dev> |
+| whatwg-mimetype | 3.0.0 | MIT | <https://github.com/jsdom/whatwg-mimetype#readme> |
 | which | 2.0.2 | ISC | <https://github.com/isaacs/node-which#readme> |
 | why-is-node-running | 3.2.1 | MIT | <https://github.com/mafintosh/why-is-node-running> |
+| ws | 8.23.4 | MIT | <https://github.com/websockets/ws> |
 | xtend | 4.0.2 | MIT | <https://github.com/Raynos/xtend> |
 | yallist | 3.1.1 | ISC | <https://github.com/isaacs/yallist#readme> |
+| yjs | 13.6.33 | MIT | <https://docs.yjs.dev> |
 | zeptomatch | 2.1.0 | MIT | <https://github.com/fabiospampinato/zeptomatch#readme> |
 | zod | 4.6.7 | MIT | <https://zod.dev> |
 

@@ -80,8 +80,7 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @kliki/db generate
-      - run: pnpm --filter @kliki/web build
+      - run: pnpm build:web
       - run: pnpm --filter @kliki/e2e exec playwright install --with-deps chromium
       - run: pnpm test:e2e
       - if: failure()

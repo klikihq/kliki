@@ -1,0 +1,70 @@
+import { db } from '@kliki/db';
+import { docAssetIds, docFromUpdate } from '@kliki/doc';
+import type { Metadata } from 'next';
+import { notFound, redirect } from 'next/navigation';
+import { getEnv } from '@/env';
+import { EDITOR_LINK_SECONDS, signAssets } from '@/lib/assets';
+import { demoFor, readDocState } from '@/lib/demos';
+import { can } from '@/lib/permissions';
+import { listEmbedDomains, themeFor } from '@/lib/theme';
+import { loadWorkspace } from '@/lib/workspace-context';
+import { WorkspaceError } from '@/lib/workspaces';
+import { Editor } from './editor';
+
+export const metadata: Metadata = { title: 'Editor' };
+
+export default async function EditorPage(props: PageProps<'/w/[workspaceId]/demos/[demoId]'>) {
+  const { workspaceId, demoId } = await props.params;
+  const { user, member } = await loadWorkspace(workspaceId);
+  if (!member) return null; // The workspace layout shows the no-access message.
+
+  // Viewers can watch the draft but not change it.
+  if (!can(member.role, 'demos.edit')) redirect(`/w/${workspaceId}/demos/${demoId}/preview`);
+
+  let demo;
+  try {
+    ({ demo } = await demoFor(user.id, demoId, 'demos.edit'));
+  } catch (error) {
+    if (error instanceof WorkspaceError) notFound();
+    throw error;
+  }
+  if (demo.workspaceId !== workspaceId) notFound();
+
+  const state = await readDocState(user.id, demoId);
+  const images = await signAssets(
+    workspaceId,
+    docAssetIds(docFromUpdate(state)),
+    EDITOR_LINK_SECONDS,
+  );
+  const theme = await themeFor(workspaceId);
+  const live = demo.publishedVersionId
+    ? await db.demoVersion.findUnique({
+        where: { id: demo.publishedVersionId },
+        select: { number: true, contentHash: true },
+      })
+    : null;
+
+  return (
+    <Editor
+      workspaceId={workspaceId}
+      demoId={demo.id}
+      publicId={demo.publicId}
+      appUrl={getEnv().APP_URL}
+      initialState={Buffer.from(state).toString('base64')}
+      initialImages={images}
+      theme={{ color: theme.color, hotspotStyle: theme.hotspotStyle }}
+      sharing={{
+        published: !!live,
+        liveVersion: live?.number ?? null,
+        changed: !!live && live.contentHash !== demo.draftHash,
+        visibility: demo.visibility,
+        hasPassword: !!demo.passwordHash,
+        expiresAt: demo.expiresAt?.toISOString() ?? null,
+      }}
+      canPublish={can(member.role, 'demos.publish')}
+      canDelete={can(member.role, 'demos.delete')}
+      canManageEmbed={can(member.role, 'embed.manage')}
+      embedDomains={await listEmbedDomains(workspaceId)}
+    />
+  );
+}

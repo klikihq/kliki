@@ -1,0 +1,314 @@
+'use client';
+
+import { moveSteps, type DraftStep, type Y } from '@kliki/doc';
+import { Button, cn, PlusIcon } from '@kliki/ui';
+import { useRef, useState } from 'react';
+import { useT } from '@/components/i18n';
+import { imageFiles } from './upload';
+import type { SignedImage } from './use-demo-doc';
+
+type Props = {
+  steps: DraftStep[];
+  images: Map<string, SignedImage>;
+  focus: string | 'end' | null;
+  selected: string[];
+  endProblem: boolean;
+  uploading: { done: number; total: number } | null;
+  onSelect: (id: string | 'end', how?: 'only' | 'toggle' | 'range') => void;
+  onFiles: (files: File[]) => void;
+  doc: Y.Doc;
+  onMove: (direction: -1 | 1) => void;
+};
+
+const DRAG_TYPE = 'application/x-demo-step';
+
+/**
+ * The demo's steps in order. Click to select (Shift for a range, Ctrl or ⌘ to
+ * add), drag to reorder, or use Alt + arrow keys. Screenshots dropped here or
+ * picked with the button become new steps.
+ */
+export function StepList(props: Props) {
+  const t = useT();
+  const { steps, focus, selected } = props;
+  const input = useRef<HTMLInputElement>(null);
+  const items = useRef(new Map<string, HTMLElement>());
+  const [drop, setDrop] = useState<{ id: string | null; edge: 'before' | 'after' } | null>(null);
+  const [dragging, setDragging] = useState<string[] | null>(null);
+  const [filesOver, setFilesOver] = useState(false);
+
+  function focusItem(id: string | 'end') {
+    props.onSelect(id);
+    requestAnimationFrame(() => items.current.get(id)?.focus());
+  }
+
+  function onKeyDown(event: React.KeyboardEvent, index: number) {
+    const next = (delta: number) => {
+      const target = index + delta;
+      if (target >= steps.length) return focusItem('end');
+      const step = steps[Math.max(0, target)];
+      if (step) focusItem(step.id);
+    };
+    if (event.altKey && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
+      event.preventDefault();
+      props.onMove(event.key === 'ArrowUp' ? -1 : 1);
+      const id = steps[index]?.id;
+      if (id) requestAnimationFrame(() => items.current.get(id)?.focus());
+      return;
+    }
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      next(1);
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      next(-1);
+    } else if (event.key === 'Home') {
+      event.preventDefault();
+      if (steps[0]) focusItem(steps[0].id);
+    } else if (event.key === 'End') {
+      event.preventDefault();
+      focusItem('end');
+    }
+  }
+
+  function dropTarget(event: React.DragEvent, id: string) {
+    const rect = event.currentTarget.getBoundingClientRect();
+    const horizontal = rect.width > rect.height * 1.5 ? false : window.innerWidth < 768;
+    const edge = horizontal
+      ? event.clientX < rect.left + rect.width / 2
+        ? 'before'
+        : 'after'
+      : event.clientY < rect.top + rect.height / 2
+        ? 'before'
+        : 'after';
+    return { id, edge } as const;
+  }
+
+  function finishDrop(event: React.DragEvent) {
+    event.preventDefault();
+    setFilesOver(false);
+    const files = imageFiles(event.dataTransfer.files);
+    const target = drop;
+    setDrop(null);
+    if (files.length) {
+      props.onFiles(files);
+      return;
+    }
+    if (!dragging || !target) return;
+    let afterId: string | null | 'end';
+    if (target.id === null) afterId = 'end';
+    else if (target.edge === 'after') afterId = target.id;
+    else {
+      const index = steps.findIndex((s) => s.id === target.id);
+      afterId =
+        steps
+          .slice(0, index)
+          .filter((s) => !dragging.includes(s.id))
+          .at(-1)?.id ?? null;
+    }
+    moveSteps(props.doc, dragging, afterId);
+    setDragging(null);
+  }
+
+  return (
+    <nav
+      aria-label={t('editor.steps')}
+      className={cn(
+        'flex shrink-0 flex-col border-line bg-paper md:w-60 md:border-r',
+        'max-md:max-h-48 max-md:border-b',
+        filesOver && 'bg-surface',
+      )}
+      onDragOver={(e) => {
+        if (e.dataTransfer.types.includes('Files')) {
+          e.preventDefault();
+          setFilesOver(true);
+        }
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFilesOver(false);
+      }}
+      onDrop={finishDrop}
+    >
+      <ol
+        role="listbox"
+        aria-label={t('editor.steps')}
+        aria-multiselectable="true"
+        className="flex min-h-0 flex-1 gap-2 overflow-auto p-2 max-md:flex-row md:flex-col"
+      >
+        {steps.map((step, index) => {
+          const image = props.images.get(step.assetId);
+          const isSelected = selected.includes(step.id);
+          const isFocus = focus === step.id;
+          return (
+            <li
+              key={step.id}
+              ref={(node) => {
+                if (node) items.current.set(step.id, node);
+                else items.current.delete(step.id);
+              }}
+              role="option"
+              aria-selected={isSelected}
+              aria-label={`${t('player.stepOf', { n: index + 1, total: steps.length })}. ${step.caption || t('player.untitledStep')}`}
+              tabIndex={isFocus || (focus === null && index === 0) ? 0 : -1}
+              draggable
+              onDragStart={(e) => {
+                const ids = isSelected
+                  ? steps.filter((s) => selected.includes(s.id)).map((s) => s.id)
+                  : [step.id];
+                setDragging(ids);
+                e.dataTransfer.effectAllowed = 'move';
+                e.dataTransfer.setData(DRAG_TYPE, ids.join(','));
+              }}
+              onDragEnd={() => {
+                setDragging(null);
+                setDrop(null);
+              }}
+              onDragOver={(e) => {
+                if (!dragging && !e.dataTransfer.types.includes('Files')) return;
+                e.preventDefault();
+                e.stopPropagation();
+                if (dragging) setDrop(dropTarget(e, step.id));
+                else setFilesOver(true);
+              }}
+              onDrop={finishDrop}
+              onClick={(e) =>
+                props.onSelect(
+                  step.id,
+                  e.shiftKey ? 'range' : e.metaKey || e.ctrlKey ? 'toggle' : 'only',
+                )
+              }
+              onKeyDown={(e) => {
+                if (e.key === ' ' || e.key === 'Enter') {
+                  e.preventDefault();
+                  props.onSelect(
+                    step.id,
+                    e.shiftKey ? 'range' : e.metaKey || e.ctrlKey ? 'toggle' : 'only',
+                  );
+                  return;
+                }
+                onKeyDown(e, index);
+              }}
+              className={cn(
+                'group relative flex shrink-0 cursor-pointer gap-2 rounded-xl border p-1.5 outline-none select-none max-md:w-36 max-md:flex-col',
+                isSelected ? 'border-ink bg-surface' : 'border-transparent hover:bg-surface',
+                isFocus && 'ring-2 ring-ink/20',
+                dragging?.includes(step.id) && 'opacity-50',
+                'focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus',
+              )}
+            >
+              {drop?.id === step.id ? (
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    'absolute right-1 left-1 h-0.5 rounded bg-focus',
+                    drop.edge === 'before' ? '-top-1.5' : '-bottom-1.5',
+                  )}
+                />
+              ) : null}
+              <span className="w-5 shrink-0 pt-0.5 text-right text-xs text-muted tabular-nums">
+                {index + 1}
+              </span>
+              <span className="relative aspect-[16/10] w-24 shrink-0 overflow-hidden rounded-md border border-line bg-surface md:w-28">
+                {image ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={image.src}
+                    srcSet={image.srcset}
+                    sizes="160px"
+                    alt=""
+                    draggable={false}
+                    className="size-full object-cover object-top"
+                  />
+                ) : null}
+                {step.hotspot ? (
+                  <span
+                    aria-hidden="true"
+                    className="absolute rounded-sm border border-white bg-[#ff5a1f]/70"
+                    style={{
+                      left: `${step.hotspot.x}%`,
+                      top: `${step.hotspot.y}%`,
+                      width: `${step.hotspot.w}%`,
+                      height: `${step.hotspot.h}%`,
+                    }}
+                  />
+                ) : null}
+              </span>
+              <span className="line-clamp-2 min-w-0 flex-1 text-xs text-muted max-md:hidden">
+                {step.caption}
+              </span>
+            </li>
+          );
+        })}
+        <li
+          ref={(node) => {
+            if (node) items.current.set('end', node);
+            else items.current.delete('end');
+          }}
+          role="option"
+          aria-selected={focus === 'end'}
+          tabIndex={focus === 'end' ? 0 : -1}
+          onClick={() => props.onSelect('end')}
+          onKeyDown={(e) => {
+            if (e.key === ' ' || e.key === 'Enter') {
+              e.preventDefault();
+              props.onSelect('end');
+              return;
+            }
+            onKeyDown(e, steps.length);
+          }}
+          onDragOver={(e) => {
+            if (!dragging) return;
+            e.preventDefault();
+            setDrop({ id: null, edge: 'before' });
+          }}
+          onDrop={finishDrop}
+          className={cn(
+            'relative flex shrink-0 cursor-pointer items-center gap-2 rounded-xl border p-2 text-sm outline-none max-md:w-36',
+            focus === 'end' ? 'border-ink bg-surface' : 'border-transparent hover:bg-surface',
+            'focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus',
+          )}
+        >
+          {drop?.id === null ? (
+            <span
+              aria-hidden="true"
+              className="absolute right-1 -top-1.5 left-1 h-0.5 rounded bg-focus"
+            />
+          ) : null}
+          <span className="w-5" />
+          <span className="flex-1 font-medium">{t('editor.endScreen')}</span>
+          {props.endProblem ? (
+            <span className="text-xs font-medium text-danger">{t('editor.needsAttention')}</span>
+          ) : null}
+        </li>
+      </ol>
+      <div className="border-t border-line p-2">
+        <input
+          ref={input}
+          type="file"
+          multiple
+          accept="image/png,image/jpeg,image/webp"
+          className="sr-only"
+          tabIndex={-1}
+          aria-hidden="true"
+          onChange={(e) => {
+            const files = imageFiles(e.target.files);
+            e.target.value = '';
+            props.onFiles(files);
+          }}
+        />
+        <Button
+          variant="secondary"
+          size="sm"
+          className="w-full"
+          onClick={() => input.current?.click()}
+          disabled={!!props.uploading}
+        >
+          <PlusIcon />
+          {props.uploading ? t('editor.uploading', props.uploading) : t('editor.addScreenshots')}
+        </Button>
+        <p className="mt-1 hidden text-center text-xs text-muted md:block">
+          {t('editor.dropHint')}
+        </p>
+      </div>
+    </nav>
+  );
+}

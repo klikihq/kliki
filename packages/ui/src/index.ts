@@ -3,7 +3,28 @@ export { Button, buttonVariants } from './button';
 export { Field, Input, Select } from './field';
 export { Alert } from './alert';
 export { Card } from './card';
-export { CheckIcon, ChevronDownIcon, CopyIcon, PlusIcon, SignOutIcon } from './icons';
+export {
+  ArrowLeftIcon,
+  BlurIcon,
+  CheckIcon,
+  ChevronDownIcon,
+  CopyIcon,
+  DownloadIcon,
+  DuplicateIcon,
+  GripIcon,
+  HistoryIcon,
+  ImageIcon,
+  KeyboardIcon,
+  MoreIcon,
+  PlayIcon,
+  PlusIcon,
+  RedoIcon,
+  SignOutIcon,
+  TrashIcon,
+  UndoIcon,
+  UploadIcon,
+} from './icons';
+export { Dialog, DialogClose, DialogContent, DialogTrigger } from './dialog';
 export {
   Menu,
   MenuContent,
