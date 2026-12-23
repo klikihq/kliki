@@ -30,6 +30,12 @@ type Drag =
     }
   | { kind: 'draw'; startX: number; startY: number; moved: boolean };
 
+/** Shared with the editor's preloading, so both pick the same file. */
+export const CANVAS_SIZES = '(min-width: 1280px) 1024px, 100vw';
+
+/** Sources are listed from small to large. */
+const smallestSource = (image: SignedImage) => image.srcset?.split(' ')[0] ?? image.src;
+
 const DEFAULT_SIZE = { w: 12, h: 8 };
 const CLICK_SLOP = 0.8; // percent of the image; less than this counts as a click
 
@@ -220,10 +226,13 @@ export function Canvas({
           <img
             src={image.src}
             srcSet={image.srcset}
-            sizes="(min-width: 1280px) 1024px, 100vw"
+            sizes={CANVAS_SIZES}
+            decoding="sync"
             alt={t('editor.screenshotAlt', { n: index + 1 })}
             draggable={false}
-            className="pointer-events-none size-full"
+            className="pointer-events-none size-full bg-cover"
+            // The step list has already loaded the small copy: show it until the sharp one arrives.
+            style={{ backgroundImage: `url("${smallestSource(image)}")` }}
           />
         ) : (
           <div className="flex size-full items-center justify-center text-sm text-muted">

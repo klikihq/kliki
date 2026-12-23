@@ -93,13 +93,10 @@ export function mount(root: HTMLElement, data: PlayerData): PlayerHandle {
   const frame = el('div', 'kp-frame');
   const stage = el('div', 'kp-stage');
   const zoom = el('div', 'kp-zoom');
-  const img = el('img', 'kp-img');
-  img.alt = '';
-  img.decoding = 'async';
   const hot = el('button', 'kp-hot');
   hot.type = 'button';
   hot.append(el('span', 'kp-mark'));
-  zoom.append(img, hot);
+  zoom.append(hot);
 
   const error = el('div', 'kp-error');
   error.hidden = true;
@@ -168,8 +165,6 @@ export function mount(root: HTMLElement, data: PlayerData): PlayerHandle {
   root.append(live, frame, end, bar);
 
   // ---- Behaviour ------------------------------------------------------------
-  const current = (): PlayerStep | undefined => steps[index];
-
   function announce(step: PlayerStep) {
     live.textContent = `${fill(labels.stepOf, { n: index + 1, total })}. ${step.caption || labels.untitledStep}`;
   }
@@ -180,14 +175,35 @@ export function mount(root: HTMLElement, data: PlayerData): PlayerHandle {
       timer = setTimeout(() => next(), data.settings.autoplaySeconds * 1000);
   }
 
-  function preload(step: PlayerStep | undefined) {
-    if (!step) return;
-    const image = new Image();
-    if (step.image.srcset) {
-      image.srcset = step.image.srcset;
-      image.sizes = sizes();
-    }
-    image.src = step.image.src;
+  type Loaded = { img: HTMLImageElement; width: number; ready: boolean; done: Promise<boolean> };
+  const loaded = new Map<number, Loaded>();
+
+  /** Loads and decodes a step's image off screen, so showing it later never flashes. */
+  function load(i: number): Loaded {
+    const width = stage.clientWidth || root.clientWidth;
+    const existing = loaded.get(i);
+    // Reuse it unless the player has grown a lot since, such as in full screen.
+    if (existing && width <= existing.width * 1.3) return existing;
+    const node = el('img', 'kp-img');
+    node.alt = '';
+    node.decoding = 'sync';
+    setImage(node, steps[i]!.image, sizes());
+    const entry: Loaded = { img: node, width, ready: false, done: Promise.resolve(false) };
+    entry.done = node.decode().then(
+      () => (entry.ready = true),
+      () => {
+        if (loaded.get(i) === entry) loaded.delete(i); // try again next time
+        return false;
+      },
+    );
+    loaded.set(i, entry);
+    return entry;
+  }
+
+  /** Keeps only the steps next to the current one in memory. */
+  function preload() {
+    for (const i of loaded.keys()) if (Math.abs(i - index) > 1) loaded.delete(i);
+    if (index + 1 < total) load(index + 1);
   }
 
   function sizes() {
@@ -195,8 +211,8 @@ export function mount(root: HTMLElement, data: PlayerData): PlayerHandle {
   }
 
   function layout() {
-    const step = current();
-    if (!step) return postHeight();
+    const step = steps[shown];
+    if (!step || index >= total) return postHeight();
     const width = stage.clientWidth;
     if (!width) return;
     const height = (width * step.image.height) / step.image.width;
@@ -230,6 +246,19 @@ export function mount(root: HTMLElement, data: PlayerData): PlayerHandle {
     postHeight();
   }
 
+  let shown = -1; // the step on screen; differs from `index` while its image loads
+  let waiting = 0; // identifies the latest image being waited for
+  let busyTimer: ReturnType<typeof setTimeout> | undefined;
+
+  function setBusy(on: boolean) {
+    clearTimeout(busyTimer);
+    root.classList.remove('kp--loading');
+    if (on) {
+      root.setAttribute('aria-busy', 'true');
+      busyTimer = setTimeout(() => root.classList.add('kp--loading'), 250);
+    } else root.removeAttribute('aria-busy');
+  }
+
   let lastHeight = 0;
   function postHeight() {
     if (data.mode !== 'embed' || window.parent === window) return;
@@ -240,26 +269,50 @@ export function mount(root: HTMLElement, data: PlayerData): PlayerHandle {
   }
 
   function render(focus: boolean) {
-    clearTimeout(hintTimer);
-    hot.classList.remove('kp-hint');
     const atEnd = index >= total;
-    frame.hidden = atEnd;
-    end.hidden = !atEnd;
+    const ticket = ++waiting;
+    clearTimeout(timer);
+    setBusy(false);
     progressFill.style.width = `${total ? (Math.min(index + 1, total) / total) * 100 : 100}%`;
     count.textContent = `${Math.min(index + 1, total)} / ${total}`;
     backIcon.disabled = index === 0;
     nextIcon.disabled = atEnd;
     if (atEnd) {
+      frame.hidden = true;
+      end.hidden = false;
       live.textContent = labels.endTitle;
-      clearTimeout(timer);
       if (focus) endTitle.focus();
       postHeight();
       return;
     }
+    const entry = load(index);
+    // The first step has nothing to keep on screen, so it appears at once.
+    if (entry.ready || shown < 0) show(entry, focus);
+    else {
+      setBusy(true);
+      void entry.done.then(() => {
+        if (ticket === waiting) show(entry, focus);
+      });
+    }
+  }
+
+  /** Changes the picture, hotspot and caption together. */
+  function show(entry: Loaded, focus: boolean) {
     const step = steps[index]!;
+    const ticket = waiting;
+    shown = index;
+    setBusy(false);
+    clearTimeout(hintTimer);
+    hot.classList.remove('kp-hint');
+    frame.hidden = false;
+    end.hidden = true;
     error.hidden = true;
+    void entry.done.then((ok) => {
+      if (ticket === waiting) error.hidden = ok;
+    });
     stage.style.aspectRatio = `${step.image.width} / ${step.image.height}`;
-    setImage(img, step.image, sizes());
+    zoom.querySelector('.kp-img')?.remove();
+    zoom.prepend(entry.img);
     caption.textContent = step.caption;
     caption.hidden = !step.caption;
     nextButton.textContent = step.buttonText || labels.next;
@@ -280,7 +333,7 @@ export function mount(root: HTMLElement, data: PlayerData): PlayerHandle {
     }
     announce(step);
     layout();
-    preload(steps[index + 1]);
+    preload();
     schedule();
     if (focus) (step.hotspot ? hot : nextButton).focus({ preventScroll: true });
   }
@@ -307,19 +360,15 @@ export function mount(root: HTMLElement, data: PlayerData): PlayerHandle {
     if (playing) togglePlay();
     fn();
   };
+  // Clicks while the next image loads must not skip a step nobody has seen.
+  const forward = (focus: boolean) =>
+    user(() => {
+      if (!root.hasAttribute('aria-busy')) next(focus);
+    });
 
-  hot.addEventListener(
-    'click',
-    user(() => next(true)),
-  );
-  nextButton.addEventListener(
-    'click',
-    user(() => next(true)),
-  );
-  nextIcon.addEventListener(
-    'click',
-    user(() => next(false)),
-  );
+  hot.addEventListener('click', forward(true));
+  nextButton.addEventListener('click', forward(true));
+  nextIcon.addEventListener('click', forward(false));
   backText.addEventListener(
     'click',
     user(() => back(true)),
@@ -338,15 +387,8 @@ export function mount(root: HTMLElement, data: PlayerData): PlayerHandle {
   );
   pauseButton.addEventListener('click', togglePlay);
   retry.addEventListener('click', () => {
-    const step = current();
-    if (step) setImage(img, step.image, sizes());
-  });
-  img.addEventListener('load', () => {
-    error.hidden = true;
-    layout();
-  });
-  img.addEventListener('error', () => {
-    error.hidden = false;
+    loaded.delete(index);
+    render(true);
   });
   // A click beside the hotspot shows where to click instead of doing nothing.
   zoom.addEventListener('click', (event) => {
@@ -361,7 +403,7 @@ export function mount(root: HTMLElement, data: PlayerData): PlayerHandle {
     if (target.closest('input, textarea, select, [contenteditable="true"]')) return;
     if (event.key === 'ArrowRight' && index < total) {
       event.preventDefault();
-      user(() => next(true))();
+      forward(true)();
     } else if (event.key === 'ArrowLeft' && index > 0) {
       event.preventDefault();
       user(() => back(true))();
@@ -398,6 +440,8 @@ export function mount(root: HTMLElement, data: PlayerData): PlayerHandle {
     destroy() {
       clearTimeout(timer);
       clearTimeout(hintTimer);
+      clearTimeout(busyTimer);
+      waiting += 1;
       observer?.disconnect();
       window.removeEventListener('resize', layout);
       document.removeEventListener('fullscreenchange', onFullscreen);

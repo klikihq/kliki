@@ -204,6 +204,49 @@ test('anyone with the link can play it, and a draft change stays private until p
   await context.close();
 });
 
+test('slow images never leave a blank or mismatched step', async ({ browser }) => {
+  const { publicId, demoId } = loadDemo();
+  const { workspaceId } = loadStory();
+  const { page, context } = await newVisitor(browser);
+  await page.route('**/api/files/**', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    await route.continue();
+  });
+  await page.goto(`/d/${publicId}`);
+  const caption = page.locator('.kp-caption');
+  const picture = page.locator('img.kp-img');
+  await expect(picture).toHaveJSProperty('complete', true);
+  // Every time the caption changes, the picture beside it must already be loaded.
+  await page.evaluate(() => {
+    const seen: boolean[] = [];
+    Object.assign(window, { seen });
+    new MutationObserver(() => {
+      const img = document.querySelector<HTMLImageElement>('img.kp-img');
+      seen.push(!!img?.complete && img.naturalWidth > 0);
+    }).observe(document.querySelector('.kp-caption')!, { childList: true });
+  });
+  for (const text of captions.slice(1)) {
+    await page.locator('.kp-bubble').getByRole('button', { name: 'Next' }).click();
+    await expect(caption).toHaveText(text);
+  }
+  expect(await page.evaluate(() => (window as unknown as { seen: boolean[] }).seen)).toEqual([
+    true,
+    true,
+    true,
+    true,
+  ]);
+  await context.close();
+
+  // The editor loads the steps on either side ahead of time.
+  const admin = await adminPage(browser);
+  await admin.page.goto(`/w/${workspaceId}/demos/${demoId}`);
+  await admin.page.waitForLoadState('networkidle');
+  await admin.page.getByRole('listbox', { name: 'Steps' }).getByRole('option').nth(1).click();
+  const shot = admin.page.getByRole('img', { name: 'Screenshot of step 2' });
+  expect(await shot.evaluate((img: HTMLImageElement) => img.complete)).toBe(true);
+  await admin.context.close();
+});
+
 test('other sites can embed it, until embedding is limited to listed sites', async ({
   browser,
 }) => {

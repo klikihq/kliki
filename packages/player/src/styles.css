@@ -213,6 +213,14 @@
   background: var(--kp-color);
   transition: width 0.25s ease;
 }
+.kp--loading .kp-progress-fill {
+  animation: kp-loading 0.9s ease-in-out infinite alternate;
+}
+@keyframes kp-loading {
+  to {
+    opacity: 0.35;
+  }
+}
 .kp-count {
   min-width: 3.5em;
   font-size: 14px;

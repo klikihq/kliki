@@ -39,7 +39,7 @@ import { deleteDemoAction } from '@/actions/demos';
 import { SubmitButton } from '@/components/form-bits';
 import { useT } from '@/components/i18n';
 import type { ActionState } from '@/lib/action-state';
-import { Canvas, type Area } from './canvas';
+import { Canvas, CANVAS_SIZES, type Area } from './canvas';
 import { Inspector } from './inspector';
 import { ShareDialog, type Sharing } from './share-dialog';
 import { StepList } from './step-list';
@@ -119,6 +119,23 @@ export function Editor(props: EditorProps) {
 
   const focusStep = useMemo(() => steps.find((s) => s.id === focus) ?? null, [steps, focus]);
   const focusIndex = focusStep ? steps.indexOf(focusStep) : -1;
+
+  // Load the neighbouring screenshots ahead, so moving between steps doesn't flash.
+  const nearby = useRef<HTMLImageElement[]>([]);
+  useEffect(() => {
+    if (focusIndex < 0) return;
+    nearby.current = [focusIndex + 1, focusIndex - 1].flatMap((i) => {
+      const source = images.get(steps[i]?.assetId ?? '');
+      if (!source) return [];
+      const image = new Image();
+      image.sizes = CANVAS_SIZES;
+      if (source.srcset) image.srcset = source.srcset;
+      image.src = source.src;
+      return [image];
+    });
+    // Only when the step or the image links change, not on every edit.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusIndex, images]);
 
   const select = useCallback(
     (id: string | 'end', how: 'only' | 'toggle' | 'range' = 'only') => {

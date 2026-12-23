@@ -43,7 +43,16 @@ function demo(overrides: Partial<PlayerData> = {}): PlayerData {
 }
 
 let root: HTMLElement;
+let finishLoading: (() => void)[];
+let holdImages: boolean;
+/** Lets images that finished loading reach the player. */
+const settle = () => new Promise<void>((resolve) => queueMicrotask(() => queueMicrotask(resolve)));
+
 beforeEach(() => {
+  holdImages = false;
+  finishLoading = [];
+  HTMLImageElement.prototype.decode = () =>
+    holdImages ? new Promise((resolve) => finishLoading.push(resolve)) : Promise.resolve();
   document.body.innerHTML = '<div id="root"></div>';
   root = document.getElementById('root')!;
 });
@@ -51,12 +60,14 @@ beforeEach(() => {
 const q = (s: string) => root.querySelector<HTMLElement>(s)!;
 
 describe('player', () => {
-  it('walks through every step to the end screen', () => {
+  it('walks through every step to the end screen', async () => {
     const player = mount(root, demo());
     expect(q('.kp-caption').textContent).toBe('Caption 1');
     expect(q('.kp-count').textContent).toBe('1 / 3');
+    await settle();
     q('.kp-hot').click();
     expect(q('.kp-caption').textContent).toBe('Caption 2');
+    await settle();
     q('.kp-hot').click();
     expect(q('.kp-hot').hidden).toBe(true); // step 3 has no hotspot
     q('.kp-bubble .kp-btn:not(.kp-btn--quiet)').click();
@@ -81,12 +92,42 @@ describe('player', () => {
     expect(root.querySelector('.kp-end a')).toBeNull();
   });
 
-  it('works with the keyboard and announces each step', () => {
+  it('works with the keyboard and announces each step', async () => {
     mount(root, demo());
+    await settle();
     root.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
     expect(q('.kp-sr').textContent).toBe('Step 2 of 3. Caption 2');
     root.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
     expect(q('.kp-sr').textContent).toBe('Step 1 of 3. Caption 1');
+  });
+
+  it('keeps the current step on screen until the next image is ready', async () => {
+    holdImages = true;
+    const player = mount(root, demo());
+    const picture = () => q('.kp-img').getAttribute('src');
+    q('.kp-hot').click();
+    q('.kp-hot').click(); // an impatient second click must not skip step 2
+    expect(player.index).toBe(1);
+    expect(q('.kp-caption').textContent).toBe('Caption 1');
+    expect(picture()).toContain('/1.webp');
+    expect(root.getAttribute('aria-busy')).toBe('true');
+    finishLoading.forEach((done) => done());
+    await settle();
+    expect(q('.kp-caption').textContent).toBe('Caption 2');
+    expect(picture()).toContain('/2.webp');
+    expect(root.querySelectorAll('.kp-img')).toHaveLength(1);
+    expect(root.hasAttribute('aria-busy')).toBe(false);
+  });
+
+  it('shows an error with a retry when an image cannot load', async () => {
+    HTMLImageElement.prototype.decode = () => Promise.reject(new Error('offline'));
+    mount(root, demo());
+    await settle();
+    expect(q('.kp-error').hidden).toBe(false);
+    HTMLImageElement.prototype.decode = () => Promise.resolve();
+    q('.kp-error button').click();
+    await settle();
+    expect(q('.kp-error').hidden).toBe(true);
   });
 
   it('autoplays with a pause control', () => {
