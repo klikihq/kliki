@@ -56,6 +56,8 @@ services:
       SETUP_TOKEN: ${SETUP_TOKEN:-}
       TRUST_PROXY: ${TRUST_PROXY:-false}
       ALLOW_PRIVATE_NETWORK: ${ALLOW_PRIVATE_NETWORK:-false}
+      # Used only by "Record with AI". See docs/prompt-recording.md.
+      BROWSER_SERVER_URL: ${BROWSER_SERVER_URL:-ws://browser:3000/}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       SMTP_HOST: ${SMTP_HOST:-}
@@ -74,12 +76,40 @@ services:
     volumes:
       - files:/data
       - secrets:/secrets:ro
+    networks: [default, recording]
     depends_on:
       db:
         condition: service_healthy
       secrets:
         condition: service_completed_successfully
     restart: unless-stopped
+
+  # The browser for "Record with AI". Off unless COMPOSE_PROFILES=recording.
+  # It opens pages from other sites, so it gets as little as possible: no way to
+  # the internet except through the app's own checked proxy, no access to the
+  # database, no secrets and no files.
+  browser:
+    profiles: [recording]
+    build:
+      context: docker
+      dockerfile: browser.Dockerfile
+    image: demos-browser:local
+    networks: [recording]
+    init: true
+    read_only: true
+    tmpfs: ['/tmp', '/home/pwuser']
+    shm_size: 1gb
+    mem_limit: 3g
+    pids_limit: 1000
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    restart: unless-stopped
+
+networks:
+  default:
+  recording:
+    # No route to the internet or to the other containers.
+    internal: true
 
 volumes:
   db:

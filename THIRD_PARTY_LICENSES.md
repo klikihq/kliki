@@ -8,10 +8,11 @@ Every package below was checked against a list of licences that can be combined 
 Native packages built for one kind of computer are listed once, as `<platform>`.
 fsevents is only installed on macOS.
 
-## Used by the running app (373)
+## Used by the running app (382)
 
 | Package | Version | Licence | Source |
 | --- | --- | --- | --- |
+| @anthropic-ai/sdk | 1.25.0 | Apache-2.0 | <https://github.com/anthropics/anthropic-sdk-typescript#readme> |
 | @aws-sdk/checksums | 3.1003.0 | Apache-2.0 | <https://github.com/aws/aws-sdk-js-v3/tree/main/packages-internal/checksums> |
 | @aws-sdk/client-s3 | 3.1195.0 | Apache-2.0 | <https://github.com/aws/aws-sdk-js-v3/tree/main/clients/client-s3> |
 | @aws-sdk/core | 3.982.2 | Apache-2.0 | <https://github.com/aws/aws-sdk-js-v3/tree/main/packages-internal/core> |
@@ -44,6 +45,7 @@ fsevents is only installed on macOS.
 | @babel/helper-validator-option | 7.29.17 | MIT | <https://github.com/babel/babel#readme> |
 | @babel/helpers | 7.29.20 | MIT | <https://babel.dev/docs/en/next/babel-helpers> |
 | @babel/parser | 7.29.21 | MIT | <https://babel.dev/docs/en/next/babel-parser> |
+| @babel/runtime | 7.29.20 | MIT | <https://babel.dev/docs/en/next/babel-runtime> |
 | @babel/template | 7.29.17 | MIT | <https://babel.dev/docs/en/next/babel-template> |
 | @babel/traverse | 7.29.20 | MIT | <https://babel.dev/docs/en/next/babel-traverse> |
 | @babel/types | 7.29.20 | MIT | <https://babel.dev/docs/en/next/babel-types> |
@@ -161,6 +163,7 @@ fsevents is only installed on macOS.
 | @smithy/node-http-handler | 4.14.2 | Apache-2.0 | <https://github.com/smithy-lang/smithy-typescript/tree/main/packages/node-http-handler> |
 | @smithy/signature-v4 | 5.7.6 | Apache-2.0 | <https://github.com/smithy-lang/smithy-typescript/tree/main/packages/signature-v4> |
 | @smithy/types | 4.21.0 | Apache-2.0 | <https://github.com/smithy-lang/smithy-typescript/tree/main/packages/types> |
+| @stablelib/base64 | 1.0.1 | MIT | <https://github.com/StableLib/stablelib/tree/master/packages/base64> |
 | @standard-schema/spec | 1.1.0 | MIT | <https://standardschema.dev> |
 | @swc/helpers | 0.5.24 | Apache-2.0 | <https://swc.rs> |
 | @types/chai | 5.2.3 | MIT | <https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/chai> |
@@ -254,6 +257,7 @@ fsevents is only installed on macOS.
 | fast-decode-uri-component | 1.0.1 | MIT | <https://github.com/delvedor/fast-decode-uri-component#readme> |
 | fast-deep-equal | 3.1.3 | MIT | <https://github.com/epoberezkin/fast-deep-equal#readme> |
 | fast-querystring | 1.1.2 | MIT | <https://github.com/anonrig/fast-querystring#readme> |
+| fast-sha256 | 1.3.0 | Unlicense | <https://github.com/dchest/fast-sha256-js#readme> |
 | fast-uri | 3.1.9 | BSD-3-Clause | <https://github.com/fastify/fast-uri> |
 | fdir | 6.5.0 | MIT | <https://github.com/thecodrr/fdir#readme> |
 | find-my-way | 9.7.0 | MIT | <https://github.com/delvedor/find-my-way#readme> |
@@ -278,6 +282,7 @@ fsevents is only installed on macOS.
 | jose | 6.3.1 | MIT | <https://github.com/panva/jose> |
 | js-tokens | 4.0.0 | MIT | <https://github.com/lydell/js-tokens#readme> |
 | jsesc | 3.1.0 | MIT | <https://mths.be/jsesc> |
+| json-schema-to-ts | 3.1.1 | MIT | <https://github.com/ThomasAribart/json-schema-to-ts#readme> |
 | json-schema-traverse | 1.0.0 | MIT | <https://github.com/epoberezkin/json-schema-traverse#readme> |
 | json5 | 2.2.3 | MIT | <http://json5.org/> |
 | kysely | 0.29.10 | MIT | <https://kysely.dev> |
@@ -301,6 +306,7 @@ fsevents is only installed on macOS.
 | non-error | 0.1.0 | MIT | <https://github.com/sindresorhus/non-error#readme> |
 | obug | 3.0.0 | MIT | <https://github.com/sxzz/obug#readme> |
 | ohash | 2.0.12 | MIT | <https://github.com/unjs/ohash#readme> |
+| openai | 7.81.0 | Apache-2.0 | <https://github.com/openai/openai-node#readme> |
 | path-key | 3.1.1 | MIT | <https://github.com/sindresorhus/path-key#readme> |
 | pathe | 2.0.3 | MIT | <https://github.com/unjs/pathe#readme> |
 | perfect-debounce | 2.1.0 | MIT | <https://github.com/unjs/perfect-debounce#readme> |
@@ -357,6 +363,7 @@ fsevents is only installed on macOS.
 | source-map-js | 1.3.0 | BSD-3-Clause | <https://github.com/7rulnik/source-map-js> |
 | split2 | 4.2.0 | ISC | <https://github.com/mcollina/split2#readme> |
 | sql-escaper | 1.10.5 | MIT | <https://github.com/mysqljs/sql-escaper#readme> |
+| standardwebhooks | 1.3.0 | MIT | <https://github.com/standard-webhooks/standard-webhooks/tree/main/libraries/javascript> |
 | std-env | 3.10.0, 4.3.0 | MIT | <https://github.com/unjs/std-env#readme> |
 | styled-jsx | 5.1.6 | MIT | <https://github.com/vercel/styled-jsx#readme> |
 | tagged-tag | 1.0.0 | MIT | <https://github.com/sindresorhus/tagged-tag#readme> |
@@ -365,10 +372,12 @@ fsevents is only installed on macOS.
 | tinybench | 6.2.6 | MIT | <https://github.com/tinylibs/tinybench#readme> |
 | tinyexec | 1.6.0 | MIT | <https://github.com/tinylibs/tinyexec#readme> |
 | tinyglobby | 0.2.17 | MIT | <https://superchupu.dev/tinyglobby> |
+| ts-algebra | 2.0.0 | MIT | <https://github.com/ThomasAribart/ts-algebra#readme> |
 | tslib | 2.9.1 | 0BSD | <https://www.typescriptlang.org/> |
 | tsx | 4.23.16 | MIT | <https://tsx.hirok.io> |
 | type-fest | 5.10.0 | (MIT OR CC0-1.0) | <https://github.com/sindresorhus/type-fest#readme> |
 | typescript | 6.0.3 | Apache-2.0 | <https://www.typescriptlang.org/> |
+| undici | 8.14.1 | MIT | <https://undici.nodejs.org> |
 | undici-types | 7.24.6 | MIT | <https://undici.nodejs.org> |
 | update-browserslist-db | 1.4.0 | MIT | <https://github.com/browserslist/update-db#readme> |
 | use-callback-ref | 1.3.3 | MIT | <https://github.com/theKashey/use-callback-ref#readme> |

@@ -158,7 +158,24 @@ async function finish(): Promise<{ page: Page; url: string }> {
   const pop = await popup();
   await pop.getByRole('button', { name: 'Finish' }).click();
   const page = await opened;
-  await page.waitForURL(/\/w\/[0-9a-f-]{36}\/demos\/[0-9a-f-]{36}$/, { timeout: 60_000 });
+  const draft = /\/w\/[0-9a-f-]{36}\/demos\/[0-9a-f-]{36}$/;
+  // When a picture may be from the wrong moment, the page says so and waits with a
+  // link. The tests check every picture afterwards, so they can follow it.
+  const check = page.getByText('Some pictures may be from a moment too early or late');
+  try {
+    await Promise.race([
+      page.waitForURL(draft, { timeout: 60_000 }),
+      check.waitFor({ timeout: 60_000 }),
+    ]);
+  } catch (error) {
+    const says = await page.locator('body').innerText();
+    throw new Error(`The upload page stopped at: ${says}`, { cause: error });
+  }
+  if (!draft.test(page.url())) {
+    console.warn('Recorder:', await check.innerText());
+    await page.getByRole('link').click();
+    await page.waitForURL(draft);
+  }
   if (!pop.isClosed()) await pop.close();
   return { page, url: page.url() };
 }

@@ -3,6 +3,7 @@ import { PgBoss } from 'pg-boss';
 import { getEnv } from '@/env';
 import { runFileCleanup } from './cleanup';
 import { runRetention } from './people';
+import { cleanRuns } from './prompt-recording';
 import { deliverDue } from './webhooks';
 
 const shared = globalThis as unknown as { __jobs?: Promise<PgBoss> };
@@ -22,6 +23,7 @@ export function startJobs(): Promise<PgBoss> {
     await boss.createQueue(CLEANUP);
     await boss.schedule(CLEANUP, '*/15 * * * *');
     await boss.work(CLEANUP, async () => {
+      await cleanRuns();
       await runFileCleanup();
     });
     await boss.createQueue(RETENTION);

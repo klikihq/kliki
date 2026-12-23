@@ -13,6 +13,7 @@ coverage/
 /data/
 packages/db/src/generated/
 e2e/test-results/
+e2e/test-results-recording/
 e2e/playwright-report/
 e2e/.auth/
 .DS_Store

@@ -32,6 +32,7 @@
         "TRUST_PROXY",
         "ALLOW_PRIVATE_NETWORK",
         "BACKGROUND_JOBS",
+        "BROWSER_*",
         "STORAGE_*",
         "S3_*",
         "SMTP_*",

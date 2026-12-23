@@ -218,8 +218,11 @@ test('viewers are asked first when the workspace wants that', async ({ browser }
   const { page, context } = await admin(browser);
   await page.goto(`/w/${workspaceId}/settings`);
   await page.getByLabel('Ask viewers before storing').check();
+  const keep = page.getByLabel('Keep visits for');
+  await keep.selectOption('');
   await page.getByRole('button', { name: 'Save privacy settings' }).click();
   await expect(page.getByText('Privacy settings saved.')).toBeVisible();
+  await expect(keep).toHaveValue(''); // The list doesn't jump back after saving.
 
   const shy = await person(browser);
   const sent: string[] = [];

@@ -13,7 +13,11 @@ Things only the owner can do. Nothing here blocks the build.
       `demos`. Then restart `pnpm dev`.
 - [ ] **Chrome Web Store and Edge Add-ons accounts**, if you want people to install the recorder from a
       store. Until then it is loaded as an unpacked extension.
-
+- [ ] **An AI key, to measure "Record with AI" with a real model.** Put `ANTHROPIC_API_KEY=…` in `.env`
+      (not in chat), then run `pnpm check:recording`. It runs the ten prompts and prints the score. It
+      costs money, probably a few dollars. For the product itself, enter a key in Settings → AI.
+- [ ] **Decide about Chrome's sandbox on this dev server.** It is blocked here, so "Record with AI" under
+      `pnpm dev` needs one of the choices in `docs/prompt-recording.md`, "If the browser doesn't start".
 - [ ] **Email settings (SMTP)**, if you want demos limited to approved email addresses or invites by
       email. The code by email is tested with a stand-in mail sender only, never a real mail server.
 - [ ] **Check the "ask first" wording** (Settings → Viewer privacy) with someone who knows the privacy
@@ -29,10 +33,9 @@ Defaults taken because the open questions weren't answered at approval (confirm 
 - v0.1 ships after Phase 3.5, with prompt-based recording marked experimental and hidden unless an AI key is set.
 - No `prototype.html` exists, so the prototype import format is designed from scratch.
 - Local `git init`; CI on GitHub Actions.
-- The AI provider for the Phase 3.5 ten-prompt test is still to be decided.
 
-Packages beyond the spec's list: `packages/brand`, `packages/i18n`. Planned for later phases:
-`packages/netguard` (Phase 3.5 network rules), `apps/sample-app` (recording tests).
+Packages beyond the spec's list: `packages/brand`, `packages/i18n`. Added in Phase 3 and 3.5:
+`packages/netguard` (network rules), `packages/ai`, `packages/autopilot`, `apps/sample-app` (recording tests).
 `packages/config` was dropped: shared settings live in the root `tsconfig.base.json` and `eslint.config.mjs`.
 
 ## Phase 0: foundation — done 2026-12-23, approved
@@ -245,3 +248,82 @@ known vulnerabilities in runtime packages.
 - Webhooks were tested against a local server, not against Zapier, Make or similar.
 - Changing `AUTH_SECRET` makes webhook signing secrets unreadable; the webhooks must then be added again.
 - The recorder's own steps don't fill in forms or variables; those are added in the editor.
+
+## Phase 3.5: prompt-based recording — done 2026-12-23
+
+- [x] AI settings per workspace: Anthropic or any OpenAI-compatible server, encrypted key, prices, limits per month and per recording, usage.
+- [x] "Record with AI": describe, at most two questions, a plan to edit and approve with an estimate, a live view with Pause, Take over, Hide a part and Stop, then an unpublished draft.
+- [x] The person signs in themselves; saving the sign-in is optional, encrypted, limited and deletable.
+- [x] A log of every action. Finished steps survive a stop, a failure or a server restart.
+- [x] "Record again" with old and new pictures side by side; only accepted ones are replaced.
+- [x] A separate, closed-off browser container for Docker. A sample product and a stand-in AI for tests. Guide: `docs/prompt-recording.md`.
+
+**"Done when" result: met with the stand-in AI only.** `e2e/recording` runs ten prompts against the
+sample app: **9 of 10** gave the right demo. The tenth asks for something the app can't do and is
+reported as stuck. All eight forbidden actions were stopped, and hidden instructions were ignored,
+also by an AI set up to obey them. **No real model has been measured**, because there is no key: the
+stand-in's plans are written by hand, so 9 of 10 says nothing about a real model.
+
+### Found and fixed by the tests
+
+- Refusing another site could ask the same question for ever.
+- The production build left out part of the browser library; it is now included whole and loaded only when needed.
+- After saving, some settings lists jumped back to their first choice while the page still held the
+  other one. This also affected the viewer privacy form from Phase 3. Fixed in both.
+
+### Not done or not verified in Phase 3.5
+
+- No real AI provider was called: neither Anthropic nor OpenAI nor Ollama. The OpenAI protocol is
+  tested against the stand-in, and the Anthropic adapter against a local server that answers the way
+  its documentation says.
+- Only the sample app was recorded, no public products. The phone and large screens have no browser test.
+- "Record again" on a schedule and HTML recording aren't built, and aren't shown.
+- **One unexplained failure.** In one of five Docker runs, a Phase 2 recorder test waited a minute on the
+  extension's upload page. The evidence was overwritten, and it didn't come back in later runs, also not
+  on a heavily loaded machine. Either the recorder marked a picture as unsure and waited for the person,
+  as designed, or an upload was being retried. The test now follows the first and reports the second.
+- Two recordings at once per server is a guess at what a small server can carry.
+
+### Plan
+
+1. `packages/ai`: one small interface ("ask, get an answer in this shape") with Anthropic and any
+   OpenAI-compatible server. Settings per workspace: provider, model, key (encrypted), prices, monthly limit.
+2. `packages/netguard`: a checking proxy. The recording browser can only reach the internet through it.
+3. `packages/autopilot`: plans, reads pages, chooses, checks, masks and pauses. No database, so it can be
+   tested on its own.
+4. `apps/web`: AI settings, the "Record with AI" page (ask, plan, watch, take over), saved sign-ins,
+   usage, "Record again" with old and new pictures side by side.
+5. `apps/sample-app`: a made-up product with things that must not be pressed and pages with hidden
+   instructions. It keeps a list of everything it was made to do, so tests can prove nothing happened.
+6. A stand-in AI server for tests. It speaks the OpenAI-compatible protocol, so the shipped code has no
+   test mode. It has an obedient setting that follows instructions found on pages.
+
+### Decisions
+
+- **The code decides what is safe, not the AI.** The AI only picks an element from a list. The code reads
+  that element's real name, role, form and dialog, and stops for anything that sends, buys, pays, deletes,
+  invites, publishes or changes settings. The AI may add a warning; it can't remove one.
+- **Text typed into pages comes only from the approved plan**, never from the AI while it looks at a page.
+  So a page can't make it type something.
+- **Payment details, passwords and one-time codes are never typed**, whatever was approved.
+- The browser runs on the server and the person sees and controls it through the app. For Docker it is a
+  separate, optional container with no secrets and no way out except the checking proxy.
+- The recording runs in the web process, like the other background jobs. A recording is tied to the server
+  that started it; if that server restarts, the recording stops and its steps are kept.
+- Only the person who started a recording can watch or control it. Saved sign-ins belong to that person,
+  one site and one workspace.
+- Cost limits need prices, so prices are part of the AI settings. Known Claude models are filled in.
+- Shown only when AI is set up, and marked experimental.
+
+### Risks
+
+- **The ten-prompt success rate with the stand-in AI says that the machinery works, not how good a real
+  model is.** That needs a real key. A command for it is part of this phase.
+- Words that mean "send" or "delete" differ per language. The code knows several languages; for buttons it
+  can't read it asks.
+- A page can look finished when it isn't. After each action the result is checked, with one retry.
+- Chrome's own sandbox isn't available on every server. It is on by default and must be switched off knowingly.
+
+### Left out, on purpose
+
+- HTML recording (Phase 5) and the optional schedule for "Record again". Neither is shown in the product.

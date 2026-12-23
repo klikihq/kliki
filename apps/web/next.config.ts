@@ -1,3 +1,5 @@
+import { realpathSync } from 'node:fs';
+import { relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { config } from 'dotenv';
 import type { NextConfig } from 'next';
@@ -11,10 +13,17 @@ const securityHeaders = [
   { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
 ];
 
+const here = fileURLToPath(new URL('.', import.meta.url));
+// Loads parts of itself in ways the build can't see, so all of it goes along.
+const playwright = relative(here, realpathSync(`${here}node_modules/playwright-core`));
+
 const nextConfig: NextConfig = {
   output: 'standalone',
   outputFileTracingRoot: fileURLToPath(new URL('../../', import.meta.url)),
+  outputFileTracingIncludes: { '/**': [`${playwright}/**/*`] },
   transpilePackages: [
+    '@kliki/ai',
+    '@kliki/autopilot',
     '@kliki/brand',
     '@kliki/capture',
     '@kliki/db',
@@ -26,7 +35,15 @@ const nextConfig: NextConfig = {
     '@kliki/storage',
     '@kliki/ui',
   ],
-  serverExternalPackages: ['@prisma/client', '@prisma/adapter-pg', 'pg', 'pg-boss', 'sharp', 'yjs'],
+  serverExternalPackages: [
+    '@prisma/client',
+    '@prisma/adapter-pg',
+    'pg',
+    'pg-boss',
+    'playwright-core',
+    'sharp',
+    'yjs',
+  ],
   poweredByHeader: false,
   async headers() {
     // Embeds set their own frame-ancestors policy (see app/embed); everything else refuses frames.

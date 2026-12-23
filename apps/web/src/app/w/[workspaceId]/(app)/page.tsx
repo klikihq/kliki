@@ -3,6 +3,7 @@ import { buttonVariants, RecordIcon } from '@kliki/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { LocalTime } from '@/components/form-bits';
+import { aiSummary } from '@/lib/ai';
 import { listDemos } from '@/lib/demos';
 import { getT } from '@/lib/i18n';
 import { can } from '@/lib/permissions';
@@ -22,6 +23,8 @@ export default async function WorkspaceHome(props: PageProps<'/w/[workspaceId]'>
   const canEdit = can(member.role, 'demos.edit');
   const isAdmin = can(member.role, 'invites.manage');
   const demos = await listDemos(user.id, workspaceId);
+  // Shown once an admin has set up AI, so nobody meets a page that can't work yet.
+  const withAi = canEdit && !!(await aiSummary(workspaceId));
 
   return (
     <>
@@ -33,6 +36,14 @@ export default async function WorkspaceHome(props: PageProps<'/w/[workspaceId]'>
               <RecordIcon />
               {t('nav.recorder')}
             </Link>
+            {withAi ? (
+              <Link
+                href={`/w/${workspaceId}/record`}
+                className={buttonVariants({ variant: 'ghost' })}
+              >
+                {t('home.recordAi')}
+              </Link>
+            ) : null}
             <ImportDemoButton workspaceId={workspaceId} variant="secondary" />
             <NewDemoButton workspaceId={workspaceId} />
           </>
@@ -101,6 +112,14 @@ export default async function WorkspaceHome(props: PageProps<'/w/[workspaceId]'>
                 <RecordIcon />
                 {t('home.record')}
               </Link>
+              {withAi ? (
+                <Link
+                  href={`/w/${workspaceId}/record`}
+                  className={buttonVariants({ variant: 'secondary' })}
+                >
+                  {t('home.recordAi')}
+                </Link>
+              ) : null}
             </div>
           ) : null}
           {isAdmin ? (

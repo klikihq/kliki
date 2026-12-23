@@ -1,6 +1,7 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
+    "allowImportingTsExtensions": true,
     "types": ["node"],
     "plugins": [{ "name": "next" }],
     "paths": { "@/*": ["./src/*"] },

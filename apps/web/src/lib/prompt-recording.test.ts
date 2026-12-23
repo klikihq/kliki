@@ -1,0 +1,290 @@
+import { randomUUID } from 'node:crypto';
+import { db } from '@kliki/db';
+import { docFromUpdate, readSteps } from '@kliki/doc';
+import { FAKE_KEY, startFakeAi } from '@kliki/sample-app/fake-ai';
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
+import * as env from '@/env';
+import { makeUser, resetDatabase } from '../../test/db';
+import { makePng, setupTempStorage } from '../../test/files';
+import {
+  aiFor,
+  aiSummary,
+  getAiSettings,
+  OverBudget,
+  removeAiSettings,
+  saveAiSettings,
+} from './ai';
+import { readDocState } from './demos';
+import {
+  answerQuestions,
+  applyRun,
+  approveRun,
+  cleanRuns,
+  compareRun,
+  createRun,
+  deleteSession,
+  discardRun,
+  getRun,
+  listOpenRuns,
+  listSessions,
+  makeDemo,
+  runState,
+  startAgain,
+} from './prompt-recording';
+import { addRecordedStep, startRecording } from './recorder';
+import { seal } from './secrets';
+import { createWorkspace, removeMember } from './workspaces';
+
+setupTempStorage();
+const fake = await startFakeAi();
+afterAll(() => fake.close());
+beforeEach(async () => {
+  await resetDatabase();
+  vi.spyOn(env, 'getEnv').mockReturnValue({ ...env.readEnv(), ALLOW_PRIVATE_NETWORK: true });
+});
+
+const settings = {
+  provider: 'openai' as const,
+  baseUrl: fake.url,
+  model: 'stand-in',
+  key: FAKE_KEY,
+  inputPrice: 4,
+  outputPrice: 20,
+  monthlyLimit: 10,
+  recordingLimit: 1,
+};
+const request = {
+  url: 'http://127.0.0.1:4300/inbox',
+  prompt: 'Show where to find the revenue for this month in the reports.',
+  audience: '',
+  language: 'English',
+  screen: 'desktop' as const,
+  maxSteps: 10,
+  signIn: false,
+  hideWords: [],
+};
+
+async function setup() {
+  const owner = await makeUser('Owner');
+  const editor = await makeUser('Editor');
+  const { id } = await createWorkspace(owner.id, 'Team');
+  await db.member.create({ data: { workspaceId: id, userId: editor.id, role: 'editor' } });
+  await saveAiSettings(owner.id, id, settings);
+  return { owner, editor, id };
+}
+
+/** As if a browser had recorded these. */
+async function recorded(userId: string, workspaceId: string, runId: string, keys: string[]) {
+  const actor = { userId, deviceId: null };
+  await startRecording(actor, { id: runId, workspaceId, title: 'Tour' });
+  for (const [index, key] of keys.entries())
+    await addRecordedStep(
+      actor,
+      runId,
+      {
+        id: randomUUID(),
+        index,
+        action: 'click',
+        click: { x: 50, y: 50 },
+        box: { x: 40 + index, y: 40, w: 20, h: 10 },
+        label: 'Go',
+        role: 'button',
+        pageTitle: '',
+        viewport: { width: 1280, height: 800, scale: 2 },
+        caption: `Step ${key}`,
+        uncertain: false,
+      },
+      await makePng(),
+      key,
+    );
+  await db.recordingRun.update({
+    where: { id: runId },
+    data: { status: 'ended', endReason: 'stopped', approvedAt: new Date() },
+  });
+}
+
+describe('AI settings', () => {
+  it('checks them first, encrypts the key and never gives it back', async () => {
+    const { owner, id } = await setup();
+    const row = await db.aiSettings.findUniqueOrThrow({ where: { workspaceId: id } });
+    expect(row.key).not.toContain(FAKE_KEY);
+    expect(JSON.stringify(await getAiSettings(owner.id, id))).not.toContain(FAKE_KEY);
+    expect(row.keyHint).toBe('-key');
+
+    await expect(saveAiSettings(owner.id, id, { ...settings, key: 'wrong' })).rejects.toThrow(
+      'ai.errors.badKey',
+    );
+    await expect(saveAiSettings(owner.id, id, { ...settings, model: 'x' })).rejects.toThrow(
+      'ai.errors.badModel',
+    );
+    // An empty field keeps the saved key.
+    await saveAiSettings(owner.id, id, { ...settings, key: '', monthlyLimit: 5 });
+    expect((await aiSummary(id))?.monthlyLimit).toBe(5);
+    const log = await db.auditLog.findMany({ where: { action: 'ai.update' } });
+    expect(JSON.stringify(log)).not.toContain(FAKE_KEY);
+  });
+
+  it('never sends a saved key to another address', async () => {
+    const { owner, id } = await setup();
+    const other = await startFakeAi();
+    try {
+      await expect(
+        saveAiSettings(owner.id, id, { ...settings, key: '', baseUrl: other.url }),
+      ).rejects.toThrow('ai.errors.badKey');
+    } finally {
+      await other.close();
+    }
+  });
+
+  it('is for admins only', async () => {
+    const { editor, id } = await setup();
+    await expect(saveAiSettings(editor.id, id, settings)).rejects.toThrow('forbidden');
+    await expect(getAiSettings(editor.id, id)).rejects.toThrow('forbidden');
+    await expect(removeAiSettings(editor.id, id)).rejects.toThrow('forbidden');
+  });
+
+  it('refuses private addresses unless the server allows them', async () => {
+    const { owner, id } = await setup();
+    vi.spyOn(env, 'getEnv').mockReturnValue({ ...env.readEnv(), ALLOW_PRIVATE_NETWORK: false });
+    await expect(saveAiSettings(owner.id, id, settings)).rejects.toThrow('ai.errors.badAddress');
+    await expect(createRun(owner.id, id, request)).rejects.toThrow('recordings.errors.badAddress');
+  });
+
+  it('stops asking when the month or the recording is used up', async () => {
+    const { owner, id } = await setup();
+    const question = {
+      name: 'x',
+      system: '',
+      parts: [{ type: 'text' as const, text: 'x' }],
+      schema: z.object({ ok: z.boolean() }),
+    };
+    const runId = randomUUID();
+    const ai = await aiFor(id, { userId: owner.id, purpose: 'record', runId });
+    await ai.ask(question);
+    const [usage] = await db.aiUsage.findMany();
+    // 1000 tokens in at $4 and 100 out at $20 per million.
+    expect(usage?.costMicros).toBe(6000n);
+    await db.aiSettings.update({ where: { workspaceId: id }, data: { recordingLimit: 0.005 } });
+    await expect(ai.ask(question)).rejects.toMatchObject({ which: 'recording' });
+    await db.aiSettings.update({ where: { workspaceId: id }, data: { monthlyLimit: 0.005 } });
+    const failed = await ai.ask(question).catch((e: unknown) => e);
+    expect(failed).toBeInstanceOf(OverBudget);
+    expect(failed).toMatchObject({ which: 'month' });
+    expect(await db.aiUsage.count()).toBe(1);
+  });
+});
+
+describe('plans', () => {
+  it('makes a plan that only its author can see', async () => {
+    const { owner, editor, id } = await setup();
+    const runId = await createRun(editor.id, id, request);
+    const run = await getRun(editor.id, runId);
+    expect(run.status).toBe('review');
+    expect(run.plan?.steps.map((s) => s.kind)).toEqual(['click', 'click', 'show']);
+    expect(run.plan?.steps.every((s) => !s.allowed)).toBe(true);
+    // Not even the workspace's owner.
+    for (const work of [getRun, runState, discardRun, makeDemo])
+      await expect(work(owner.id, runId)).rejects.toThrow('not_found');
+    await expect(approveRun(owner.id, runId, run.plan!)).rejects.toThrow('not_found');
+    expect(await listOpenRuns(owner.id, id)).toEqual([]);
+    expect(await listOpenRuns(editor.id, id)).toHaveLength(1);
+  });
+
+  it('is refused to viewers, and to editors who were removed', async () => {
+    const { owner, editor, id } = await setup();
+    const runId = await createRun(editor.id, id, request);
+    const member = await db.member.findFirstOrThrow({ where: { userId: editor.id } });
+    await db.member.update({ where: { id: member.id }, data: { role: 'viewer' } });
+    await expect(createRun(editor.id, id, request)).rejects.toThrow('forbidden');
+    await expect(runState(editor.id, runId)).rejects.toThrow('forbidden');
+    await removeMember(owner.id, id, member.id);
+    await expect(runState(editor.id, runId)).rejects.toThrow('not_found');
+  });
+
+  it('asks at most two questions, then plans', async () => {
+    const { editor, id } = await setup();
+    const runId = await createRun(editor.id, id, { ...request, prompt: 'Show me something' });
+    expect((await getRun(editor.id, runId)).questions).toHaveLength(2);
+    await answerQuestions(editor.id, runId, ['Reports', '']);
+    const run = await getRun(editor.id, runId);
+    expect(run.status).toBe('review');
+    expect(run.plan?.steps.length).toBeGreaterThan(0);
+    expect(fake.seen.at(-1)?.text).toContain('Answer: Decide for me.');
+  });
+});
+
+describe('after a recording', () => {
+  it('keeps the steps when the server stopped, and makes a draft when asked', async () => {
+    const { editor, id } = await setup();
+    const runId = await createRun(editor.id, id, request);
+    await recorded(editor.id, id, runId, ['s1.0', 's2.0']);
+    await db.recordingRun.update({
+      where: { id: runId },
+      data: { status: 'active', heartbeatAt: new Date(Date.now() - 120_000), endReason: null },
+    });
+    const state = await runState(editor.id, runId);
+    expect(state).toMatchObject({ status: 'ended', endReason: 'server_stopped', recorded: 2 });
+    const demoId = await makeDemo(editor.id, runId);
+    expect(await makeDemo(editor.id, runId)).toBe(demoId);
+    const demo = await db.demo.findUniqueOrThrow({ where: { id: demoId } });
+    expect(demo).toMatchObject({ stepCount: 2, publishedVersionId: null });
+    await expect(discardRun(editor.id, runId)).rejects.toThrow('not_found');
+  });
+
+  it('replaces only the chosen pictures and leaves the rest of the demo alone', async () => {
+    const { owner, editor, id } = await setup();
+    const first = await createRun(editor.id, id, request);
+    await recorded(editor.id, id, first, ['s1.0', 's2.0', 's3.0']);
+    const demoId = await makeDemo(editor.id, first);
+    const before = readSteps(docFromUpdate(await readDocState(editor.id, demoId)));
+    // Another editor can do it too: the plan belongs to the demo.
+    const { runId } = await startAgain(owner.id, demoId);
+    expect((await getRun(owner.id, runId)).plan?.steps).toHaveLength(3);
+    await recorded(owner.id, id, runId, ['s2.0', 's1.0']);
+
+    const compared = await compareRun(owner.id, runId);
+    expect(compared.steps.map((s) => !!s.after)).toEqual([true, true, false]);
+    expect(compared.steps.some((s) => s.edited)).toBe(false);
+    expect(await applyRun(owner.id, runId, [before[1]!.id, before[2]!.id])).toEqual({
+      demoId,
+      count: 1,
+    });
+    const after = readSteps(docFromUpdate(await readDocState(editor.id, demoId)));
+    expect(after.map((s) => s.caption)).toEqual(before.map((s) => s.caption));
+    expect(after.map((s, i) => s.assetId === before[i]!.assetId)).toEqual([true, false, true]);
+    expect(after[1]!.hotspot?.x).not.toBe(before[1]!.hotspot?.x);
+    expect(await db.recordingRun.count({ where: { id: runId } })).toBe(0);
+    // Next time that picture doesn't count as changed by hand.
+    const again = await startAgain(owner.id, demoId);
+    await recorded(owner.id, id, again.runId, ['s2.0']);
+    expect((await compareRun(owner.id, again.runId)).steps[1]).toMatchObject({ edited: false });
+  });
+});
+
+describe('saved sign-ins', () => {
+  it('belong to one person and go when they expire or leave', async () => {
+    const { owner, editor, id } = await setup();
+    const save = (site: string, days: number) =>
+      db.browserSession.create({
+        data: {
+          workspaceId: id,
+          userId: editor.id,
+          site,
+          state: seal('browser-session', '{"cookies":[]}'),
+          expiresAt: new Date(Date.now() + days * 86_400_000),
+        },
+      });
+    const row = await save('app.example.com', 1);
+    await save('old.example.com', -1);
+    expect(row.state).not.toContain('cookies');
+    expect(await listSessions(owner.id, id)).toEqual([]);
+    expect((await listSessions(editor.id, id)).map((s) => s.site)).toEqual(['app.example.com']);
+    await expect(deleteSession(owner.id, row.id)).rejects.toThrow('not_found');
+    await cleanRuns();
+    expect(await db.browserSession.count()).toBe(1);
+    const member = await db.member.findFirstOrThrow({ where: { userId: editor.id } });
+    await removeMember(owner.id, id, member.id);
+    expect(await db.browserSession.count()).toBe(0);
+  });
+});

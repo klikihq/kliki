@@ -13,6 +13,7 @@ export type Action =
   | 'people.delete'
   | 'privacy.manage'
   | 'webhooks.manage'
+  | 'ai.manage'
   | 'theme.manage'
   | 'embed.manage'
   | 'members.manage'
@@ -33,6 +34,7 @@ const minimumRole: Record<Action, Role> = {
   'people.delete': 'admin',
   'privacy.manage': 'admin',
   'webhooks.manage': 'admin',
+  'ai.manage': 'admin',
   'theme.manage': 'admin',
   'embed.manage': 'admin',
   'members.manage': 'admin',

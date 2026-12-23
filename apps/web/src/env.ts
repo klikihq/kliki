@@ -42,6 +42,16 @@ const EnvSchema = z
     TRUST_PROXY: flag,
     /** Lets webhooks and prompt recording reach private addresses. */
     ALLOW_PRIVATE_NETWORK: flag,
+    /** A browser server for prompt-based recording, such as ws://browser:3000/. Empty: start one here. */
+    BROWSER_SERVER_URL: optional,
+    /** How that browser reaches this server. */
+    BROWSER_PROXY_HOST: z.preprocess((v) => (v === '' ? undefined : v), z.string().default('web')),
+    BROWSER_PROXY_PORT: z.coerce.number().int().min(1).max(65535).default(3128),
+    /** Chrome's own sandbox, for a browser started here. */
+    BROWSER_SANDBOX: z.preprocess(
+      (v) => (v === '' ? undefined : v),
+      z.enum(['on', 'off']).default('on'),
+    ),
     /** Clean-up jobs. Turn off only on extra app servers, or in tests. */
     BACKGROUND_JOBS: z.preprocess(
       (v) => (v === '' ? undefined : v),

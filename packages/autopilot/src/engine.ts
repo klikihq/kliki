@@ -1,0 +1,1006 @@
+/**
+ * Carries out an approved plan in a browser and records each step.
+ *
+ * What the engine guarantees, whatever the AI or the page says:
+ * - only the plan's own text is ever typed;
+ * - passwords, codes and card details are never typed;
+ * - anything that sends, buys, pays, deletes, invites, publishes or changes
+ *   settings waits for the person, unless they allowed exactly that step;
+ * - it stays on the sites the person approved;
+ * - pictures are masked before they are stored or sent to the AI;
+ * - a step is recorded only after the page showed that it worked.
+ */
+import { randomUUID } from 'node:crypto';
+import { AiError, type AiProvider, type Answer, type Usage } from '@kliki/ai';
+import { hotspotFor, scrub, suggestCaption } from '@kliki/capture';
+import { RECORDING_LIMITS, type RecordedStep } from '@kliki/schema';
+import type {
+  Browser,
+  BrowserContext,
+  BrowserContextOptions,
+  Dialog,
+  ElementHandle,
+  Locator,
+  Page,
+} from 'playwright-core';
+import type { GuardProxy, ProxyPass } from '@kliki/netguard/proxy';
+import { judge, neverTyped, riskInText } from './guard';
+import {
+  atPoint,
+  byRef,
+  CantMask,
+  maskedShot,
+  readFacts,
+  readPage,
+  selectorAt,
+  settle,
+  wallOn,
+  type Named,
+  type Shot,
+  type View,
+} from './page';
+import {
+  PLAN_LIMITS,
+  screens,
+  type PlanStep,
+  type RecordingPlan,
+  type RecordingRequest,
+  type Risk,
+} from './plan';
+import { askForCheck, askForChoice, sameText } from './questions';
+
+export type SavedSession = Exclude<BrowserContextOptions['storageState'], string | undefined>;
+
+/** Something only the person can answer. */
+export type Ask =
+  | { kind: 'sign_in' }
+  | { kind: 'captcha' }
+  | { kind: 'risk'; risk: Risk; label: string }
+  | { kind: 'payment' }
+  | { kind: 'site'; host: string }
+  | { kind: 'dialog'; message: string }
+  | { kind: 'stuck'; step: string; expected: string; found: string };
+
+/** `continue`: go on from the page as it is now. `skip`: leave this step out. */
+export type Reply =
+  | { do: 'allow' }
+  | { do: 'deny' }
+  | { do: 'continue' }
+  | { do: 'skip' }
+  | { do: 'retry'; text?: string };
+
+export type LogEntry = {
+  code:
+    | 'opened'
+    | 'clicked'
+    | 'typed'
+    | 'chose'
+    | 'shown'
+    | 'by_hand'
+    | 'already_done'
+    | 'retrying'
+    | 'not_worked'
+    | 'asked'
+    | 'answered'
+    | 'skipped'
+    | 'site_blocked'
+    | 'address_blocked'
+    | 'delete_blocked'
+    | 'new_tab'
+    | 'message'
+    | 'hidden'
+    | 'took_over'
+    | 'resumed'
+    | 'paused'
+    | 'finished'
+    | 'stopped';
+  /** Short, masked details: a label, a host, a kind of risk. Never typed text. */
+  detail?: string;
+};
+
+export type Mode = 'starting' | 'running' | 'paused' | 'waiting' | 'takeover' | 'ended';
+export type EndReason =
+  | 'finished'
+  | 'stopped'
+  | 'time_limit'
+  | 'step_limit'
+  | 'cost_limit'
+  | 'waited_too_long'
+  | 'ai_failed'
+  | 'cant_mask'
+  | 'cant_open'
+  | 'browser_lost'
+  /** Something that isn't the page's fault, such as a full disk. */
+  | 'failed';
+
+export type RecordedShot = {
+  step: RecordedStep;
+  image: Buffer;
+  /** Which plan step it belongs to, and which picture of that step. Used by "Record again". */
+  planKey: string;
+};
+
+export type EngineHooks = {
+  onStep: (shot: RecordedShot) => Promise<void>;
+  onLog: (entry: LogEntry) => void;
+  onChange: () => void;
+  /** Called with what each question cost. */
+  onUsage?: (usage: Usage) => void;
+};
+
+/** Thrown by the AI handed in when the money is used up. Ends the recording. */
+export class CostLimit extends Error {
+  constructor(message = 'cost_limit') {
+    super(message);
+    this.name = 'CostLimit';
+  }
+}
+
+class Ended extends Error {
+  constructor(public readonly reason: EndReason) {
+    super(reason);
+  }
+}
+/** The step can't be done as asked. Retried once, then the person is asked. */
+class Problem extends Error {
+  constructor(
+    public readonly expected: string,
+    public readonly found: string,
+    /** Never try again by itself: it may have had an effect. */
+    public readonly final = false,
+  ) {
+    super(found);
+  }
+}
+class Skipped extends Error {}
+
+export type UserInput =
+  | { type: 'click'; x: number; y: number; double?: boolean }
+  | { type: 'hide'; x: number; y: number }
+  | { type: 'scroll'; x: number; y: number; dx: number; dy: number }
+  | { type: 'text'; text: string }
+  | { type: 'key'; key: string }
+  | { type: 'back' };
+
+const KEYS = new Set([
+  'Enter',
+  'Tab',
+  'Shift+Tab',
+  'Backspace',
+  'Delete',
+  'Escape',
+  'ArrowUp',
+  'ArrowDown',
+  'ArrowLeft',
+  'ArrowRight',
+  'Home',
+  'End',
+  'PageUp',
+  'PageDown',
+  'Control+a',
+]);
+
+const MAX_ACTIONS_PER_STEP = 5;
+const MASKED = { contacts: true } as const;
+
+type Target = {
+  locator: Locator | ElementHandle<Element>;
+  facts: Named;
+};
+
+export class Recording {
+  mode: Mode = 'starting';
+  ask: Ask | null = null;
+  endReason: EndReason | null = null;
+  /** Position in the plan, from 0. */
+  current = 0;
+  recorded = 0;
+
+  private context!: BrowserContext;
+  private pages: Page[] = [];
+  private pass: ProxyPass | null = null;
+  private readonly sites: Set<string>;
+  private readonly steps: PlanStep[];
+  private readonly stopper = new AbortController();
+  private answer: ((reply: Reply) => void) | null = null;
+  private wake: (() => void) | null = null;
+  private pauseAsked = false;
+  private takeoverAsked = false;
+  private index = 0;
+  private counts = new Map<string, number>();
+  private readonly doneNotes: string[] = [];
+  /** What the person typed by hand. In memory only, so it can be hidden in pictures. */
+  private readonly typedByHand = new Set<string>();
+  private readonly hiddenParts: { origin: string; selector: string }[] = [];
+  private readonly passedWalls = new Set<string>();
+  private activeMs = 0;
+  private activeSince: number | null = null;
+  /** The approved risk that may happen right now, if any. */
+  private allowedNow: Risk | null = null;
+  private inputQueue: Promise<unknown> = Promise.resolve();
+  private lastWasShow = false;
+  /** The page's own message box, while someone decides. The page stands still until then. */
+  private box: Promise<boolean> | null = null;
+
+  constructor(
+    private readonly options: {
+      browser: Browser;
+      proxy: GuardProxy;
+      /** How the browser reaches the proxy, such as http://127.0.0.1:4000. */
+      proxyUrl: string;
+      allowPrivate: boolean;
+      ai: AiProvider;
+      request: RecordingRequest;
+      plan: RecordingPlan;
+      session: SavedSession | null;
+      hooks: EngineHooks;
+      /** For tests. */
+      limits?: { activeMs?: number; waitMs?: number };
+    },
+  ) {
+    this.sites = new Set([new URL(options.request.url).host]);
+    this.steps = options.plan.steps.map((step) => ({ ...step }));
+  }
+
+  private get page(): Page {
+    const page = this.pages.at(-1);
+    if (!page) throw new Ended('browser_lost');
+    return page;
+  }
+  private get mask() {
+    return {
+      words: [...this.options.request.hideWords, ...this.typedByHand],
+      parts: this.hiddenParts,
+    };
+  }
+  private get known() {
+    return this.steps.flatMap((s) => (s.value ? [s.value] : []));
+  }
+  private clean(text: string, max = 200) {
+    return scrub(text, { ...MASKED, typed: this.mask.words })
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, max);
+  }
+  private log(code: LogEntry['code'], detail?: string) {
+    // Host names are shown as they are; an IP address looks like a phone number to the mask.
+    const host = ['opened', 'site_blocked', 'address_blocked', 'delete_blocked'].includes(code);
+    this.options.hooks.onLog({ code, detail: host ? detail : detail && this.clean(detail) });
+  }
+
+  // -------------------------------------------------------------------------
+  // The run
+  // -------------------------------------------------------------------------
+
+  /** Runs to the end. Never throws: the outcome is in `endReason`. */
+  async run(): Promise<EndReason> {
+    let reason: EndReason;
+    try {
+      await this.open();
+      if (this.options.request.signIn && !this.options.session)
+        await this.askPerson({ kind: 'sign_in' });
+      for (this.current = 0; this.current < this.steps.length; this.current++) {
+        this.options.hooks.onChange();
+        await this.doStep(this.steps[this.current]!);
+      }
+      // The last picture shows the result, not the button before it.
+      if (!this.lastWasShow && this.recorded) await this.show('end');
+      reason = 'finished';
+    } catch (error) {
+      reason = this.reasonFor(error);
+    }
+    this.pauseClock();
+    this.mode = 'ended';
+    this.ask = null;
+    this.endReason = reason;
+    this.log(reason === 'finished' ? 'finished' : 'stopped', reason);
+    this.pass?.close();
+    await this.context?.close().catch(() => undefined);
+    this.options.hooks.onChange();
+    return reason;
+  }
+
+  private reasonFor(error: unknown): EndReason {
+    if (this.stopper.signal.aborted) return 'stopped';
+    if (error instanceof Ended) return error.reason;
+    if (error instanceof CostLimit) return 'cost_limit';
+    if (error instanceof AiError) return 'ai_failed';
+    if (error instanceof CantMask) return 'cant_mask';
+    if (!this.options.browser.isConnected()) return 'browser_lost';
+    console.error(
+      'Prompt recording:',
+      error instanceof Error ? error.message.split('\n')[0] : error,
+    );
+    return 'browser_lost';
+  }
+
+  private async open() {
+    const { request, proxy } = this.options;
+    const screen = screens[request.screen];
+    this.pass = proxy.open({
+      allowPrivate: this.options.allowPrivate,
+      onBlocked: (host, reason) => {
+        if (reason === 'private_address') this.log('address_blocked', host);
+        this.blocked.add(host);
+      },
+    });
+    this.context = await this.options.browser.newContext({
+      viewport: { width: screen.width, height: screen.height },
+      deviceScaleFactor: 2,
+      isMobile: screen.mobile,
+      hasTouch: screen.mobile,
+      acceptDownloads: false,
+      serviceWorkers: 'block',
+      permissions: [],
+      proxy: {
+        server: this.options.proxyUrl,
+        username: this.pass.username,
+        password: this.pass.password,
+      },
+      storageState: this.options.session ?? undefined,
+    });
+    this.context.setDefaultTimeout(10_000);
+    await this.context.route('**/*', async (route) => {
+      const req = route.request();
+      if (this.mode !== 'takeover') {
+        const page = this.pages.at(-1);
+        if (
+          req.isNavigationRequest() &&
+          page &&
+          req.frame() === page.mainFrame() &&
+          !this.onSite(req.url())
+        ) {
+          this.offSite = new URL(req.url()).host;
+          this.log('site_blocked', this.offSite);
+          // "Nothing to show": the browser stays on the page it was on.
+          return route.fulfill({ status: 204 });
+        }
+        if (req.method() === 'DELETE' && this.allowedNow !== 'delete') {
+          this.log('delete_blocked', new URL(req.url()).host);
+          return route.abort('blockedbyclient');
+        }
+      }
+      return route.continue();
+    });
+    this.context.on('page', (page) => this.addPage(page));
+    await this.context.newPage();
+    this.startClock();
+    this.setMode('running');
+    try {
+      await this.page.goto(request.url, { waitUntil: 'domcontentloaded', timeout: 30_000 });
+    } catch {
+      if (!this.offSite) throw new Ended('cant_open');
+    }
+    if (this.blocked.has(new URL(request.url).hostname)) throw new Ended('cant_open');
+    await settle(this.page);
+    await this.stayOnSite();
+    this.log('opened', new URL(request.url).host);
+  }
+
+  private offSite: string | null = null;
+  /** Hosts the proxy refused. Their pages are empty, not real. */
+  private readonly blocked = new Set<string>();
+
+  private onSite(address: string): boolean {
+    if (address === 'about:blank' || address.startsWith('blob:') || address.startsWith('data:'))
+      return true;
+    try {
+      return this.sites.has(new URL(address).host);
+    } catch {
+      return false;
+    }
+  }
+
+  private addPage(page: Page) {
+    this.pages.push(page);
+    if (this.pages.length > 1) this.log('new_tab');
+    page.on('close', () => {
+      this.pages = this.pages.filter((p) => p !== page);
+    });
+    page.on('dialog', (dialog) => void this.handleDialog(dialog));
+  }
+
+  /** The page's own message boxes. Yes-or-no ones are for the person. */
+  private async handleDialog(dialog: Dialog) {
+    const message = this.clean(dialog.message());
+    this.log('message', message);
+    if (dialog.type() === 'alert' || dialog.type() === 'beforeunload')
+      return dialog.accept().catch(() => undefined);
+    const risk = riskInText(dialog.message());
+    if (dialog.type() === 'confirm' && risk && risk === this.allowedNow)
+      return dialog.accept().catch(() => undefined);
+    this.box = (async () => {
+      try {
+        const reply = await this.askPerson({ kind: 'dialog', message });
+        const yes = reply.do === 'allow';
+        await (yes ? dialog.accept() : dialog.dismiss());
+        return yes;
+      } catch {
+        await dialog.dismiss().catch(() => undefined);
+        return false;
+      }
+    })();
+    await this.box;
+  }
+
+  // -------------------------------------------------------------------------
+  // One step
+  // -------------------------------------------------------------------------
+
+  private async doStep(step: PlanStep) {
+    let tries = 0;
+    let problem: string | null = null;
+    let allowance = step.allowed ? step.risk : null;
+    for (let actions = 0; ;) {
+      try {
+        await this.ready();
+        if (step.kind === 'show') return await this.show(step.id);
+        const used = await this.act(step, problem, allowance);
+        if (used.risky) allowance = null; // Allowed once, not for ever.
+        problem = null;
+        if (used.finished) {
+          this.doneNotes.push(step.text);
+          return;
+        }
+        if (++actions >= MAX_ACTIONS_PER_STEP)
+          throw new Problem(step.text, 'It took too many clicks.', true);
+      } catch (error) {
+        if (error instanceof Skipped) {
+          this.log('skipped', step.text);
+          return;
+        }
+        const stuck = this.asProblem(error, step);
+        if (!stuck.final && ++tries <= 1) {
+          this.log('retrying', stuck.found);
+          problem = stuck.found;
+          continue;
+        }
+        this.log('not_worked', stuck.found);
+        const reply = await this.askPerson({
+          kind: 'stuck',
+          step: step.text,
+          expected: this.clean(stuck.expected || step.text, 300),
+          found: this.clean(stuck.found, 300),
+        });
+        if (reply.do !== 'retry' && reply.do !== 'allow') {
+          // "Continue" after doing it by hand: those clicks were recorded already.
+          if (reply.do !== 'continue') this.log('skipped', step.text);
+          this.doneNotes.push(step.text);
+          return;
+        }
+        if (reply.do === 'retry' && reply.text?.trim())
+          step.text = reply.text.trim().slice(0, PLAN_LIMITS.text);
+        tries = 0;
+        actions = 0;
+        problem = null;
+      }
+    }
+  }
+
+  /** Turns "the browser couldn't do that" into a problem; lets everything else through. */
+  private asProblem(error: unknown, step: PlanStep): Problem {
+    if (error instanceof Problem) return error;
+    if (this.stopper.signal.aborted || error instanceof Ended || error instanceof CostLimit)
+      throw error;
+    if (error instanceof CantMask) throw error;
+    if (error instanceof AiError) {
+      if (error.code === 'unreadable' || error.code === 'refused' || error.code === 'busy')
+        return new Problem(step.text, `The AI gave no usable answer (${error.code}).`);
+      throw error;
+    }
+    if (!this.options.browser.isConnected() || !this.pages.length) throw new Ended('browser_lost');
+    return new Problem(step.text, 'The page did not respond as expected.');
+  }
+
+  private async act(step: PlanStep, problem: string | null, allowance: Risk | null) {
+    const { ai, request, plan } = this.options;
+    const before = await this.look();
+    const shot = await maskedShot(this.page, this.mask);
+    const choice = await this.paid(
+      askForChoice(
+        ai,
+        {
+          step,
+          goal: request.prompt || plan.title,
+          language: request.language,
+          done: this.doneNotes,
+          problem,
+          view: before,
+          jpeg: shot.jpeg,
+        },
+        this.stopper.signal,
+      ),
+    );
+    await this.gate();
+
+    if (choice.action === 'done') {
+      this.log('already_done', step.text);
+      return { finished: true, risky: false };
+    }
+    if (choice.action === 'stuck') throw new Problem(choice.expected, choice.found || step.text);
+
+    const target = await this.find(choice, before);
+    const { facts } = target;
+    const typing = choice.action === 'type';
+    if (typing && step.kind !== 'type')
+      throw new Problem(step.text, 'The AI wanted to type something that is not in the plan.');
+    const never = typing || facts.role === 'textbox' ? neverTyped(facts) : null;
+    if (never === 'payment') {
+      await this.leaveToPerson({ kind: 'payment' });
+      return { finished: true, risky: false };
+    }
+    if (never) {
+      await this.leaveToPerson({ kind: 'sign_in' });
+      return { finished: false, risky: false };
+    }
+
+    let risky = false;
+    if (!typing) {
+      // The AI can add a warning but never take one away.
+      const risk = judge(facts).risk ?? (choice.effect === 'none' ? null : choice.effect);
+      if (risk) {
+        risky = true;
+        if (risk !== allowance) {
+          const reply = await this.askPerson({
+            kind: 'risk',
+            risk,
+            label: this.clean(facts.label, 120),
+          });
+          if (reply.do === 'skip' || reply.do === 'deny') throw new Skipped();
+          if (reply.do !== 'allow') return { finished: true, risky: false };
+        }
+        this.allowedNow = risk;
+      }
+    }
+
+    try {
+      return { ...(await this.perform(step, choice, target, before)), risky };
+    } catch (error) {
+      if (risky && !(error instanceof Problem && error.final)) {
+        const known = this.asProblem(error, step);
+        // It may have been sent. Trying again could send it twice.
+        throw new Problem(known.expected, known.found, true);
+      }
+      throw error;
+    } finally {
+      this.allowedNow = null;
+    }
+  }
+
+  private async find(
+    choice: { ref: string | null; x: number | null; y: number | null },
+    view: View,
+  ): Promise<Target> {
+    if (choice.ref) {
+      const item = view.items.find((i) => i.ref === choice.ref);
+      if (!item) throw new Problem('', 'The chosen element is not on the page.');
+      const locator = byRef(this.page, item.ref);
+      return { locator, facts: await readFacts(locator, item) };
+    }
+    if (choice.x === null || choice.y === null)
+      throw new Problem('', 'The AI did not say what to press.');
+    const { width, height } = this.page.viewportSize()!;
+    const handle = await atPoint(this.page, (choice.x / 100) * width, (choice.y / 100) * height);
+    if (!handle) throw new Problem('', 'There is nothing at that place.');
+    return { locator: handle, facts: await readFacts(handle) };
+  }
+
+  private async perform(
+    step: PlanStep,
+    choice: { action: string; caption: string },
+    target: Target,
+    before: View,
+  ): Promise<{ finished: boolean }> {
+    const { facts } = target;
+    const locator = target.locator as Locator;
+    await locator.scrollIntoViewIfNeeded();
+    const shot = await maskedShot(this.page, this.mask);
+    const place = await locator.boundingBox();
+    if (!place) throw new Problem(step.text, `${facts.label || 'It'} can't be seen on the page.`);
+    // The page may have swapped it for something else while we were looking.
+    const now = await readFacts(locator);
+    if (now.path !== facts.path || !facts.name.includes(now.name))
+      if (now.tag !== facts.tag || judge(now).risk !== judge(facts).risk)
+        throw new Problem(step.text, 'The page changed just before the click.');
+    const draft = this.draft(shot, place, facts, choice.caption);
+    const label = facts.label || facts.role;
+
+    if (choice.action === 'type') {
+      await locator.fill(step.value!);
+      const kept = await locator
+        .inputValue()
+        .catch(() => locator.evaluate((el) => (el as HTMLElement).innerText));
+      if (kept.trim() !== step.value!.trim())
+        throw new Problem(step.text, 'The field did not keep the text.');
+      await this.commit(step.id, draft);
+      this.log('typed', label);
+      return { finished: true };
+    }
+    if (choice.action === 'choose' && facts.tag === 'SELECT') {
+      const chosen = await locator
+        .selectOption({ label: step.value ?? '' }, { timeout: 3000 })
+        .catch(() => []);
+      if (!chosen.length) throw new Problem(step.text, `"${step.value}" is not in the list.`);
+      await this.commit(step.id, draft);
+      this.log('chose', label);
+      await settle(this.page);
+      return { finished: true };
+    }
+
+    this.offSite = null;
+    this.box = null;
+    try {
+      await locator.click({ timeout: 8000 });
+    } catch (error) {
+      // A message box holds the click up for as long as the person thinks.
+      if (!this.box) throw error;
+    }
+    // Set by the page while we clicked, which the type checker can't see.
+    const box = this.box as Promise<boolean> | null;
+    if (box && !(await box)) throw new Skipped();
+    await settle(this.page);
+    if (this.offSite || !this.onSite(this.page.url())) {
+      await this.stayOnSite();
+      const after = await this.look();
+      if (sameText(before, after)) throw new Problem(step.text, 'It leads to another site.', true);
+    }
+    const after = await this.look();
+    const { jpeg } = await maskedShot(this.page, this.mask);
+    if (sameText(before, after) && jpeg.equals(shot.jpeg))
+      throw new Problem(step.text, 'Nothing on the page changed.');
+    const check = await this.paid(
+      askForCheck(
+        this.options.ai,
+        { step, pressed: `${facts.role} "${this.clean(facts.label)}"`, before, after, jpeg },
+        this.stopper.signal,
+      ),
+    );
+    if (!check.worked) throw new Problem(step.text, check.found || 'It did not work.');
+    await this.commit(step.id, draft);
+    this.log('clicked', label);
+    return { finished: check.finished };
+  }
+
+  // -------------------------------------------------------------------------
+  // Recording
+  // -------------------------------------------------------------------------
+
+  private draft(
+    shot: Shot,
+    box: { x: number; y: number; width: number; height: number } | null,
+    facts: { label: string; role: string } | null,
+    caption: string,
+    click?: { x: number; y: number },
+  ): Omit<RecordedShot, 'planKey'> {
+    const { width, height } = this.page.viewportSize()!;
+    const pct = (n: number, of: number) =>
+      Math.round(Math.max(0, Math.min(100, (n / of) * 100)) * 100) / 100;
+    const area = box && {
+      x: pct(box.x, width),
+      y: pct(box.y, height),
+      w: pct(Math.min(box.width, width - Math.max(box.x, 0)), width),
+      h: pct(Math.min(box.height, height - Math.max(box.y, 0)), height),
+    };
+    const point = click
+      ? { x: pct(click.x, width), y: pct(click.y, height) }
+      : area && { x: area.x + area.w / 2, y: area.y + area.h / 2 };
+    const label = this.clean(facts?.label ?? '', RECORDING_LIMITS.label);
+    const role = (facts?.role ?? '').slice(0, RECORDING_LIMITS.role);
+    const step: RecordedStep = {
+      id: randomUUID(),
+      index: this.index++,
+      action: facts ? 'click' : 'manual',
+      click: facts ? point : null,
+      box: facts && hotspotFor(point, area) ? area : null,
+      label,
+      role,
+      pageTitle: '',
+      viewport: { width, height, scale: 2 },
+      caption: this.clean(caption, 1000) || (facts ? suggestCaption('click', label, role) : ''),
+      uncertain: false,
+    };
+    return { step, image: shot.png };
+  }
+
+  private async commit(key: string, draft: Omit<RecordedShot, 'planKey'>) {
+    if (this.recorded >= Math.min(RECORDING_LIMITS.steps, this.options.request.maxSteps * 3))
+      throw new Ended('step_limit');
+    const n = this.counts.get(key) ?? 0;
+    this.counts.set(key, n + 1);
+    draft.step.pageTitle = this.clean(await this.page.title().catch(() => ''));
+    try {
+      await this.options.hooks.onStep({ ...draft, planKey: `${key}.${n}` });
+    } catch (error) {
+      console.error('Prompt recording, saving a step:', error);
+      throw new Ended('failed');
+    }
+    this.recorded++;
+    this.lastWasShow = draft.step.action === 'manual';
+    this.options.hooks.onChange();
+  }
+
+  private async show(key: string) {
+    await this.ready();
+    const shot = await maskedShot(this.page, this.mask);
+    await this.commit(key, this.draft(shot, null, null, ''));
+    this.log('shown');
+  }
+
+  private look(): Promise<View> {
+    return readPage(this.page, this.known, this.mask.words);
+  }
+
+  private async paid<T>(question: Promise<Answer<T>>): Promise<T> {
+    try {
+      const { value, usage } = await question;
+      this.options.hooks.onUsage?.(usage);
+      return value;
+    } catch (error) {
+      if (error instanceof AiError) this.options.hooks.onUsage?.(error.usage);
+      throw error;
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // Waiting for the person
+  // -------------------------------------------------------------------------
+
+  /** Everything that must be true before the AI looks at the page. */
+  private async ready() {
+    await this.gate();
+    await settle(this.page);
+    await this.stayOnSite();
+    const wall = await wallOn(this.page);
+    const place = `${wall} ${new URL(this.page.url()).host}${new URL(this.page.url()).pathname}`;
+    if (wall && !this.passedWalls.has(place)) {
+      await this.leaveToPerson({ kind: wall });
+      this.passedWalls.add(place);
+      await settle(this.page);
+      await this.stayOnSite();
+    }
+  }
+
+  private async stayOnSite() {
+    for (;;) {
+      const here = this.page.url();
+      const host = this.onSite(here) ? this.offSite : new URL(here).host;
+      this.offSite = null;
+      if (!host) return;
+      const reply = await this.askPerson({ kind: 'site', host });
+      if (reply.do === 'allow') {
+        this.sites.add(host);
+        if (this.onSite(here)) return; // The step is tried again and now gets through.
+      } else if (!this.onSite(this.page.url())) {
+        if (this.pages.length > 1) await this.page.close();
+        else await this.page.goBack({ timeout: 10_000 }).catch(() => undefined);
+        if (!this.onSite(this.page.url()))
+          await this.page.goto(this.options.request.url).catch(() => undefined);
+        await settle(this.page);
+      } else return;
+    }
+  }
+
+  private async leaveToPerson(ask: Ask) {
+    const reply = await this.askPerson(ask);
+    if (reply.do === 'skip') throw new Skipped();
+  }
+
+  /** Stops the clock, asks, and waits. The person can use the browser meanwhile. */
+  private async askPerson(ask: Ask): Promise<Reply> {
+    this.log('asked', ask.kind === 'risk' ? `${ask.risk}: ${ask.label}` : ask.kind);
+    const outer = { ask: this.ask, answer: this.answer, mode: this.mode };
+    this.ask = ask;
+    this.pauseClock();
+    // Signing in and "do it yourself" need the browser right away.
+    this.setMode(['sign_in', 'captcha', 'payment'].includes(ask.kind) ? 'takeover' : 'waiting');
+    try {
+      return await this.waitFor<Reply>((resolve) => {
+        this.answer = resolve;
+      });
+    } finally {
+      this.ask = outer.ask;
+      this.answer = outer.answer;
+      if (!outer.ask) this.startClock();
+      this.setMode(outer.ask ? outer.mode : 'running');
+    }
+  }
+
+  private async waitFor<T>(start: (resolve: (value: T) => void) => void): Promise<T> {
+    const { signal } = this.stopper;
+    if (signal.aborted) throw new Ended('stopped');
+    let timer: NodeJS.Timeout | undefined;
+    let stop: (() => void) | undefined;
+    try {
+      return await new Promise<T>((resolve, reject) => {
+        start(resolve);
+        stop = () => reject(new Ended('stopped'));
+        signal.addEventListener('abort', stop, { once: true });
+        timer = setTimeout(
+          () => reject(new Ended('waited_too_long')),
+          this.options.limits?.waitMs ?? PLAN_LIMITS.waitMinutes * 60_000,
+        );
+      });
+    } finally {
+      clearTimeout(timer);
+      if (stop) signal.removeEventListener('abort', stop);
+    }
+  }
+
+  /** Where a pause or stop takes effect: between actions, never halfway through one. */
+  private async gate() {
+    if (this.stopper.signal.aborted) throw new Ended('stopped');
+    if (this.activeTime() > (this.options.limits?.activeMs ?? PLAN_LIMITS.minutes * 60_000))
+      throw new Ended('time_limit');
+    if (!this.pauseAsked && !this.takeoverAsked) return;
+    this.pauseClock();
+    while (this.pauseAsked || this.takeoverAsked) {
+      this.setMode(this.takeoverAsked ? 'takeover' : 'paused');
+      await this.waitFor<void>((resolve) => {
+        this.wake = resolve;
+      });
+    }
+    this.log('resumed');
+    this.startClock();
+    this.setMode('running');
+  }
+
+  private setMode(mode: Mode) {
+    this.mode = mode;
+    this.options.hooks.onChange();
+  }
+  private startClock() {
+    this.activeSince ??= Date.now();
+  }
+  private pauseClock() {
+    this.activeMs = this.activeTime();
+    this.activeSince = null;
+  }
+  private activeTime() {
+    return this.activeMs + (this.activeSince === null ? 0 : Date.now() - this.activeSince);
+  }
+
+  // -------------------------------------------------------------------------
+  // What the person can do
+  // -------------------------------------------------------------------------
+
+  pause() {
+    if (this.mode === 'ended' || this.pauseAsked) return;
+    this.pauseAsked = true;
+    this.log('paused');
+  }
+
+  /** Lets the person use the browser: at once while waiting, else after the current action. */
+  takeOver() {
+    if (this.mode === 'ended' || this.mode === 'takeover') return;
+    this.log('took_over');
+    if (this.ask) return this.setMode('takeover');
+    this.takeoverAsked = true;
+    this.wake?.();
+  }
+
+  /** Ends a pause or a takeover that wasn't started by a question. */
+  resume() {
+    this.pauseAsked = false;
+    this.takeoverAsked = false;
+    if (this.ask && this.mode === 'takeover') this.setMode('waiting');
+    this.wake?.();
+  }
+
+  reply(reply: Reply) {
+    if (!this.answer || !this.ask) return false;
+    const answer = this.answer;
+    this.answer = null;
+    this.log('answered', reply.do);
+    answer(reply);
+    return true;
+  }
+
+  stop() {
+    this.stopper.abort();
+    // Frees whatever the browser is in the middle of.
+    void this.context?.close().catch(() => undefined);
+  }
+
+  /** The screen as it is now, for the person only. Not masked, not stored. */
+  async screen(): Promise<Buffer | null> {
+    if (this.mode === 'ended' || !this.pages.length) return null;
+    return this.page
+      .screenshot({ type: 'jpeg', quality: 60, scale: 'css', animations: 'allow', timeout: 5000 })
+      .catch(() => null);
+  }
+
+  /** The person's own mouse and keyboard, in order. Only while they have taken over. */
+  input(event: UserInput): Promise<void> {
+    const next = this.inputQueue.then(async () => {
+      if (this.mode !== 'takeover') return;
+      await this.handleInput(event);
+    });
+    this.inputQueue = next.catch(() => undefined);
+    return next.catch(() => undefined);
+  }
+
+  private async handleInput(event: UserInput) {
+    const { page } = this;
+    const { width, height } = page.viewportSize()!;
+    const at = (e: { x: number; y: number }) =>
+      [(e.x / 100) * width, (e.y / 100) * height] as const;
+    switch (event.type) {
+      case 'click': {
+        const [x, y] = at(event);
+        await this.recordByHand(x, y);
+        await (event.double ? page.mouse.dblclick(x, y) : page.mouse.click(x, y));
+        return;
+      }
+      case 'hide': {
+        const [x, y] = at(event);
+        const selector = await selectorAt(page, x, y);
+        if (selector) this.hiddenParts.push({ origin: new URL(page.url()).origin, selector });
+        this.log('hidden');
+        return;
+      }
+      case 'scroll':
+        await page.mouse.move(...at(event));
+        await page.mouse.wheel(event.dx, event.dy);
+        return;
+      case 'text':
+        await page.keyboard.insertText(event.text);
+        await this.rememberTyped();
+        return;
+      case 'key':
+        if (KEYS.has(event.key)) await page.keyboard.press(event.key);
+        await this.rememberTyped();
+        return;
+      case 'back':
+        await page.goBack({ timeout: 10_000 }).catch(() => undefined);
+    }
+  }
+
+  /** Clicks made by hand become steps too, except while signing in or paying. */
+  private async recordByHand(x: number, y: number) {
+    if (this.ask && ['sign_in', 'captcha', 'payment'].includes(this.ask.kind)) return;
+    if (!this.onSite(this.page.url()) || (await wallOn(this.page))) return;
+    try {
+      const handle = await atPoint(this.page, x, y);
+      if (!handle) return;
+      const facts = await readFacts(handle);
+      if (neverTyped(facts)) return;
+      const shot = await maskedShot(this.page, this.mask);
+      const box = await handle.boundingBox();
+      const key = this.steps[this.current]?.id ?? 'end';
+      await this.commit(key, this.draft(shot, box, facts, '', { x, y }));
+      this.log('by_hand', facts.label || facts.role);
+    } catch (error) {
+      if (error instanceof Ended) throw error;
+      // The person's click matters more than its picture.
+    }
+  }
+
+  private async rememberTyped() {
+    const value = await this.page
+      .evaluate(() => {
+        const el = document.activeElement as HTMLInputElement | null;
+        if (!el || el.type === 'password' || el.autocomplete === 'one-time-code') return '';
+        return el.value ?? (el.isContentEditable ? el.innerText : '');
+      })
+      .catch(() => '');
+    for (const old of this.typedByHand) if (value.startsWith(old)) this.typedByHand.delete(old);
+    if (value.trim().length > 2) this.typedByHand.add(value.trim().slice(0, 500));
+  }
+
+  /** The sign-in state for the approved sites only, to be encrypted by the caller. */
+  async session(): Promise<SavedSession | null> {
+    if (this.mode === 'ended') return null;
+    const all = await this.context.storageState({ indexedDB: true });
+    const hosts = [...this.sites].map((site) => site.split(':')[0]!);
+    const covers = (domain: string) =>
+      hosts.some(
+        (host) =>
+          host === domain.replace(/^\./, '') ||
+          host.endsWith(domain.startsWith('.') ? domain : `.${domain}`),
+      );
+    return {
+      cookies: all.cookies.filter((c) => covers(c.domain)),
+      origins: all.origins.filter((o) => this.sites.has(new URL(o.origin).host)),
+    };
+  }
+}

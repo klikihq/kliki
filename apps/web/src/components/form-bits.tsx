@@ -2,10 +2,23 @@
 
 import type { MessageKey } from '@kliki/i18n';
 import { Alert, Button } from '@kliki/ui';
-import type { ComponentProps } from 'react';
+import { startTransition, type ComponentProps, type SubmitEvent } from 'react';
 import { useFormStatus } from 'react-dom';
 import type { ActionState } from '@/lib/action-state';
 import { useT } from './i18n';
+
+/**
+ * Sends a form without emptying it. With `<form action>`, React resets the form
+ * afterwards, and lists jump back to their first choice while the page's own
+ * state still says otherwise. Use this for forms that keep their values.
+ */
+export function keepValues(action: (form: FormData) => void) {
+  return (event: SubmitEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    startTransition(() => action(form));
+  };
+}
 
 /** Submit button that shows progress while its form is being sent. */
 export function SubmitButton({ children, ...props }: ComponentProps<typeof Button>) {

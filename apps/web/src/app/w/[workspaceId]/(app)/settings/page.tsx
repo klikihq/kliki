@@ -6,7 +6,9 @@ import { loadWorkspace } from '@/lib/workspace-context';
 import { PUBLIC_LINK_SECONDS, signAssets } from '@/lib/assets';
 import { listEmbedDomains, themeFor } from '@/lib/theme';
 import { getPrivacy } from '@/lib/people';
+import { getAiSettings } from '@/lib/ai';
 import { listWebhooks } from '@/lib/webhooks';
+import { AiForm } from './ai-form';
 import { DeleteWorkspaceForm, RenameForm } from './forms';
 import { PrivacyForm, Webhooks } from './analytics-forms';
 import { EmbedDomainsForm, LogoForm, ThemeForm } from './theme-forms';
@@ -69,6 +71,15 @@ export default async function SettingsPage(props: PageProps<'/w/[workspaceId]/se
           </h2>
           <p className="mt-1 text-muted">{t('webhooks.intro')}</p>
           <Webhooks workspaceId={workspaceId} hooks={await listWebhooks(user.id, workspaceId)} />
+        </section>
+      ) : null}
+      {can(member.role, 'ai.manage') ? (
+        <section aria-labelledby="ai-title" id="ai" className="scroll-mt-8">
+          <h2 id="ai-title" className="text-xl font-semibold">
+            {t('ai.title')}
+          </h2>
+          <p className="mt-1 text-muted">{t('ai.intro')}</p>
+          <AiForm workspaceId={workspaceId} {...await getAiSettings(user.id, workspaceId)} />
         </section>
       ) : null}
       {can(member.role, 'workspace.delete') ? (

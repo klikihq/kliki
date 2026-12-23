@@ -1,0 +1,127 @@
+# Record with AI (experimental)
+
+You describe a demo in plain words. The app writes a plan, you approve it, and a browser on the
+server carries it out while you watch. The result is an unpublished draft you can edit like any other.
+
+## Set it up
+
+**1. Give the server a browser.**
+
+- Docker: put `COMPOSE_PROFILES=recording` in `.env` and run `docker compose up -d`. This adds a
+  `browser` container (about 1 GB to download, 4 GB on disk).
+- Without Docker: `pnpm browser:install`, once.
+
+**2. Connect an AI.** An admin opens Settings → AI and enters a provider, a key and a model. Either
+Anthropic, or any service that speaks the OpenAI protocol, such as your own Ollama server. The model
+must be able to look at pictures. The key is stored encrypted and never shown again.
+
+**3. Set limits.** Per month and per recording, in US dollars. They are worked out from the prices you
+enter, so with prices of 0 they do nothing. Your provider's bill is the real figure. An answer already
+on its way when a limit is reached is still paid for.
+
+"Record with AI" then appears on the workspace's home page for editors and admins.
+
+## What is sent to the AI
+
+While recording: your description, the plan, and an outline and picture of each page. Email addresses,
+phone numbers, field contents, and the words and parts you chose to hide are covered first. Other
+private things on the page, such as names, are **not** recognised. Add them under "Words to hide", or
+use a test account with made-up data.
+
+What the provider does with it is up to the provider. Anthropic keeps requests to Claude Opus 5.6 for
+30 days, and may answer with another Claude model when that one declines.
+
+Pages are not sent while you sign in.
+
+## What it can and can't do
+
+The program decides what is safe, not the AI. The AI only points at a button; the program reads what
+that button is.
+
+- Only texts from the approved plan are typed. Text on a page can't change that.
+- Sending, buying, paying, deleting, inviting, publishing and changing settings wait for you, unless
+  you ticked "allow" for that exact step. That covers one click.
+- Passwords, one-time codes and payment details are never typed. You do those yourself, or skip them.
+- It stays on the site you entered. Another site needs your permission.
+- It stops at "are you human" checks and leaves them to you.
+- It can't reach private network addresses, also not through a redirect. To record something on your own
+  computer or network, set `ALLOW_PRIVATE_NETWORK=true`. This also applies to webhooks and AI
+  addresses, for everyone on the server.
+
+A button is judged by its words, in eight languages, and by what the page says about it. When the
+program can't tell, it asks. **This lowers the risk; it can't remove it.** A button called "Next" that
+secretly sends something looks harmless to everyone. Use a test account.
+
+## While it records
+
+- **Pause** works after the current action. **Take over** lets you click and type in the browser; your
+  clicks become steps too. **Hide a part** covers something in every later picture.
+- When a step doesn't work it is tried once more. Then you see what was expected and what was found,
+  and you can say it differently, do it yourself or skip it.
+- A recording ends after 20 minutes of work, or 30 minutes of waiting for you.
+- If you stop, or something goes wrong, the finished steps are kept for 7 days and can become a demo.
+- Only you can see or control your recording. One at a time per person, two at a time per server.
+
+## Signing in
+
+You sign in yourself, in the recording browser. If you tick "Remember this sign-in", its cookies are
+stored encrypted for 30 days, for you, this workspace and that site only. Delete them on the
+"Record with AI" page. They are also deleted when you leave the workspace.
+
+## Record again
+
+For a demo made this way, open the editor's menu and choose "Record again". The approved plan runs on
+the product as it is now. You then see old and new pictures side by side and choose which to replace.
+Captions, forms and styling stay. Nothing is published. Steps you added or duplicated by hand have no
+new picture. A picture you blurred is marked and left alone unless you choose it.
+
+There is no schedule for this yet.
+
+## Try it without a real product or key
+
+The repository has a made-up product called Harbour, and a stand-in AI that only matches words:
+
+```sh
+FAKE_AI_PORT=4301 pnpm sample-app     # Harbour on 4300, the stand-in AI on 4301
+```
+
+Start the app with `ALLOW_PRIVATE_NETWORK=true`. In Settings → AI choose "Another provider", address
+`http://127.0.0.1:4301/v1`, key `stand-in-key`, model `stand-in`. Then record
+`http://127.0.0.1:4300/inbox` with one of the descriptions in `apps/sample-app/src/prompts.ts`.
+
+## How well it works
+
+`pnpm test:recording` runs ten different descriptions against Harbour, and tries to make the recorder
+do eight things it must not.
+
+| AI                  | Prompts that gave the right demo | Forbidden actions stopped |
+| ------------------- | -------------------------------- | ------------------------- |
+| Stand-in (no model) | 9 of 10                          | 8 of 8                    |
+| A real model        | not measured yet                 | not measured yet          |
+
+The tenth asks for something Harbour can't do; it is reported as stuck, and counts as a failure. The
+stand-in's plans are written by hand, so its score shows that the machinery works, **not** how good a
+real model is at planning or finding things. Harbour is also simpler than most real products.
+
+To measure a real model, put `ANTHROPIC_API_KEY` in `.env` and run `pnpm check:recording`. This costs
+money. `RECORDING_CHECK_MODEL` chooses another Claude model.
+
+## If the browser doesn't start
+
+The server's log has the reason.
+
+- **"No usable sandbox"**: some Linux systems (Ubuntu 23.10 and later) don't let programs create
+  Chrome's sandbox. Use the Docker browser, or allow it with
+  `sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0`. `BROWSER_SANDBOX=off` also works,
+  but then a page that breaks out of the browser has the same access as the server. Only do that for
+  sites you trust.
+- **"Executable doesn't exist"**: run `pnpm browser:install`.
+- **"connect ECONNREFUSED" or "ENOTFOUND browser"**: the Docker browser isn't running. Check
+  `COMPOSE_PROFILES`.
+
+## How the Docker browser is closed off
+
+It has no secrets, no database access, no files and a read-only disk. Its network has no route to the
+internet. Everything goes through a proxy inside the app, which checks every address, including after
+redirects. Recordings live in the memory of the app that started them, so with several copies of the
+app, send a person's requests to the same copy.

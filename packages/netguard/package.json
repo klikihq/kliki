@@ -6,7 +6,8 @@
   "description": "Keeps outgoing requests away from private networks.",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./proxy": "./src/proxy.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",

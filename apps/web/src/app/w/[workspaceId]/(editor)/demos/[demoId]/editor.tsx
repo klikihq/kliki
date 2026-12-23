@@ -28,6 +28,7 @@ import {
   MenuTrigger,
   MoreIcon,
   PlayIcon,
+  RecordIcon,
   RedoIcon,
   TrashIcon,
   UndoIcon,
@@ -45,6 +46,7 @@ import { ShareDialog, type Sharing } from './share-dialog';
 import { StepList } from './step-list';
 import { imageFiles, uploadImage, UploadError } from './upload';
 import { useDemoDoc, useImages, type SignedImage } from './use-demo-doc';
+import { recordAgainAction } from '@/actions/recordings';
 import { VersionsDialog } from './versions-dialog';
 
 export type EditorProps = {
@@ -60,6 +62,8 @@ export type EditorProps = {
   canPublish: boolean;
   canDelete: boolean;
   canManageEmbed: boolean;
+  /** It was recorded from a plan that can be carried out again. */
+  canRecordAgain: boolean;
   embedDomains: string[];
 };
 
@@ -442,6 +446,18 @@ export function Editor(props: EditorProps) {
                 <KeyboardIcon />
                 {t('editor.shortcuts')}
               </MenuItem>
+              {props.canRecordAgain ? (
+                <MenuItem
+                  onSelect={() => {
+                    void recordAgainAction(props.demoId).then((state) => {
+                      if (state.error) setNotice({ tone: 'error', key: state.error });
+                    });
+                  }}
+                >
+                  <RecordIcon />
+                  {t('editor.recordAgain')}
+                </MenuItem>
+              ) : null}
               {props.canDelete ? (
                 <>
                   <MenuSeparator />

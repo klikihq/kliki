@@ -356,6 +356,11 @@ export function setHotspot(doc: Y.Doc, stepId: string, hotspot: Hotspot | null):
   );
 }
 
+/** Swaps a step's picture and leaves everything else as it is. */
+export function setStepImage(doc: Y.Doc, stepId: string, assetId: string): void {
+  doc.transact(() => stepsMap(doc).get(stepId)?.set('assetId', assetId));
+}
+
 export function setButtonText(doc: Y.Doc, stepId: string, text: string | null): void {
   const value = text === null || text.trim() === '' ? null : text.slice(0, DEMO_LIMITS.buttonText);
   doc.transact(() => stepsMap(doc).get(stepId)?.set('buttonText', value));

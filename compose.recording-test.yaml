@@ -1,0 +1,20 @@
+# For tests: the sample product and the stand-in AI next to the app, so
+# "Record with AI" can be tried without a key. Used by CI:
+#   docker compose -f compose.yaml -f compose.recording-test.yaml --profile recording up
+# Not for real use: it lets the app reach private addresses.
+services:
+  web:
+    environment:
+      ALLOW_PRIVATE_NETWORK: 'true'
+  sample:
+    image: node:24-bookworm-slim
+    command: node src/main.ts
+    working_dir: /app
+    volumes:
+      - ./apps/sample-app:/app:ro
+    environment:
+      HOST: 0.0.0.0
+      PORT: '4300'
+      FAKE_AI_PORT: '4301'
+    ports:
+      - '127.0.0.1:4310:4300'

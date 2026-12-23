@@ -41,6 +41,9 @@ model User {
   auditEvents    AuditLog[]
   demosCreated   Demo[]            @relation("DemoCreatedBy")
   recorders      RecordingDevice[]
+
+  recordingRuns   RecordingRun[]
+  browserSessions BrowserSession[]
 }
 
 model Session {
@@ -131,6 +134,11 @@ model Workspace {
   visits     ViewSession[]
   responses  FormResponse[]
   webhooks   Webhook[]
+
+  ai              AiSettings?
+  aiUsage         AiUsage[]
+  recordingRuns   RecordingRun[]
+  browserSessions BrowserSession[]
 }
 
 model Member {
@@ -230,6 +238,9 @@ model Demo {
   links     ShareLink[]
   visits    ViewSession[]
   responses FormResponse[]
+
+  promptRuns RecordingRun[] @relation("MadeByRun")
+  updateRuns RecordingRun[] @relation("UpdatedByRun")
 
   @@index([workspaceId, updatedAt])
 }
@@ -394,6 +405,8 @@ model RecordingStep {
   assetId     String
   /// See RecordedStep in packages/schema. Holds no typed text and no addresses.
   data        Json
+  /// Which step of an approved plan this picture belongs to. Only for prompt-based recordings.
+  planKey     String?
 
   @@unique([recordingId, index])
 }
@@ -535,4 +548,112 @@ model WebhookDelivery {
   @@index([status, nextAt])
   @@index([sessionId])
   @@index([responseId])
+}
+
+// ---------------------------------------------------------------------------
+// AI and prompt-based recording (Phase 3.5)
+// ---------------------------------------------------------------------------
+
+model AiSettings {
+  workspaceId    String    @id
+  workspace      Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  /// anthropic, or openai for any server that speaks its protocol.
+  provider       String
+  /// Only for provider openai.
+  baseUrl        String?
+  model          String
+  /// Encrypted. null for a server that needs no key.
+  key            String?
+  /// The last characters of the key, so people can tell which one it is.
+  keyHint        String?
+  /// US dollars per million tokens.
+  inputPrice     Float
+  outputPrice    Float
+  /// US dollars a month for the whole workspace.
+  monthlyLimit   Float
+  /// US dollars for one recording.
+  recordingLimit Float
+  updatedAt      DateTime  @updatedAt @db.Timestamptz(3)
+}
+
+/// What each question to an AI cost. Holds no questions and no answers.
+model AiUsage {
+  id           String    @id @default(uuid())
+  workspaceId  String
+  workspace    Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  userId       String?
+  runId        String?
+  purpose      String
+  model        String
+  inputTokens  Int
+  outputTokens Int
+  /// Millionths of a US dollar.
+  costMicros   BigInt
+  createdAt    DateTime  @default(now()) @db.Timestamptz(3)
+
+  @@index([workspaceId, createdAt])
+  @@index([runId])
+}
+
+/// One prompt-based recording: the request, the plan and what came of it. Its
+/// pictures are in the Recording with the same id.
+model RecordingRun {
+  id            String    @id @default(uuid())
+  workspaceId   String
+  workspace     Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  /// Only this person can watch or control it.
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// See RecordingRequest and RecordingPlan in packages/autopilot.
+  request       Json
+  questions     Json?
+  plan          Json?
+  /// questions, review, active or ended.
+  status        String
+  endReason     String?
+  approvedAt    DateTime? @db.Timestamptz(3)
+  /// Kept fresh while it runs. Old and still "active" means its server stopped.
+  heartbeatAt   DateTime? @db.Timestamptz(3)
+  endedAt       DateTime? @db.Timestamptz(3)
+  /// The demo made from it. The approved plan stays with the demo this way.
+  demoId        String?
+  demo          Demo?     @relation("MadeByRun", fields: [demoId], references: [id], onDelete: Cascade)
+  /// Set by "Record again": the demo whose pictures it may replace.
+  updatesDemoId String?
+  updatesDemo   Demo?     @relation("UpdatedByRun", fields: [updatesDemoId], references: [id], onDelete: Cascade)
+  createdAt     DateTime  @default(now()) @db.Timestamptz(3)
+
+  actions RecordingAction[]
+
+  @@index([workspaceId, userId, createdAt])
+  @@index([demoId])
+  @@index([updatesDemoId])
+}
+
+/// The log of one recording, for the person who started it. Private details are masked.
+model RecordingAction {
+  runId  String
+  run    RecordingRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  n      Int
+  code   String
+  detail String?
+  at     DateTime     @default(now()) @db.Timestamptz(3)
+
+  @@id([runId, n])
+}
+
+/// A saved sign-in for one person, one workspace and one site. Encrypted.
+model BrowserSession {
+  id          String    @id @default(uuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// Host and port, such as app.example.com.
+  site        String
+  state       String
+  expiresAt   DateTime  @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+
+  @@unique([workspaceId, userId, site])
 }

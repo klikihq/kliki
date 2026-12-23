@@ -2,7 +2,8 @@
   "extends": "../tsconfig.base.json",
   "compilerOptions": {
     "noEmit": true,
+    "allowImportingTsExtensions": true,
     "types": ["node", "chrome"]
   },
-  "include": ["playwright.config.ts", "tests/**/*.ts", "apps/**/*.ts"]
+  "include": ["*.config.ts", "recording/**/*.ts", "tests/**/*.ts", "apps/**/*.ts"]
 }

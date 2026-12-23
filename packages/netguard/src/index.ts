@@ -51,7 +51,7 @@ export function checkUrl(input: string, allowPrivate: boolean): URL {
   return url;
 }
 
-type Resolver = (hostname: string) => Promise<{ address: string; family: number }[]>;
+export type Resolver = (hostname: string) => Promise<{ address: string; family: number }[]>;
 
 const systemResolver: Resolver = (hostname) =>
   new Promise((resolve, reject) =>

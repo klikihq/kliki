@@ -6,6 +6,7 @@ import { features, getEnv } from '@/env';
 import { EDITOR_LINK_SECONDS, signAssets } from '@/lib/assets';
 import { demoFor, readDocState } from '@/lib/demos';
 import { can } from '@/lib/permissions';
+import { canRecordAgain } from '@/lib/prompt-recording';
 import { listEmbedDomains, themeFor } from '@/lib/theme';
 import { loadWorkspace } from '@/lib/workspace-context';
 import { WorkspaceError } from '@/lib/workspaces';
@@ -66,6 +67,7 @@ export default async function EditorPage(props: PageProps<'/w/[workspaceId]/demo
       canPublish={can(member.role, 'demos.publish')}
       canDeletePeople={can(member.role, 'people.delete')}
       canDelete={can(member.role, 'demos.delete')}
+      canRecordAgain={await canRecordAgain(demo.id)}
       canManageEmbed={can(member.role, 'embed.manage')}
       embedDomains={await listEmbedDomains(workspaceId)}
     />

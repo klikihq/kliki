@@ -166,6 +166,7 @@ export async function addRecordedStep(
   recordingId: string,
   step: RecordedStep,
   image: Uint8Array,
+  planKey: string | null = null,
 ) {
   const recording = await recordingFor(actor, recordingId);
   if (await db.recordingStep.findFirst({ where: { id: step.id, recordingId } })) return;
@@ -180,6 +181,7 @@ export async function addRecordedStep(
         recordingId,
         index: step.index,
         assetId: asset.id,
+        planKey,
         data: step as unknown as Prisma.InputJsonObject,
       },
     ],
@@ -188,7 +190,12 @@ export async function addRecordedStep(
 }
 
 /** Turns the uploaded steps into a draft. Asking twice returns the same demo. */
-export async function finishRecording(actor: Actor, recordingId: string, expectedSteps: number) {
+export async function finishRecording(
+  actor: Actor,
+  recordingId: string,
+  expectedSteps: number,
+  endMessage = '',
+) {
   const recording = await recordingFor(actor, recordingId);
   if (recording.demoId) return { demoId: recording.demoId, workspaceId: recording.workspaceId };
   const rows = await db.recordingStep.findMany({
@@ -211,7 +218,7 @@ export async function finishRecording(actor: Actor, recordingId: string, expecte
         form: null,
       };
     }),
-    end: { ...defaultEnd },
+    end: { ...defaultEnd, message: endMessage },
     settings: { ...defaultSettings },
     variables: [],
   });

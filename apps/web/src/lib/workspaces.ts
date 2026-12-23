@@ -167,6 +167,8 @@ export async function removeMember(actorId: string, workspaceId: string, memberI
       throw new WorkspaceError('last_owner');
     }
     await tx.member.delete({ where: { id: target.id } });
+    // Their saved sign-ins are no use to anyone else.
+    await tx.browserSession.deleteMany({ where: { workspaceId, userId: target.userId } });
     await audit(tx, {
       action: leaving ? 'member.leave' : 'member.remove',
       actorId,

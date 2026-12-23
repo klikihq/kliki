@@ -13,7 +13,14 @@ import { getEnv } from '@/env';
  * Keys for different jobs, all derived from AUTH_SECRET, so one can't be used
  * in place of another. Changing AUTH_SECRET makes stored secrets unreadable.
  */
-type Purpose = 'visit-token' | 'visitor' | 'rate-limit' | 'demo-email' | 'webhook-secret';
+type Purpose =
+  | 'visit-token'
+  | 'visitor'
+  | 'rate-limit'
+  | 'demo-email'
+  | 'webhook-secret'
+  | 'ai-key'
+  | 'browser-session';
 
 const keys = new Map<string, Buffer>();
 

@@ -11,7 +11,13 @@ import {
   testWebhookAction,
   updatePrivacyAction,
 } from '@/actions/analytics';
-import { FormMessage, LocalTime, SubmitButton, useFieldError } from '@/components/form-bits';
+import {
+  FormMessage,
+  keepValues,
+  LocalTime,
+  SubmitButton,
+  useFieldError,
+} from '@/components/form-bits';
 import { useT } from '@/components/i18n';
 import type { ActionState } from '@/lib/action-state';
 import type { listWebhooks } from '@/lib/webhooks';
@@ -55,7 +61,7 @@ export function PrivacyForm({
     </Field>
   );
   return (
-    <form action={action} className="mt-4 flex max-w-md flex-col gap-4">
+    <form onSubmit={keepValues(action)} className="mt-4 flex max-w-md flex-col gap-4">
       <input type="hidden" name="workspaceId" value={workspaceId} />
       <div>
         <label className="flex items-start gap-2 text-sm font-medium">

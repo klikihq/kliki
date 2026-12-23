@@ -1,0 +1,17 @@
+{
+  "name": "@kliki/sample-app",
+  "version": "0.0.0",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "description": "A made-up product for trying and testing prompt-based recording.",
+  "type": "module",
+  "exports": {
+    ".": "./src/server.ts",
+    "./fake-ai": "./src/fake-ai.ts",
+    "./prompts": "./src/prompts.ts"
+  },
+  "scripts": {
+    "start": "node src/main.ts",
+    "typecheck": "tsc -p tsconfig.json"
+  }
+}
