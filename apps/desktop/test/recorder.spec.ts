@@ -5,7 +5,7 @@
  */
 import { _electron, expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -92,6 +92,11 @@ async function colour(png: Buffer, x: number, y: number) {
 }
 const near = (found: number[], wanted: number[]) =>
   found.every((n, i) => Math.abs(n - wanted[i]!) <= 6);
+/** Checks one place in a picture. The pictures are kept when a test fails. */
+async function expectColour(png: Buffer, x: number, y: number, wanted: number[], what: string) {
+  const found = await colour(png, x, y);
+  expect(near(found, wanted), `${what}: found ${found} instead of ${wanted}`).toBe(true);
+}
 
 test.beforeEach(async () => {
   folder = mkdtempSync(join(tmpdir(), 'desktop-'));
@@ -99,6 +104,9 @@ test.beforeEach(async () => {
   await launch();
 });
 test.afterEach(async () => {
+  if (test.info().status !== test.info().expectedStatus)
+    for (const { details, png } of server.steps())
+      writeFileSync(test.info().outputPath(`step-${details.index + 1}.png`), png);
   await app.close().catch(() => {});
   for (const s of samples) s.kill();
   samples = [];
@@ -241,10 +249,10 @@ test('one window: other programs stay out, blur and delete happen before the upl
   expect(first!.details).toMatchObject({ caption: 'Press the blue part', label: '' });
   expect(last!.details.action).toBe('double_click');
   const dark = [23, 22, 28];
-  expect(near(await colour(first!.png, 20, 60), dark)).toBe(true);
-  expect(near(await colour(first!.png, 20, 40), [0, 0, 120])).toBe(true);
+  await expectColour(first!.png, 20, 60, dark, 'covered by hand');
+  await expectColour(first!.png, 20, 40, [0, 0, 120], 'before the first click');
   // The other program covers the window's right part; the picture has nothing of it.
-  for (const s of server.steps()) expect(near(await colour(s.png, 85, 60), dark)).toBe(true);
+  for (const s of server.steps()) await expectColour(s.png, 85, 60, dark, 'the other program');
 });
 
 test('video: more steps can be made from it, and it is never uploaded', async () => {
@@ -278,7 +286,7 @@ test('video: more steps can be made from it, and it is never uploaded', async ()
   await home.getByRole('button', { name: 'Upload' }).click();
   await expect(home.getByRole('heading', { name: 'Your demo is ready' })).toBeVisible();
   const [first, second] = server.steps();
-  expect(near(await colour(first!.png, 50, 70), [0, 0, 120])).toBe(true);
+  await expectColour(first!.png, 50, 70, [0, 0, 120], 'before the click');
   const after = await colour(second!.png, 50, 70);
   expect(after[0]! > 10 && after[2]! > 90, String(after)).toBe(true);
   expect(second!.details).toMatchObject({ action: 'manual', click: null });
