@@ -1,5 +1,5 @@
-import { expect, test } from '@playwright/test';
-import { LiveScreen, openBrowser } from '@kliki/autopilot';
+import { expect, test, type Page } from '@playwright/test';
+import { LiveScreen, openBrowser, type Recording } from '@kliki/autopilot';
 import { planOf, record, start, type World } from './harness';
 
 let world: World;
@@ -7,6 +7,18 @@ test.beforeEach(async () => {
   world = await start();
 });
 test.afterEach(() => world.close());
+
+/** For a failure seen only on GitHub's machines: did the page change without the live view noticing? */
+async function explain(recording: Recording, press: number, seen: number) {
+  const { page, mode } = recording as unknown as { page: Page; mode: string };
+  const focus = await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 200));
+  const last = (await recording.live.next(-1, 0))?.jpeg;
+  if (last) await test.info().attach('live-view.jpg', { body: last, contentType: 'image/jpeg' });
+  await test.info().attach('page.png', { body: await page.screenshot(), contentType: 'image/png' });
+  // Taking a picture makes the browser draw again.
+  const late = !!(await recording.live.next(seen, 1000));
+  console.log('no picture:', JSON.stringify({ press, mode, focus, seen, late }));
+}
 
 test('the live view follows the page quickly and rests when nothing happens', async () => {
   const times: number[] = [];
@@ -30,6 +42,7 @@ test('the live view follows the page quickly and rests when nothing happens', as
         const next = recording.live.next(seen, 5000);
         await recording.input({ type: 'key', key: 'Tab' });
         const frame = await next;
+        if (!frame) await explain(recording, i, seen);
         expect(frame?.jpeg.subarray(0, 2).toString('hex')).toBe('ffd8');
         times.push(Date.now() - from);
         seen = frame!.version;
