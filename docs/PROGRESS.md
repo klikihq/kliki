@@ -28,7 +28,9 @@ Things only the owner can do. Nothing here blocks the build.
 - [ ] **Check the "ask first" wording** (Settings → Viewer privacy) with someone who knows the privacy
       rules where you and your viewers are.
 
-## v0.1 release — prepared 2026-12-24, not published
+## v0.1 release — prepared 2026-12-24, never published
+
+0.2.0 became the first public release.
 
 Section 15 of the spec, without the desktop installers (Phase 6). Checked where it says so.
 
@@ -47,8 +49,8 @@ Section 15 of the spec, without the desktop installers (Phase 6). Checked where 
       and the README picture.
 - [x] Fixed: long captions in the editor's step list were cut through the middle of a line.
 
-Not verified: uploading images and drafting the release (needs a tag); restoring a backup from an older
-release (there is none yet); backups with S3 storage leave the pictures to the S3 provider, as the guide says.
+Not verified: restoring a backup from an older
+release; backups with S3 storage leave the pictures to the S3 provider, as the guide says.
 
 ## Approved plan (2026-12-23)
 
@@ -427,7 +429,7 @@ computer and at 320 pixels.
 - Views of showcases, hubs and routing pages themselves aren't counted.
 - Tested in Chromium only, with a pretend microphone. Safari and Firefox, and a real microphone, were not tried.
 
-## Installer — done 2026-12-24, not published
+## Installer — done and published with 0.2.0 on 2026-12-24
 
 `curl -fsSL https://kliki.in/install.sh | bash` installs and updates Kliki from ready-made images. Everything
 for it is in `docker/release/`; `docs/self-hosting.md` describes it.
@@ -452,10 +454,12 @@ for it is in `docker/release/`; `docs/self-hosting.md` describes it.
   message. Run with bash 3.2.
 - Moving over from a 0.1.0 source installation: same account, demo, pictures and sign-in secret.
 - `scripts/test-restore.sh` still passes, and ShellCheck finds nothing.
+- With the published files and images: the command on kliki.in from nothing, running it again, `KLIKI_VERSION`,
+  backup and restore, and the closed-off browser of "Record with AI". A recording with the published images was
+  not made. One download broke off; the installer said so, and running it again worked.
+- The release workflow: images for amd64 and arm64, and the draft with its files and checksums.
 
 ### Not verified
 
-- The real addresses: nothing is published, so the files came from a local web server and the images were built
-  here. `KLIKI_VERSION` fetches from GitHub and couldn't be tried. Nor could the changed release workflow.
-- A real Mac, WSL, and arm64. The bash is as old as on macOS, but its other commands differ a little.
+- The installer on a real Mac, WSL and arm64. The arm64 images were built and started on GitHub. The bash is as old as on macOS, but its other commands differ a little.
 - Coolify. The guide says so.
