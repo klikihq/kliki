@@ -1,12 +1,13 @@
 {
   "name": "@kliki/e2e",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "license": "AGPL-3.0-only",
   "type": "module",
   "scripts": {
     "test": "pnpm --filter @kliki/extension run build:e2e && playwright test",
     "install-browsers": "playwright install chromium",
+    "screenshot": "playwright test -c screenshot.config.ts",
     "typecheck": "tsc -p tsconfig.json",
     "test:recording": "playwright test -c recording.config.ts"
   },

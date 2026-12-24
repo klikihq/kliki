@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { EnvError, readEnv } from './env';
 
@@ -54,5 +55,20 @@ describe('settings', () => {
 
   it('rejects links that are not http or https', () => {
     expect(() => readEnv({ ...base, APP_URL: 'javascript:alert(1)' })).toThrow(EnvError);
+  });
+});
+
+describe('the written settings', () => {
+  const read = (file: string) => readFileSync(new URL(`../../../${file}`, import.meta.url), 'utf8');
+  const names = [...read('apps/web/src/env.ts').matchAll(/^ {4}([A-Z][A-Z0-9_]+): /gm)]
+    .map((match) => match[1]!)
+    .filter((name) => name !== 'NODE_ENV');
+
+  it('are all in .env.example and docs/configuration.md', () => {
+    expect(names.length).toBeGreaterThan(25);
+    const example = read('.env.example');
+    const guide = read('docs/configuration.md');
+    expect(names.filter((name) => !new RegExp(`^${name}=`, 'm').test(example))).toEqual([]);
+    expect(names.filter((name) => !guide.includes(`\`${name}\``))).toEqual([]);
   });
 });

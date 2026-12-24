@@ -17,23 +17,9 @@ them in the `secrets` volume. Nothing secret is stored in the repository.
 
 ## Settings
 
-Put overrides in a `.env` file next to `compose.yaml`. `.env.example` explains each one.
-The ones you are most likely to set:
-
-| Setting                                    | Default                 | Notes                                                                                                            |
-| ------------------------------------------ | ----------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `APP_URL`                                  | `http://localhost:3000` | The address people type. Sign-in checks requests come from here, so it must match exactly.                       |
-| `PORT`                                     | `3000`                  | Port on this computer.                                                                                           |
-| `SETUP_TOKEN`                              | empty                   | If set, creating the administrator asks for this code. Use it when the server is reachable before you set it up. |
-| `ALLOW_REGISTRATION`                       | `false`                 | `true` lets anyone who can reach the server create an account.                                                   |
-| `SMTP_*`                                   | empty                   | Lets admins send invites by email. Without it, invites are links to copy.                                        |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | empty                   | Adds "Continue with Google". New Google users still need an invite.                                              |
-| `STORAGE_DRIVER`, `S3_*`                   | local folder            | Use any S3-compatible storage instead of the `files` volume.                                                     |
-| `TRUST_PROXY`                              | `false`                 | See below.                                                                                                       |
-| `ALLOW_PRIVATE_NETWORK`                    | `false`                 | Lets webhooks, AI and recordings reach private addresses and plain http. See [webhooks.md](webhooks.md).         |
-| `COMPOSE_PROFILES`                         | empty                   | `recording` starts the browser for "Record with AI". See [prompt-recording.md](prompt-recording.md).             |
-| `BROWSER_SERVER_URL`, `BROWSER_SANDBOX`    | see the guide           | Where that browser runs, and Chrome's sandbox. Same guide.                                                       |
-| `BACKGROUND_JOBS`                          | `on`                    | File clean-up runs inside the app every 15 minutes. With several copies of the app, one copy is enough.          |
+Put overrides in a `.env` file next to `compose.yaml`, then run `docker compose up -d` again. Most servers
+need only `APP_URL`, `TRUST_PROXY` and perhaps email. Every setting is in
+[configuration.md](configuration.md).
 
 ## Sharing it with others
 
@@ -82,20 +68,13 @@ is retried every 15 minutes.
 | `files`   | Uploaded files (when `STORAGE_DRIVER=local`)       |
 | `secrets` | The generated database password and sign-in secret |
 
-Back up all three. Losing `secrets` signs everyone out and locks the app out of its own database.
-
-```sh
-docker compose exec db pg_dump -U demos demos > backup.sql
-```
+`scripts/backup.sh` puts all of it in one file and `scripts/restore.sh` puts it back:
+[backup.md](backup.md). `docker compose down` keeps the volumes; `docker compose down --volumes` deletes
+them.
 
 ## Updating
 
-```sh
-git pull
-docker compose up -d --build
-```
-
-Database changes are applied automatically when the app starts.
+See [upgrading.md](upgrading.md).
 
 ## Without Docker
 

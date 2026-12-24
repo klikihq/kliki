@@ -46,7 +46,7 @@ services:
     build:
       context: .
       dockerfile: docker/web.Dockerfile
-    image: demos-web:local
+    image: ${WEB_IMAGE:-demos-web:local}
     ports:
       # Reachable from this computer only. Put a reverse proxy in front to share it.
       - '127.0.0.1:${PORT:-3000}:3000'
@@ -58,6 +58,7 @@ services:
       ALLOW_PRIVATE_NETWORK: ${ALLOW_PRIVATE_NETWORK:-false}
       # Used only by "Record with AI". See docs/prompt-recording.md.
       BROWSER_SERVER_URL: ${BROWSER_SERVER_URL:-ws://browser:3000/}
+      BACKGROUND_JOBS: ${BACKGROUND_JOBS:-on}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       SMTP_HOST: ${SMTP_HOST:-}
@@ -93,7 +94,7 @@ services:
     build:
       context: docker
       dockerfile: browser.Dockerfile
-    image: demos-browser:local
+    image: ${BROWSER_IMAGE:-demos-browser:local}
     networks: [recording]
     init: true
     read_only: true
@@ -104,6 +105,21 @@ services:
     cap_drop: [ALL]
     security_opt: ['no-new-privileges:true']
     restart: unless-stopped
+
+  # Used by scripts/backup.sh and scripts/restore.sh. Never runs by itself.
+  tools:
+    profiles: [tools]
+    image: postgres:18-alpine
+    user: root
+    entrypoint: ['/bin/sh', '/tools/data.sh']
+    volumes:
+      - ./docker/data.sh:/tools/data.sh:ro
+      - ./packages/db/prisma/migrations:/migrations:ro
+      - files:/data
+      - secrets:/secrets
+    depends_on:
+      db:
+        condition: service_healthy
 
 networks:
   default:

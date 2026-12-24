@@ -232,7 +232,7 @@ export function StepList(props: Props) {
                   />
                 ) : null}
               </span>
-              <span className="line-clamp-2 min-w-0 flex-1 text-xs text-muted max-md:hidden">
+              <span className="line-clamp-2 min-w-0 flex-1 self-start text-xs text-muted max-md:hidden">
                 {step.caption}
               </span>
             </li>

@@ -21,3 +21,4 @@ npm-debug.log*
 e2e/.data/
 apps/web/next-env.d.ts
 packages/player/dist/
+/backups/

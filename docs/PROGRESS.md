@@ -6,6 +6,10 @@ Read this first when continuing in a new session. The spec is `PROMPT.md`.
 
 Things only the owner can do. Nothing here blocks the build.
 
+- [ ] **v0.1: publish it.** Everything is prepared; these steps are yours, in this order: 1. Read `README.md`, `SECURITY.md` and `CODE_OF_CONDUCT.md`. Reports go through GitHub's private form,
+      so no email address is published. Add one if you want. 2. Decide whether `PROMPT.md` (names other products), this file and its history may be public. 3. Finish the trademark check of the name, or rename first (`docs/brand.md`). 4. Make the repository public, then switch on Settings → Security → **Private vulnerability
+      reporting**. GitHub offers it for public repositories only, and both documents rely on it. 5. Push the tag `v0.1.0`. The Release workflow uploads the images and drafts the release. Read and
+      publish it, and set the two container packages to public.
 - [ ] **Try the recorder in your own Chrome (and Edge).** Load it as described in `docs/extension.md`.
       Automated tests can't click Chrome's own permission windows or the toolbar button, so please check:
       Connect, the "other sites and new tabs" permission question, and the Alt+Shift+S shortcut.
@@ -22,6 +26,28 @@ Things only the owner can do. Nothing here blocks the build.
       email. The code by email is tested with a stand-in mail sender only, never a real mail server.
 - [ ] **Check the "ask first" wording** (Settings → Viewer privacy) with someone who knows the privacy
       rules where you and your viewers are.
+
+## v0.1 release — prepared 2026-12-24, not published
+
+Section 15 of the spec, without the desktop installers (Phase 6). Checked where it says so.
+
+- [x] README with a real picture (`pnpm screenshot` takes it from a running app; the product in it is the
+      made-up Harbour), two-minute setup, what works, roadmap, licence.
+- [x] CONTRIBUTING, CODE_OF_CONDUCT, SECURITY, issue forms, pull request template.
+- [x] New guides: configuration, backup, upgrading, API, architecture. A unit test fails when a setting is
+      missing from `.env.example` or the configuration guide.
+- [x] `scripts/backup.sh` and `restore.sh`: database, files and sign-in secret in one file. Restoring checks
+      everything first and keeps the old data until the new is in place. `scripts/test-restore.sh` deletes a
+      test installation and compares every row and file afterwards; it runs in CI.
+- [x] One version for all packages (0.1.0), `CHANGELOG.md`, and `pnpm check:release` to compare them.
+- [x] Release workflow: images for amd64 and arm64, each built and started on its own kind of processor;
+      then a draft release with the recorder and checksums. By hand it only builds and tests.
+- [x] Whole Git history scanned with gitleaks: nothing found. The only images ever committed are logos, icons
+      and the README picture.
+- [x] Fixed: long captions in the editor's step list were cut through the middle of a line.
+
+Not verified: uploading images and drafting the release (needs a tag); restoring a backup from an older
+release (there is none yet); backups with S3 storage leave the pictures to the S3 provider, as the guide says.
 
 ## Approved plan (2026-12-23)
 

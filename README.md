@@ -4,55 +4,70 @@
 
 ---
 
-**Status: early development.** Working today; what's next is in [docs/PROGRESS.md](docs/PROGRESS.md).
+Record your product, get a clickable step-by-step demo, share it, and see who finished it. Kliki runs on
+your own server and works without any paid account.
 
-- Record your product with a [Chrome and Edge extension](docs/extension.md). What you type is never recorded.
-- Or [describe a demo in words](docs/prompt-recording.md) and watch a browser record it (experimental; needs your own AI key).
-- Or upload screenshots, then [edit](docs/guide.md): hotspots, captions, blur, themes.
-- Publish as a link, embed it, or download one HTML file that works offline.
-- See [who watched and where they stopped](docs/analytics.md), collect leads with forms, and send them on with [webhooks](docs/webhooks.md).
-- Workspaces with roles and invites.
+![The editor: a list of steps on the left, a screenshot with a hotspot in the middle, caption and hotspot settings on the right](docs/images/editor.png)
 
-## Run it
+<sub>The editor, with a demo of a made-up product.</sub>
+
+**Version 0.1 is the first release.** It is young: keep [backups](docs/backup.md), and expect changes
+between versions, listed in the [changelog](CHANGELOG.md).
+
+## Start in two minutes
+
+You need [Docker](https://docs.docker.com/get-started/get-docker/) with Compose. In a copy of this
+repository:
 
 ```sh
 docker compose up -d
 ```
 
-Then open <http://localhost:3000> and create the administrator. Details, settings and backups:
-[docs/self-hosting.md](docs/self-hosting.md).
+The first start also builds the app, which takes a few minutes more. Then open <http://localhost:3000> and
+create the administrator. To put it on the internet for others, see [self-hosting](docs/self-hosting.md).
 
-## Develop
+## What works today
 
-Needs Node 24 (see `.nvmrc`), pnpm 11 and Docker.
+- **Record** with a [Chrome and Edge extension](docs/extension.md). What you type is never recorded.
+- **Describe a demo in words** and [watch a browser record it](docs/prompt-recording.md). Experimental;
+  needs your own AI key, and is hidden without one.
+- **Upload screenshots** and [edit](docs/guide.md): hotspots, captions, blur, forms, personal details,
+  themes, versions.
+- **Share** a link, with a password, end date or approved email addresses if you like. Embed it on your
+  site, or download one HTML file that works offline.
+- **See** [who watched and where they stopped](docs/analytics.md), collect leads, and send them on with
+  [webhooks](docs/webhooks.md).
+- **Work together** in workspaces with roles and invites. One person at a time per demo, for now.
 
-```sh
-pnpm install
-cp .env.example .env        # then set AUTH_SECRET: openssl rand -hex 32
-pnpm db:up                  # PostgreSQL on 127.0.0.1:54329
-pnpm db:deploy              # create the tables
-pnpm db:seed                # optional: three example users, password dev-password-123
-pnpm dev                    # http://localhost:3000
-```
+## Roadmap
 
-| Command                                            | Does                                                              |
-| -------------------------------------------------- | ----------------------------------------------------------------- |
-| `pnpm lint`, `pnpm typecheck`, `pnpm format:check` | Code checks                                                       |
-| `pnpm db:test && pnpm test`                        | Unit tests (uses the `_test` database)                            |
-| `pnpm build:web && pnpm test:e2e`                  | Browser tests against the built app (uses the `_e2e` database)    |
-| `pnpm test:recording`                              | Prompt-based recording against the sample product                 |
-| `pnpm run licenses`                                | Checks dependency licences and rewrites `THIRD_PARTY_LICENSES.md` |
+Not built yet, in this order. No dates are promised.
 
-Layout: `apps/web` (Next.js app), `apps/extension` (browser recorder), `apps/sample-app` (a made-up product for tests), `packages/*` (ai, autopilot, brand, capture, db, doc, i18n, netguard, player, schema, storage, ui), `e2e`
-(Playwright), `docker` (image and migrations).
+1. Storytelling: branches, chapters, showcases, translations, comments
+2. Editing the same demo together, live
+3. Desktop recorder for macOS and Windows
+4. HTML demos, where text and numbers stay editable
+5. Video steps, and export to video, GIF and PDF
+6. AI help with writing and checking demos, and an API
+7. Voiceovers in your own voice, only with proven consent
+
+## Documentation
+
+| For everyone                               | For whoever runs the server            | For developers                       |
+| ------------------------------------------ | -------------------------------------- | ------------------------------------ |
+| [Making a demo](docs/guide.md)             | [Self-hosting](docs/self-hosting.md)   | [Contributing](CONTRIBUTING.md)      |
+| [Browser recorder](docs/extension.md)      | [Configuration](docs/configuration.md) | [Architecture](docs/architecture.md) |
+| [Record with AI](docs/prompt-recording.md) | [Backup and restore](docs/backup.md)   | [API](docs/api.md)                   |
+| [Results and privacy](docs/analytics.md)   | [Upgrading](docs/upgrading.md)         | [Demo format](docs/demo-format.md)   |
+| [Webhooks](docs/webhooks.md)               | [Security](SECURITY.md)                | [Brand and renaming](docs/brand.md)  |
 
 ## Privacy
 
 No telemetry. Nothing is sent anywhere unless you configure it (email, Google sign-in, S3, webhooks, AI).
 What your own server stores about viewers is in [docs/analytics.md](docs/analytics.md).
-Build tools' own usage reporting is switched off in `.env.example` and the Docker image.
 
 ## Licence
 
-[AGPL-3.0](LICENSE). The demo file schema (`packages/schema`) is [MIT](packages/schema/LICENSE)
-so other tools can read and write demo files. Third-party licences: [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
+[AGPL-3.0](LICENSE). The player (`packages/player`) and the demo file schema (`packages/schema`) are
+[MIT](packages/player/LICENSE), so you can embed demos and read or write demo files freely.
+Third-party licences: [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).

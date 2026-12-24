@@ -1,0 +1,75 @@
+# Architecture
+
+One web app, one PostgreSQL database and a place for files. There is no queue server, cache or separate
+worker to run. "Record with AI" can add a browser container.
+
+```
+ viewer's browser ── /d/ID, /embed/ID ──┐
+ editor's browser ── app, /api ─────────┤        ┌── PostgreSQL (data, jobs)
+ browser recorder ── /api/recorder ─────┼── web ─┼── files: folder or S3
+                                        │        └── webhooks, email, AI (if set up)
+                                        │
+                  recording browser ────┘  only through the app's checking proxy
+```
+
+## Where things are
+
+| Folder                         | What                                                                                             |
+| ------------------------------ | ------------------------------------------------------------------------------------------------ |
+| `apps/web`                     | The Next.js app. Rules live in `src/lib`; pages, actions and routes call them                    |
+| `apps/extension`               | The recorder for Chrome and Edge                                                                 |
+| `apps/sample-app`              | Harbour, a made-up product, and a stand-in AI, for tests                                         |
+| `packages/schema`              | Shape and limits of a demo, a demo file and a recording. MIT                                     |
+| `packages/player`              | Plays demos. Plain TypeScript without a framework, used by links, embeds and exported files. MIT |
+| `packages/doc`                 | The editor's data: one [Yjs](https://yjs.dev) document per demo                                  |
+| `packages/capture`             | What every recorder shares: naming elements, captions, hotspots, hiding private details          |
+| `packages/autopilot`           | Carries out a recording plan in a browser and decides what is safe. No database                  |
+| `packages/ai`                  | One way to ask any AI provider for an answer in a fixed shape                                    |
+| `packages/netguard`            | Keeps outgoing requests away from private networks                                               |
+| `packages/storage`             | Files in a folder or in S3                                                                       |
+| `packages/db`                  | Prisma schema and migrations                                                                     |
+| `packages/ui`, `i18n`, `brand` | Buttons and fields; interface text; name, colours and logo                                       |
+| `e2e`                          | Browser tests                                                                                    |
+| `docker`, `scripts`            | Images, migrations at start, backup, checks                                                      |
+
+## How a demo lives
+
+1. **Draft.** The editor changes a Yjs document in the browser and sends small updates. The server merges
+   them, checks the result against `packages/schema` and saves it. This is also what live co-editing will
+   build on.
+2. **Published version.** Publishing stores a fixed copy. Viewers only ever see that copy, never the draft.
+3. **Page.** `/d/ID` and `/embed/ID` are small pages with the content as JSON and the player script. They
+   don't load the app.
+4. **File.** An export has the player, content and pictures in one HTML file. See
+   [demo-format.md](demo-format.md).
+
+## Rules the code keeps
+
+- **Access is checked on the server for every request**, in `src/lib`, by workspace role. Hiding a button is
+  never the protection.
+- **Uploads are not trusted.** Pictures are re-encoded without metadata, under names the server picks. SVG is
+  refused.
+- **Files are private.** Every link to one is signed and expires.
+- **Demo pages** run only the player, under a strict content security policy. Captions are shown as text.
+- **Blur is permanent.** It replaces the stored picture and deletes the original.
+- **Addresses people type in** (webhooks, AI, sites to record) are checked at the moment of connecting, on
+  the real IP address.
+- **Saved secrets** are encrypted with keys derived from `AUTH_SECRET`, a different one per purpose.
+- **In "Record with AI" the code decides what is safe.** The AI only points at an element. See
+  [prompt-recording.md](prompt-recording.md).
+- **The product's name** stays out of the database and the demo format. See [brand.md](brand.md).
+
+## Background work
+
+Runs inside the web app, using [pg-boss](https://github.com/timgit/pg-boss) in the same database (schema
+`jobs`): file clean-up every 15 minutes, deleting old visits every hour. Webhook messages wait in their own
+table and are looked for every 3 seconds, so a restart loses none.
+
+Several copies of the app can share a database and storage. One exception: a running "Record with AI" lives
+in the memory of the copy that started it.
+
+## Starting up
+
+The container makes no choices at build time: `docker/entrypoint.sh` reads the generated secrets, applies new
+migrations and starts the server. `apps/web/client-ip.cjs` is loaded first; it finds the visitor's real
+address, which the sign-in limits depend on. The server refuses to run in production without it.

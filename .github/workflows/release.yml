@@ -1,0 +1,103 @@
+name: Release
+
+# A tag such as v0.1.0 builds and tests the images on both kinds of processor,
+# puts them in this repository's container registry and drafts a release.
+# A person reads the draft and publishes it. Started by hand, it only builds and
+# tests: nothing is uploaded.
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+
+env:
+  COMPOSE_PROFILES: recording
+  PORT: '3200'
+  APP_URL: http://localhost:3200
+
+jobs:
+  images:
+    name: Images for ${{ matrix.arch }}
+    strategy:
+      matrix:
+        include:
+          - { arch: amd64, runner: ubuntu-24.04 }
+          - { arch: arm64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Versions and changelog fit the tag
+        env:
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+        run: node scripts/check-release.mjs $TAG
+      - name: Names
+        run: |
+          registry="ghcr.io/$(echo "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')"
+          version="$(node -p 'require("./package.json").version')"
+          echo "WEB_IMAGE=$registry/web:$version-${{ matrix.arch }}" >> "$GITHUB_ENV"
+          echo "BROWSER_IMAGE=$registry/browser:$version-${{ matrix.arch }}" >> "$GITHUB_ENV"
+      - name: Build, start and check
+        run: |
+          docker compose up --build --detach --wait --wait-timeout 300
+          test "$(docker image inspect --format '{{.Architecture}}' "$WEB_IMAGE")" = "${{ matrix.arch }}"
+          test "$(docker image inspect --format '{{.Architecture}}' "$BROWSER_IMAGE")" = "${{ matrix.arch }}"
+          curl --fail --silent --show-error "$APP_URL/api/health"
+          curl --fail --silent --show-error --location "$APP_URL/" | grep --quiet '<form'
+      - if: failure()
+        run: docker compose logs --no-color | tail -100
+      - name: Upload the images
+        if: github.ref_type == 'tag'
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker push "$WEB_IMAGE"
+          docker push "$BROWSER_IMAGE"
+
+  draft:
+    name: Draft release
+    if: github.ref_type == 'tag'
+    needs: images
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Join the images, take out the recorder and draft the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          registry="ghcr.io/$(echo "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')"
+          version="$(node -p 'require("./package.json").version')"
+          echo "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          for name in web browser; do
+            image="$registry/$name:$version"
+            docker buildx imagetools create --tag "$image" "$image-amd64" "$image-arm64"
+          done
+
+          mkdir release
+          box="$(docker create "$registry/web:$version")"
+          docker cp "$box:/app/apps/web/recorder.zip" "release/browser-recorder-$version.zip"
+          docker rm "$box"
+          (cd release && sha256sum -- * > SHA256SUMS)
+
+          {
+            node scripts/check-release.mjs --notes
+            printf '\n### Images (amd64 and arm64)\n\n```sh\n'
+            printf 'WEB_IMAGE=%s\nBROWSER_IMAGE=%s\n```\n\n' "$registry/web:$version" "$registry/browser:$version"
+            echo 'Put these lines in `.env` to use them instead of building. See `docs/upgrading.md`.'
+          } > notes.md
+          flags=(--draft --verify-tag --title "$version" --notes-file notes.md)
+          case "$version" in *-*) flags+=(--prerelease) ;; esac
+          gh release create "$GITHUB_REF_NAME" "${flags[@]}" release/*

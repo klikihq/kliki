@@ -1,5 +1,6 @@
 {
   "name": "kliki",
+  "version": "0.1.0",
   "private": true,
   "license": "AGPL-3.0-only",
   "packageManager": "pnpm@11.24.0",
@@ -27,6 +28,8 @@
     "db:deploy": "pnpm --filter @kliki/db migrate:deploy",
     "db:seed": "pnpm --filter @kliki/web seed",
     "licenses": "node scripts/licenses.mjs",
+    "check:release": "node scripts/check-release.mjs",
+    "screenshot": "pnpm --filter @kliki/e2e screenshot",
     "db:test": "node scripts/prepare-test-db.mjs"
   },
   "devDependencies": {

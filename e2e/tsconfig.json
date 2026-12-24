@@ -5,5 +5,11 @@
     "allowImportingTsExtensions": true,
     "types": ["node", "chrome"]
   },
-  "include": ["*.config.ts", "recording/**/*.ts", "tests/**/*.ts", "apps/**/*.ts"]
+  "include": [
+    "*.config.ts",
+    "recording/**/*.ts",
+    "tests/**/*.ts",
+    "apps/**/*.ts",
+    "screenshots/**/*.ts"
+  ]
 }
