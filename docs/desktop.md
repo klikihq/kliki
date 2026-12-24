@@ -67,6 +67,7 @@ cover names, amounts and other private details. The parts you hide are gone from
 
 ## Limits
 
-- Linux works only with X11, not with Wayland, and shows no names of buttons. The mouse pointer can be in the pictures.
+- Linux works only with X11, not with Wayland, and shows no names of buttons.
+- On Windows and Linux the mouse pointer can be in the pictures.
 - A quick second click can come before the program has drawn its answer. Such steps are marked for you to check.
 - A program that runs as administrator hides its clicks from the recorder on Windows, unless the recorder does too.

@@ -252,8 +252,8 @@ test('one window: other programs stay out, blur and delete happen before the upl
   await expectColour(first!.png, 20, 60, dark, 'covered by hand');
   await expectColour(
     first!.png,
-    20,
-    40,
+    6,
+    30,
     [0, 0, 120],
     `before the first click (uncertain: ${first!.details.uncertain})`,
   );
