@@ -1,4 +1,9 @@
-<p align="center"><img src="packages/brand/assets/logo.svg" alt="Kliki" width="200"></p>
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="packages/brand/assets/logo-on-dark.svg">
+    <img src="packages/brand/assets/logo.svg" alt="Kliki" width="200">
+  </picture>
+</p>
 
 <p align="center"><strong>Click by click, they get it.</strong><br>Open-source interactive product demos.</p>
 
