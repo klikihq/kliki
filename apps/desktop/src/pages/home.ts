@@ -637,7 +637,6 @@ function drawUpload(id: string, now: UploadState) {
   };
   const failed: Record<string, MessageKey> = {
     signed_out: 'extension.uploadSignedOut',
-    unauthorized: 'extension.uploadSignedOut',
     forbidden: 'extension.uploadNoAccess',
     not_found: 'extension.uploadNoAccess',
   };

@@ -15,6 +15,7 @@ test('a program on this computer connects through the browser and uploads a demo
 }) => {
   const { context, page } = await newVisitor(browser, { baseURL });
   await signIn(page, admin.email, admin.password);
+  await page.waitForURL(/\/w\//);
 
   const listener = createServer();
   await new Promise<void>((resolve) => listener.listen(0, '127.0.0.1', resolve));
@@ -63,12 +64,14 @@ test('a program on this computer connects through the browser and uploads a demo
     () => {},
   );
   await page.goto(url);
-  await expect(page.getByLabel('Steps').getByText('Step 2.')).toBeVisible();
+  await expect(
+    page.getByRole('listbox', { name: 'Steps' }).getByRole('option').nth(1),
+  ).toContainText('Step 2.');
 
   await page.goto('/recorders');
   await expect(page.getByRole('link', { name: 'Desktop recorder downloads' })).toBeVisible();
   await page.getByRole('button', { name: 'Disconnect Recorder on Windows' }).click();
   await expect(page.getByText('Recorder on Windows')).toBeHidden();
-  await expect(call(baseURL!, token, '/me')).rejects.toThrow('unauthorized');
+  await expect(call(baseURL!, token, '/me')).rejects.toThrow('signed_out');
   await context.close();
 });

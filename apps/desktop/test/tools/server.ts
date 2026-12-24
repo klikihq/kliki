@@ -41,7 +41,7 @@ export async function startServer() {
         return right ? json({ token: 'secret-token' }) : json({ error: 'bad_code' }, 400);
       }
       if (request.headers.authorization !== 'Bearer secret-token')
-        return json({ error: 'unauthorized' }, 401);
+        return json({ error: 'signed_out' }, 401);
       if (path === '/me')
         return json({ name: 'Ada', workspaces: [{ id: workspace, name: 'Acme Product' }] });
       if (path === '/recordings') return json({ received: [...steps.keys()] });
