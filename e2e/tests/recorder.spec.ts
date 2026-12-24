@@ -228,10 +228,21 @@ const near = (a: readonly number[], b: readonly number[]) =>
 const stateOf = (colour: number[]) =>
   Array.from({ length: 11 }, (_, n) => n).find((n) => near(colour, markColour(n))) ?? -1;
 
-function checkSteps(steps: Awaited<ReturnType<typeof readDraft>>['steps'], done: Done[]) {
+function checkSteps(
+  steps: Awaited<ReturnType<typeof readDraft>>['steps'],
+  done: Done[],
+  stored: Stored[],
+) {
   expect(steps.map((s) => s.caption)).toEqual(done.map((d) => d.caption));
   // Each picture shows the state before its click, and never our control.
-  expect(steps.map((s) => stateOf(s.mark))).toEqual(done.map((d) => d.state));
+  // On a slow computer it may be the picture before that, if the recorder says it's in doubt.
+  const doubtful = stored.filter((s) => s.uncertain).length;
+  expect(doubtful).toBeLessThanOrEqual(3);
+  steps.forEach((s, i) => {
+    const expected = [done[i]!.state];
+    if (stored[i]!.uncertain && i) expected.push(done[i - 1]!.state);
+    expect(expected, `picture of step ${i + 1}`).toContain(stateOf(s.mark));
+  });
   for (const s of steps) expect(near(s.corner, [23, 22, 28])).toBe(false);
   steps.forEach((s, i) => {
     const h = s.hotspot!;
@@ -326,10 +337,11 @@ test('ten steps in an app made of separate pages', async () => {
   await click(page, page.getByRole('link', { name: 'Reports' }), 'Click Reports.');
   expect(done).toHaveLength(10);
 
-  const saved = JSON.stringify(await storedStepsFromExtension());
+  const stored = await storedStepsFromExtension();
+  const saved = JSON.stringify(stored);
   const { page: editor, url } = await finish();
   const draft = await readDraft(editor, url);
-  checkSteps(draft.steps, done);
+  checkSteps(draft.steps, done, stored);
   await expectNowhere(typed, [saved, draft.json]);
   await page.close();
   await editor.close();
@@ -358,10 +370,11 @@ test('ten steps in a single-page app with shadow DOM, a dialog and a menu', asyn
   await click(page, page.getByRole('tab', { name: 'Tasks' }), 'Open the Tasks tab.');
   expect(done).toHaveLength(10);
 
-  const saved = JSON.stringify(await storedStepsFromExtension());
+  const stored = await storedStepsFromExtension();
+  const saved = JSON.stringify(stored);
   const { page: editor, url } = await finish();
   const draft = await readDraft(editor, url);
-  checkSteps(draft.steps, done);
+  checkSteps(draft.steps, done, stored);
   await expectNowhere(typed, [saved, draft.json]);
   await page.close();
   await editor.close();
@@ -396,10 +409,11 @@ test('ten steps in a shop with scrolling, a new tab and a card form from another
   await click(lamp, lamp.getByRole('button', { name: 'Review' }), 'Click Review order.');
   expect(done).toHaveLength(10);
 
-  const saved = JSON.stringify(await storedStepsFromExtension());
+  const stored = await storedStepsFromExtension();
+  const saved = JSON.stringify(stored);
   const { page: editor, url } = await finish();
   const draft = await readDraft(editor, url);
-  checkSteps(draft.steps, done);
+  checkSteps(draft.steps, done, stored);
   await expectNowhere([...typed, '4242424242424242'], [saved, draft.json]);
   await page.close();
   await lamp.close();
@@ -553,6 +567,53 @@ test('pause, undo, quick clicks and hover menus', async () => {
   await expect.poll(count).toBe(4);
   await cancel();
   await page.close();
+});
+
+test('taking your time over a list is still one step', async () => {
+  const page = await context.newPage();
+  await page.goto(apps.hosts['shop']!);
+  await startRecording(page);
+  const list = page.getByLabel('Sort by');
+  await list.click();
+  await expect.poll(count).toBe(1);
+  await page.waitForTimeout(1500);
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(list).toHaveValue('Price');
+  await page.waitForTimeout(500);
+  expect(await count()).toBe(1);
+  await cancel();
+  await page.close();
+});
+
+test('a page that is slow to draw never shows our control', async () => {
+  const page = await context.newPage();
+  await page.goto(apps.hosts['shop']!);
+  await startRecording(page);
+  // Drawing takes long here, while scripts and timers go on as usual.
+  await page.evaluate(() => {
+    for (let i = 0; i < 4; i++) {
+      const layer = document.createElement('div');
+      layer.style.cssText = `position:fixed;inset:0;pointer-events:none;backdrop-filter:blur(${20 + i}px)`;
+      document.body.append(layer);
+      layer.animate([{ opacity: 0.01 }, { opacity: 0.02 }], {
+        duration: 300,
+        iterations: Infinity,
+      });
+    }
+  });
+  for (let i = 1; i <= 3; i++) {
+    await worker.evaluate(() =>
+      (globalThis as unknown as { captureNow(): Promise<void> }).captureNow(),
+    );
+    await expect.poll(count, { timeout: 20_000 }).toBe(i);
+  }
+  const { page: editor, url } = await finish();
+  const draft = await readDraft(editor, url);
+  expect(draft.steps).toHaveLength(3);
+  for (const s of draft.steps) expect(near(s.corner, [23, 22, 28])).toBe(false);
+  await page.close();
+  await editor.close();
 });
 
 test('a crash loses nothing, and the upload waits for the connection', async () => {

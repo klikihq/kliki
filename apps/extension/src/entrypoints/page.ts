@@ -15,6 +15,8 @@ const QUIET = 250;
 /** Pages that never stop moving still get a picture this often. */
 const LONGEST = 1000;
 const MOVED = 10;
+/** A page that hasn't drawn itself by then gets no picture: something private might still show. */
+const DRAWN = 8000;
 
 type FrameMessage = {
   recorder: string;
@@ -290,6 +292,8 @@ export default defineUnlistedScript(() => {
         // A button pressed with the keyboard.
         const el = interactiveTarget(event.composedPath());
         if (!el) return;
+        // Choosing from an opened list ends with a click on it, however long it took.
+        if (el.tagName === 'SELECT' && previous?.el === el) return;
         const r = el.getBoundingClientRect();
         commit(press(event, el, r.left + r.width / 2, r.top + r.height / 2));
       },
@@ -435,14 +439,21 @@ export default defineUnlistedScript(() => {
         masks.update(next.options, next.typed, next.hidden);
         panel?.update(next);
       },
-      async prepare(): Promise<Prepared> {
+      async prepare(): Promise<Prepared | undefined> {
         panel?.setVisible(false);
         masks.hideFrames(true);
         // Two frames: one to apply the change, one to be sure it is on screen.
-        await Promise.race([
-          new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))),
-          new Promise((r) => setTimeout(r, 200)),
+        const drawn = await Promise.race([
+          new Promise<boolean>((r) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => r(true))),
+          ),
+          new Promise<boolean>((r) => setTimeout(() => r(false), DRAWN)),
         ]);
+        if (!drawn) {
+          this.release();
+          changed(); // Tries again.
+          return;
+        }
         reported = 0;
         return describe();
       },
