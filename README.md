@@ -16,7 +16,7 @@ your own server and works without any paid account.
 
 <sub>The editor, with a demo of a made-up product.</sub>
 
-**Version 0.1 is the first release.** It is young: keep [backups](docs/backup.md), and expect changes
+**Kliki is at version 0.2.** It is young: keep [backups](docs/backup.md), and expect changes
 between versions, listed in the [changelog](CHANGELOG.md).
 
 ## Start in two minutes
