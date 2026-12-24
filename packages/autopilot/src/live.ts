@@ -30,6 +30,8 @@ export class Changes {
 
 /** Between two pictures. Enough to look smooth without keeping the server busy. */
 const GAP_MS = 60;
+/** The page is quiet once no picture came for this long. */
+const QUIET_MS = 150;
 /** With nobody watching for this long, the browser stops making pictures. */
 const IDLE_MS = 10_000;
 /** How long to wait for the page to look normal again after a masked picture. */
@@ -50,6 +52,7 @@ export class LiveScreen {
   private session: CDPSession | null = null;
   private viewers = 0;
   private idle: NodeJS.Timeout | undefined;
+  private quiet: NodeJS.Timeout | undefined;
   private covering = 0;
   private held: Buffer | null = null;
 
@@ -96,6 +99,7 @@ export class LiveScreen {
 
   stop() {
     clearTimeout(this.idle);
+    clearTimeout(this.quiet);
     const { session } = this;
     this.session = null;
     this.watched = null;
@@ -111,28 +115,49 @@ export class LiveScreen {
       const session = await page.context().newCDPSession(page);
       if (this.watched !== page) return void session.detach().catch(() => undefined);
       this.session = session;
+      // Chrome drops pictures while a few are unconfirmed, and doesn't make up for the last
+      // one. So once the page is quiet, ask again how it looks.
+      let asked = true;
+      const cast = async () => {
+        asked = true;
+        await session.send('Page.startScreencast', {
+          format: 'jpeg',
+          quality: 60,
+          maxWidth: this.size.width,
+          maxHeight: this.size.height,
+        });
+      };
+      const again = () => {
+        session
+          .send('Page.stopScreencast')
+          .then(cast)
+          .catch(() => this.retry(page));
+      };
       session.on('Page.screencastFrame', ({ data, sessionId }) => {
         if (this.session !== session) return;
         this.arrived(Buffer.from(data, 'base64'));
+        clearTimeout(this.quiet);
+        // The answer itself needs no asking again.
+        if (!asked) this.quiet = setTimeout(again, QUIET_MS).unref();
+        asked = false;
         // Chrome sends the next one only after this.
         setTimeout(() => {
           session.send('Page.screencastFrameAck', { sessionId }).catch(() => undefined);
         }, GAP_MS).unref();
       });
-      await session.send('Page.startScreencast', {
-        format: 'jpeg',
-        quality: 60,
-        maxWidth: this.size.width,
-        maxHeight: this.size.height,
-      });
+      await cast();
     } catch {
-      // The page closed just now, or the browser was too busy. Try again if someone is waiting.
-      if (this.watched !== page) return;
-      this.stop();
-      setTimeout(() => {
-        if (this.viewers) void this.start();
-      }, 500).unref();
+      this.retry(page);
     }
+  }
+
+  /** The page closed just now, or the browser was too busy. Try again if someone is waiting. */
+  private retry(page: Page) {
+    if (this.watched !== page) return;
+    this.stop();
+    setTimeout(() => {
+      if (this.viewers) void this.start();
+    }, 500).unref();
   }
 
   private arrived(jpeg: Buffer) {

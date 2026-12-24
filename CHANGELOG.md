@@ -21,6 +21,7 @@ you have to act on; they are marked **Action needed**.
 - **Pages.** A showcase lists demos in sections, and also works as a searchable demo hub inside your own app. A
   routing page asks one to three questions and shows the demos that fit.
 - Results show which choices people made.
+- "Record with AI": the live view no longer gets stuck on an old picture after several quick changes.
 - The demo file format is now version 3. Older files can still be imported.
 
 ## 0.1.0 (2026-12-24)

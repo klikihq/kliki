@@ -82,6 +82,37 @@ test('someone who watches before the first page opens sees it as soon as it does
   }
 });
 
+test('after several quick changes the view shows how the page looks now', async () => {
+  const browser = await openBrowser({ sandbox: process.env.BROWSER_SANDBOX === 'on' });
+  try {
+    const page = await browser.newPage();
+    await page.setContent('<h1>0</h1>');
+    const live = new LiveScreen({ width: 640, height: 400 });
+    live.follow(page);
+    await live.next(0, 5000);
+    const old: number[] = [];
+    for (let round = 1; round <= 10; round++) {
+      // Faster than Chrome may send pictures, then nothing more.
+      await page.evaluate(async (round) => {
+        for (let i = 1; i <= 6; i++) {
+          await new Promise(requestAnimationFrame);
+          document.querySelector('h1')!.textContent = `${round}.${i}`;
+        }
+      }, round);
+      await page.waitForTimeout(600);
+      const shown = (await live.next(-1, 0))!.jpeg;
+      const now = new LiveScreen({ width: 640, height: 400 });
+      now.follow(page);
+      if (!shown.equals((await now.next(0, 5000))!.jpeg)) old.push(round);
+      now.stop();
+    }
+    live.stop();
+    expect(old).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+});
+
 test('the same question asked twice counts as two', async () => {
   const ids: number[] = [];
   const result = await record(world, {
