@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # The browser for "Record with AI". The version must match playwright-core in
 # packages/autopilot; a test checks that.
-FROM mcr.microsoft.com/playwright:v1.66.1-noble
+FROM mcr.microsoft.com/playwright:v1.66.1-noble@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199
 RUN npm install --global playwright@1.66.1 && npm cache clean --force
 USER pwuser
 ENV HOME=/home/pwuser

@@ -1,0 +1,31 @@
+version: 2
+# New versions wait a week, because hacked packages are often found within days.
+# Security fixes don't wait.
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+    open-pull-requests-limit: 5
+    groups:
+      small-updates:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+    groups:
+      actions:
+        patterns: ['*']
+
+  - package-ecosystem: docker
+    directory: /docker
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+    ignore:
+      # Must match playwright-core in packages/autopilot, so change both by hand.
+      - dependency-name: playwright
+      # Stay on the Node.js version in .nvmrc.
+      - dependency-name: node
+        update-types: ['version-update:semver-major']

@@ -1,9 +1,9 @@
 # syntax=docker/dockerfile:1
 # The web app. Built from the repository root: docker build -f docker/web.Dockerfile .
 
-ARG NODE_IMAGE=node:24-bookworm-slim
+FROM node:24-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 AS node
 
-FROM ${NODE_IMAGE} AS build
+FROM node AS build
 ENV NEXT_TELEMETRY_DISABLED=1 \
     TURBO_TELEMETRY_DISABLED=1 \
     CHECKPOINT_DISABLE=1 \
@@ -18,7 +18,7 @@ COPY . .
 RUN pnpm install --offline --frozen-lockfile \
  && pnpm build:web
 
-FROM ${NODE_IMAGE} AS runtime
+FROM node AS runtime
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
     PORT=3000 \

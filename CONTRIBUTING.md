@@ -61,7 +61,8 @@ By contributing you agree that your work is published under the licence of the p
 3. The Release workflow builds and starts the images for amd64 and arm64, uploads them to the
    repository's container registry, and drafts a release with the recorder, `install.sh`, `docker-compose.yml` and
    checksums.
-4. Read the draft, then publish it. From then on `install.sh` installs this version. Drafts and
+4. Read the draft, then publish it. After that its files can't be changed, and `v*` tags can never be moved or
+   deleted, so a mistake needs a new version. From then on `install.sh` installs this version. Drafts and
    prereleases are never installed unless someone asks for that version.
 
 Started by hand from the Actions page, the workflow only builds and tests.

@@ -15,6 +15,16 @@ the release notes if you want. This is a small project without a bounty programm
 
 Only the newest release gets security fixes.
 
+## Check what you downloaded
+
+Releases after 0.2.0 carry a signed proof that this repository's Release workflow built them. With the
+[GitHub CLI](https://cli.github.com):
+
+```sh
+gh attestation verify install.sh --repo klikihq/kliki
+gh attestation verify oci://ghcr.io/klikihq/kliki/web:<version> --repo klikihq/kliki
+```
+
 ## For people who run a server
 
 - Put it behind HTTPS, and read [docs/self-hosting.md](docs/self-hosting.md) before you set `TRUST_PROXY`.

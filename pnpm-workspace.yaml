@@ -9,7 +9,8 @@ allowBuilds:
   esbuild: true
   prisma: true
 
-# Security fixes for packages pulled in by the Prisma CLI, until it updates them.
+# Security fixes for packages pulled in by the Prisma CLI and WXT, until they update them.
 overrides:
+  'domutils@<4.1.0': ^4.1.0
   'effect@<3.22.1': ^3.22.1
   'mysql2@<3.25.0': ^3.25.0

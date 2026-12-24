@@ -3,6 +3,10 @@
 Versions follow [Semantic Versioning](https://semver.org). Until 1.0, a new middle number can bring changes
 you have to act on; they are marked **Action needed**.
 
+## Unreleased
+
+- Release files and images carry a signed proof of where they were built. `SECURITY.md` says how to check it.
+
 ## 0.2.0 (2026-12-24)
 
 **Action needed when upgrading from source:** run `pnpm db:deploy`. The Docker image does this by itself.

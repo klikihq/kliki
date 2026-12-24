@@ -500,10 +500,10 @@ These are not part of the built app or the Docker image.
 | define-lazy-prop | 2.0.0 | MIT | <https://github.com/sindresorhus/define-lazy-prop#readme> |
 | define-properties | 1.2.1 | MIT | <https://github.com/ljharb/define-properties#readme> |
 | doctrine | 2.1.0 | Apache-2.0 | <https://github.com/eslint/doctrine> |
-| dom-serializer | 2.0.0, 3.2.0 | MIT | <https://github.com/cheeriojs/dom-serializer#readme> |
+| dom-serializer | 3.2.0 | MIT | <https://github.com/cheeriojs/dom-serializer#readme> |
 | domelementtype | 2.3.0, 3.0.0 | BSD-2-Clause | <https://github.com/fb55/domelementtype#readme> |
 | domhandler | 5.0.3, 6.0.1 | BSD-2-Clause | <https://github.com/fb55/domhandler#readme> |
-| domutils | 3.2.2, 4.1.2 | BSD-2-Clause | <https://github.com/fb55/domutils#readme> |
+| domutils | 4.1.2 | BSD-2-Clause | <https://github.com/fb55/domutils#readme> |
 | dunder-proto | 1.0.1 | MIT | <https://github.com/es-shims/dunder-proto#readme> |
 | emoji-regex | 8.0.0, 9.2.2 | MIT | <https://mths.be/emoji-regex> |
 | enhanced-resolve | 5.27.3 | MIT | <https://github.com/webpack/enhanced-resolve#readme> |
