@@ -22,3 +22,6 @@ e2e/.data/
 apps/web/next-env.d.ts
 packages/player/dist/
 /backups/
+# The maintainer's own planning notes.
+/PROMPT.md
+/docs/PROGRESS.md

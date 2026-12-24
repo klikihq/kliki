@@ -3,7 +3,6 @@
 // Phase 2: connected recorders and their recordings.
 // Phase 3: tracked links, visits, form answers, webhooks.
 // Phase 4: comments, pages that show several demos.
-// Later phases add their own tables (see docs/PROGRESS.md).
 //
 // Conventions
 // - Every record that belongs to a workspace has `workspaceId`; the server checks it on every query.
