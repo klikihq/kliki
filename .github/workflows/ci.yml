@@ -146,12 +146,6 @@ jobs:
     name: Install, update, back up and restore
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    # The test makes its own settings; see the note above.
-    env:
-      APP_URL: ''
-      AUTH_SECRET: ''
-      DATABASE_URL: ''
-      STORAGE_LOCAL_PATH: ''
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: ShellCheck

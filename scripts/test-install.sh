@@ -16,6 +16,9 @@ work="$(mktemp -d)"
 dir="$work/my kliki"
 read -r -a shell <<< "${TEST_BASH:-bash}"
 export KLIKI_BASE_URL="http://127.0.0.1:$files_port"
+# Docker prefers settings of this shell to those in .env, such as the ones CI sets.
+# shellcheck disable=SC2016,SC2046
+unset $(grep -o '\${[A-Z0-9_]*' docker/release/docker-compose.yml | tr -d '${') COMPOSE_PROJECT_NAME COMPOSE_FILE COMPOSE_PROFILES
 
 # The project below is only ever this test's own.
 if [ -n "$(docker volume ls -q --filter "name=^${project}_")" ]; then
