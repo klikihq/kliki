@@ -7,7 +7,7 @@ import { Alert, Button, cn, Field, Input } from '@kliki/ui';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { useT } from '@/components/i18n';
-import { askDetail, dollars, type RunState } from '@/lib/recording-view';
+import { dollars, type RunState } from '@/lib/recording-view';
 import { RunLog } from './run-log';
 
 type Props = {
@@ -25,55 +25,95 @@ export function LiveView({ runId, first, steps, site, screen, sessionDays }: Pro
   const router = useRouter();
   const [state, setState] = useState(first);
   const [offline, setOffline] = useState(false);
-  const [asked, setAsked] = useState<'pause' | 'stop' | null>(null);
+  const [asked, setAsked] = useState<'pause' | 'take_over' | 'stop' | null>(null);
+  /** The question that was just answered, until the server moves on. */
+  const [answered, setAnswered] = useState<number | null>(null);
   const api = `/api/recordings/${runId}`;
   const { mode, ask } = state;
   const control = mode === 'takeover';
 
   useEffect(() => {
     let timer: number;
+    const leave = new AbortController();
     let over = false;
+    let seen = -1;
+    let mode: RunState['mode'] = null;
+    // The server answers when there is news, so the next question can follow at once.
     const look = async () => {
+      let wait = 0;
       try {
-        const response = await fetch(api, { cache: 'no-store' });
+        const response = await fetch(`${api}?after=${seen}`, {
+          cache: 'no-store',
+          signal: leave.signal,
+        });
         if (response.status === 401 || response.status === 404) return router.refresh();
         if (!response.ok) throw new Error();
         const next = (await response.json()) as RunState;
         if (over) return;
         setOffline(false);
+        seen = next.version;
         setState(next);
+        if (next.mode !== mode) setAsked((was) => (was === 'stop' ? was : null));
+        mode = next.mode;
         if (next.status !== 'active') return router.refresh();
       } catch {
         if (!over) setOffline(true);
+        wait = 1000;
       }
-      if (!over) timer = window.setTimeout(() => void look(), 700);
+      if (!over) timer = window.setTimeout(() => void look(), wait);
     };
     void look();
     return () => {
       over = true;
+      leave.abort();
       window.clearTimeout(timer);
     };
   }, [api, router]);
 
   // One at a time, so clicks and letters arrive in the order they were made.
   const queue = useRef<Promise<unknown>>(Promise.resolve());
-  const send = (body: unknown) => {
-    queue.current = queue.current.then(() =>
-      fetch(api, {
+  const send = (body: unknown): Promise<boolean> => {
+    const sent = queue.current.then(async () => {
+      const ok = await fetch(api, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
+        body: JSON.stringify(typeof body === 'function' ? (body as () => unknown)() : body),
       }).then(
-        (r) => setOffline(!r.ok),
-        () => setOffline(true),
-      ),
-    );
-    return queue.current;
+        (r) => r.ok,
+        () => false,
+      );
+      setOffline(!ok);
+      return ok;
+    });
+    queue.current = sent;
+    return sent;
+  };
+  /** Letters typed while an earlier request is on its way go together in the next one. */
+  const letters = useRef<{ text: string } | null>(null);
+  const input = (event: ScreenInput) => {
+    if (event.type !== 'text') {
+      letters.current = null;
+      return void send({ type: 'input', input: event });
+    }
+    if (letters.current && letters.current.text.length + event.text.length <= 5000) {
+      letters.current.text += event.text;
+      return;
+    }
+    const group = { text: event.text };
+    letters.current = group;
+    void send(() => {
+      if (letters.current === group) letters.current = null;
+      return { type: 'input', input: { type: 'text', text: group.text } };
+    });
   };
   const press = (type: 'pause' | 'take_over' | 'resume' | 'stop') => {
-    setAsked(type === 'pause' || type === 'stop' ? type : null);
-    void send({ type });
+    setAsked(type === 'resume' ? null : type);
+    void send({ type }).then((ok) => {
+      if (!ok) setAsked(null);
+    });
   };
+
+  const carryingOn = !!ask && answered === state.askId;
 
   const status = t(`recordings.mode.${mode ?? 'starting'}`, {
     n: Math.min(state.current + 1, steps.length),
@@ -84,7 +124,10 @@ export function LiveView({ runId, first, steps, site, screen, sessionDays }: Pro
     <div className="mt-4 flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-2">
         <p className="mr-auto" role="status">
-          <span className="font-medium">{status}</span>
+          <span className="font-medium">
+            {carryingOn ? t('recordings.carryingOn') : status}
+            {state.thinking && mode === 'running' ? ` · ${t('recordings.thinking')}` : ''}
+          </span>
           <span className="block text-sm text-muted">
             {t('recordings.recorded', { n: state.recorded })} ·{' '}
             {t('recordings.spent', { cost: dollars(state.spent) })}
@@ -96,7 +139,11 @@ export function LiveView({ runId, first, steps, site, screen, sessionDays }: Pro
           </Button>
         ) : null}
         {mode === 'running' || mode === 'paused' ? (
-          <Button variant="secondary" onClick={() => press('take_over')}>
+          <Button
+            variant="secondary"
+            disabled={asked === 'take_over'}
+            onClick={() => press('take_over')}
+          >
             {t('recordings.takeOver')}
           </Button>
         ) : null}
@@ -109,30 +156,33 @@ export function LiveView({ runId, first, steps, site, screen, sessionDays }: Pro
           {t(asked === 'stop' ? 'recordings.stopping' : 'recordings.stop')}
         </Button>
       </div>
-      {asked === 'pause' && mode === 'running' ? (
-        <p className="text-sm text-muted">{t('recordings.pauseSoon')}</p>
+      {(asked === 'pause' || asked === 'take_over') && mode === 'running' ? (
+        <p className="text-sm text-muted">
+          {t(asked === 'pause' ? 'recordings.pauseSoon' : 'recordings.takeOverSoon')}
+        </p>
       ) : null}
       {offline ? <Alert tone="error">{t('common.errorOffline')}</Alert> : null}
-      {ask ? (
+      {ask && !carryingOn ? (
         <AskPanel
           // A new question starts with an empty panel.
-          key={`${ask.kind} ${askDetail(ask)} ${state.current}`}
+          key={state.askId}
           ask={ask}
           site={site}
           control={control}
           sessionDays={sessionDays}
           onTakeOver={() => press('take_over')}
-          onReply={(reply, remember) =>
-            void send({ type: 'reply', kind: ask.kind, detail: askDetail(ask), reply, remember })
-          }
+          takingOver={asked === 'take_over'}
+          onReply={(reply, remember) => {
+            const { askId } = state;
+            setAnswered(askId);
+            void send({ type: 'reply', askId, reply, remember }).then((ok) => {
+              // Not received: show the question again.
+              if (!ok) setAnswered(null);
+            });
+          }}
         />
       ) : null}
-      <Screen
-        src={`${api}/screen`}
-        size={screens[screen]}
-        control={control}
-        onInput={(input) => void send({ type: 'input', input })}
-      />
+      <Screen src={`${api}/screen`} size={screens[screen]} control={control} onInput={input} />
       <div className="grid gap-6 sm:grid-cols-2">
         <section aria-labelledby="steps-title">
           <h2 id="steps-title" className="font-semibold">
@@ -172,6 +222,7 @@ function AskPanel({
   site,
   control,
   sessionDays,
+  takingOver,
   onReply,
   onTakeOver,
 }: {
@@ -179,22 +230,18 @@ function AskPanel({
   site: string;
   control: boolean;
   sessionDays: number;
+  takingOver: boolean;
   onReply: (reply: Reply, remember?: boolean) => void;
   onTakeOver: () => void;
 }) {
   const t = useT();
   const [remember, setRemember] = useState(false);
   const [text, setText] = useState(ask.kind === 'stuck' ? ask.step : '');
-  const [sent, setSent] = useState(false);
-  const reply = (value: Reply, keep?: boolean) => {
-    setSent(true);
-    onReply(value, keep);
-  };
   const button = (label: MessageKey, value: Reply, main = false) => (
     <Button
       variant={main ? 'primary' : 'secondary'}
-      disabled={sent}
-      onClick={() => reply(value, remember)}
+      disabled={takingOver}
+      onClick={() => onReply(value, remember)}
     >
       {t(label)}
     </Button>
@@ -283,7 +330,7 @@ function AskPanel({
         {ask.kind === 'stuck' && !control ? (
           <>
             {button('recordings.retry', { do: 'retry', text }, true)}
-            <Button variant="secondary" disabled={sent} onClick={onTakeOver}>
+            <Button variant="secondary" disabled={takingOver} onClick={onTakeOver}>
               {t('recordings.byHand')}
             </Button>
             {button('recordings.skip', { do: 'skip' })}
@@ -331,16 +378,26 @@ function Screen({
   const [image, setImage] = useState<string | null>(null);
   const [hiding, setHiding] = useState(false);
   const [text, setText] = useState('');
+  const [mark, setMark] = useState<{ x: number; y: number; n: number } | null>(null);
   const area = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let timer: number;
     let over = false;
     let shown: string | null = null;
+    let seen = 0;
+    const leave = new AbortController();
+    // Always the newest picture: a slow connection gets fewer of them, not older ones.
     const load = async () => {
+      let wait = 0;
       try {
-        const response = await fetch(src, { cache: 'no-store' });
+        const response = await fetch(`${src}?after=${seen}`, {
+          cache: 'no-store',
+          signal: leave.signal,
+        });
+        if (!response.ok) wait = 1000;
         if (response.status === 200) {
+          seen = Number(response.headers.get('X-Picture'));
           const next = URL.createObjectURL(await response.blob());
           if (over) return URL.revokeObjectURL(next);
           setImage(next);
@@ -349,16 +406,18 @@ function Screen({
         }
       } catch {
         // The state above already tells the person that the server is away.
+        wait = 1000;
       }
-      if (!over) timer = window.setTimeout(() => void load(), control ? 250 : 800);
+      if (!over) timer = window.setTimeout(() => void load(), wait);
     };
     void load();
     return () => {
       over = true;
+      leave.abort();
       window.clearTimeout(timer);
       if (shown) URL.revokeObjectURL(shown);
     };
-  }, [src, control]);
+  }, [src]);
 
   // React's own wheel handler can't stop the page behind from scrolling too.
   const wheel = useRef(onInput);
@@ -391,7 +450,9 @@ function Screen({
 
   function onClick(e: MouseEvent<HTMLDivElement>) {
     if (!control) return;
-    onInput({ type: hiding ? 'hide' : 'click', ...place(e.currentTarget, e) });
+    const at = place(e.currentTarget, e);
+    onInput({ type: hiding ? 'hide' : 'click', ...at });
+    setMark((was) => ({ ...at, n: (was?.n ?? 0) + 1 }));
     setHiding(false);
   }
   function onKeyDown(e: KeyboardEvent) {
@@ -420,7 +481,7 @@ function Screen({
             }
           : {})}
         className={cn(
-          'mx-auto w-full overflow-hidden rounded-xl border bg-surface',
+          'relative mx-auto w-full overflow-hidden rounded-xl border bg-surface',
           control
             ? 'border-2 border-ink focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus'
             : 'border-line',
@@ -435,6 +496,15 @@ function Screen({
             alt={control ? '' : t('recordings.screenAlt')}
             draggable={false}
             className="size-full select-none"
+          />
+        ) : null}
+        {control && mark ? (
+          // Shows at once where the click went. The page itself answers a moment later.
+          <span
+            key={mark.n}
+            aria-hidden
+            className="pointer-events-none absolute -mt-4 -ml-4 size-8 animate-ping rounded-full bg-ink/40 [animation-iteration-count:1] [animation-fill-mode:forwards]"
+            style={{ left: `${mark.x}%`, top: `${mark.y}%` }}
           />
         ) : null}
       </div>

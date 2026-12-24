@@ -2,6 +2,7 @@ import 'server-only';
 import { randomUUID } from 'node:crypto';
 import {
   askForPlan,
+  Changes,
   CostLimit,
   estimateTokens,
   NoBrowser,
@@ -28,7 +29,7 @@ import { audit } from './audit';
 import { applyDocUpdate, demoFor, readDocState } from './demos';
 import { rateLimit } from './rate-limit';
 import { addRecordedStep, finishRecording, startRecording } from './recorder';
-import { askDetail, type RunEnd, type RunState, type RunStatus } from './recording-view';
+import { type RunEnd, type RunState, type RunStatus } from './recording-view';
 import { RuleError } from './rule-error';
 import { seal, unseal } from './secrets';
 import { requireAccess, WorkspaceError } from './workspaces';
@@ -45,9 +46,13 @@ export const MAX_AT_ONCE = 2;
 export const SESSION_DAYS = 30;
 const HEARTBEAT_MS = 15_000;
 const STALE_MS = 60_000;
+/** How long a request waits for news. Shorter than the usual limits of proxies in front. */
+const WAIT_MS = 15_000;
 
 type Live = {
   recording: Recording | null;
+  /** Something the page shows is different now. */
+  changes: Changes;
   userId: string;
   /** Asked to stop before the browser was open. */
   stopped: boolean;
@@ -276,6 +281,7 @@ export async function approveRun(actorId: string, runId: string, input: Recordin
   if (live.size >= MAX_AT_ONCE) throw new RuleError('recordings.errors.busy');
   const entry: Live = {
     recording: null,
+    changes: new Changes(),
     userId: actorId,
     stopped: false,
     writes: Promise.resolve(),
@@ -340,12 +346,14 @@ export async function approveRun(actorId: string, runId: string, input: Recordin
           const data = { runId, n: n++, code, detail: detail ?? null };
           entry.writes = entry.writes
             .then(() => db.recordingAction.create({ data }))
+            .then(() => entry.changes.bump())
             .catch(() => undefined); // The demo's workspace may be gone.
         },
-        onChange: () => undefined,
+        onChange: () => entry.changes.bump(),
       },
     });
     entry.recording = recording;
+    entry.changes.bump();
     if (entry.stopped) recording.stop();
     const opened = browser;
     entry.done = (async () => {
@@ -363,6 +371,7 @@ export async function approveRun(actorId: string, runId: string, input: Recordin
       } finally {
         clearInterval(beat);
         live.delete(runId);
+        entry.changes.bump();
         await opened.close().catch(() => undefined);
       }
     })();
@@ -458,9 +467,23 @@ export async function cleanRuns(now = new Date()) {
 // Watching and controlling
 // ---------------------------------------------------------------------------
 
-export async function runState(actorId: string, runId: string): Promise<RunState> {
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** How it is going. With `news`, waits until something is newer than `news.after`. */
+export async function runState(
+  actorId: string,
+  runId: string,
+  news?: { after: number; signal?: AbortSignal },
+): Promise<RunState> {
   let run = await runFor(actorId, runId);
+  if (news && run.status === 'active') {
+    const changes = live.get(runId)?.changes;
+    await (changes ? changes.after(news.after, WAIT_MS, news.signal) : pause(1000));
+    run = await runFor(actorId, runId);
+  }
   const entry = live.get(runId);
+  // Read before the rest: a change from here on counts as news next time.
+  const version = entry?.changes.version ?? 0;
   if (run.status === 'active' && !entry) {
     await endStaleRuns();
     run = await runFor(actorId, runId);
@@ -472,9 +495,12 @@ export async function runState(actorId: string, runId: string): Promise<RunState
   });
   const recording = run.status === 'active' ? entry?.recording : null;
   return {
+    version,
     status: run.status as RunStatus,
     mode: recording?.mode ?? (run.status === 'active' ? 'starting' : null),
     ask: recording?.ask ?? null,
+    askId: recording?.askId ?? 0,
+    thinking: recording?.thinking ?? false,
     current: recording?.current ?? 0,
     recorded:
       recording?.recorded ?? (await db.recordingStep.count({ where: { recordingId: runId } })),
@@ -485,9 +511,20 @@ export async function runState(actorId: string, runId: string): Promise<RunState
   };
 }
 
-export async function runScreen(actorId: string, runId: string) {
+/** The browser's screen, once it is newer than picture number `after`. */
+export async function runScreen(
+  actorId: string,
+  runId: string,
+  after: number,
+  signal?: AbortSignal,
+) {
   await runFor(actorId, runId);
-  return (await live.get(runId)?.recording?.screen()) ?? null;
+  const recording = live.get(runId)?.recording;
+  if (!recording) {
+    await pause(300);
+    return null;
+  }
+  return recording.live.next(after, WAIT_MS, signal);
 }
 
 const Percent = z.number().min(0).max(100);
@@ -511,11 +548,10 @@ const AnswerInput = z.discriminatedUnion('do', [
 
 export const ControlInput = z.discriminatedUnion('type', [
   z.object({ type: z.enum(['pause', 'take_over', 'resume', 'stop']) }),
-  /** `kind` is what the person saw, so a late click can't answer a newer question. */
+  /** `askId` is the question the person saw, so a late click can't answer a newer one. */
   z.object({
     type: z.literal('reply'),
-    kind: z.string().max(20),
-    detail: z.string().max(1000),
+    askId: z.number().int(),
     reply: AnswerInput,
     remember: z.boolean().optional(),
   }),
@@ -542,7 +578,7 @@ export async function controlRun(actorId: string, runId: string, control: Contro
       return recording.input(control.input);
     case 'reply': {
       const { ask } = recording;
-      if (!ask || ask.kind !== control.kind || askDetail(ask) !== control.detail) return;
+      if (!ask || recording.askId !== control.askId) return;
       if (control.remember && ask.kind === 'sign_in' && control.reply.do === 'continue') {
         const session = await recording.session();
         const request = RecordingRequest.parse(run.request);

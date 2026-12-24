@@ -16,7 +16,8 @@ Anthropic, or any service that speaks the OpenAI protocol, such as your own Olla
 must be able to look at pictures. The key is stored encrypted and never shown again.
 
 **3. Set limits.** Per month and per recording, in US dollars. They are worked out from the prices you
-enter, so with prices of 0 they do nothing. Your provider's bill is the real figure. An answer already
+enter, so a price that is too low makes them stop too late. Prices of 0 are only accepted for your own
+server, and then the limits do nothing. Your provider's bill is the real figure. An answer already
 on its way when a limit is reached is still paid for.
 
 "Record with AI" then appears on the workspace's home page for editors and admins.

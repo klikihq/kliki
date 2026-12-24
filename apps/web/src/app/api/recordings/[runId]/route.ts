@@ -6,11 +6,13 @@ import { readJson } from '@/lib/request';
 type Context = RouteContext<'/api/recordings/[runId]'>;
 const NO_STORE = { 'Cache-Control': 'no-store' };
 
-/** How the recording is going. The page asks about once a second. */
+/** How the recording is going. With `?after=`, answers as soon as something is newer than that. */
 export const GET = withUser<Context>(
-  async (_request, user, context) => {
+  async (request, user, context) => {
     const { runId } = await context.params;
-    return NextResponse.json(await runState(user.id, runId), { headers: NO_STORE });
+    const after = new URL(request.url).searchParams.get('after');
+    const news = after === null ? undefined : { after: Number(after), signal: request.signal };
+    return NextResponse.json(await runState(user.id, runId, news), { headers: NO_STORE });
   },
   { changes: false },
 );

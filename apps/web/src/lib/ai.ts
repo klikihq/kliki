@@ -22,22 +22,37 @@ import { requireAccess } from './workspaces';
 
 /** A workspace's AI provider, what it costs and how much it may cost. */
 
-const Dollars = z.coerce
-  .number({ error: 'validation.number' })
-  .min(0, 'validation.number')
-  .max(100_000, 'validation.number');
+const Dollars = z.preprocess(
+  // An empty field isn't 0: that would quietly switch the counting off.
+  (value) => (typeof value === 'string' && !value.trim() ? undefined : value),
+  z.coerce
+    .number({ error: 'validation.number' })
+    .min(0, 'validation.number')
+    .max(100_000, 'validation.number'),
+);
 
-export const AiSettingsInput = z.object({
-  provider: z.enum(['anthropic', 'openai']),
-  baseUrl: z.string().trim().max(500),
-  model: z.string().trim().min(1, 'validation.required').max(120),
-  /** Empty: keep the saved one. */
-  key: z.string().trim().max(500),
-  inputPrice: Dollars,
-  outputPrice: Dollars,
-  monthlyLimit: Dollars,
-  recordingLimit: Dollars,
-});
+export const AiSettingsInput = z
+  .object({
+    provider: z.enum(['anthropic', 'openai']),
+    baseUrl: z.string().trim().max(500),
+    model: z.string().trim().min(1, 'validation.required').max(120),
+    /** Empty: keep the saved one. */
+    key: z.string().trim().max(500),
+    inputPrice: Dollars,
+    outputPrice: Dollars,
+    monthlyLimit: Dollars,
+    recordingLimit: Dollars,
+  })
+  .superRefine((s, ctx) => {
+    // One price at 0 makes the limits count far too little. Only your own server is free, and
+    // then both are 0.
+    for (const [name, other] of [
+      ['inputPrice', 'outputPrice'],
+      ['outputPrice', 'inputPrice'],
+    ] as const)
+      if (s[name] === 0 && (s.provider === 'anthropic' || s[other] > 0))
+        ctx.addIssue({ code: 'custom', path: [name], message: 'validation.price' });
+  });
 export type AiSettingsInput = z.infer<typeof AiSettingsInput>;
 
 export const aiMessages: Record<AiErrorCode, MessageKey> = {
@@ -177,6 +192,8 @@ export async function saveAiSettings(actorId: string, workspaceId: string, input
       metadata: {
         provider: input.provider,
         model: input.model,
+        inputPrice: input.inputPrice,
+        outputPrice: input.outputPrice,
         monthlyLimit: input.monthlyLimit,
         keyChanged: !!input.key,
       },

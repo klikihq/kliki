@@ -32,7 +32,8 @@
     "passwordLong": "Use at most {max} characters.",
     "tooLong": "Use at most {max} characters.",
     "badLink": "Use a full https:// link, such as https://example.com/signup.",
-    "number": "Enter a number, 0 or more."
+    "number": "Enter a number, 0 or more.",
+    "price": "Enter the price from your provider's list. At 0, costs and limits would be wrong."
   },
   "setup": {
     "title": "Set up {brand}",
@@ -970,6 +971,9 @@
     "stopping": "Stopping…",
     "giveBack": "Hand back",
     "pauseSoon": "It pauses after the current action.",
+    "takeOverSoon": "You get control after the current action.",
+    "carryingOn": "Got it, carrying on",
+    "thinking": "the AI is deciding",
     "control": {
       "type": "Type text",
       "send": "Type it",

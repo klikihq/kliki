@@ -271,6 +271,18 @@ stand-in's plans are written by hand, so 9 of 10 says nothing about a real model
 - After saving, some settings lists jumped back to their first choice while the page still held the
   other one. This also affected the viewer privacy form from Phase 3. Fixed in both.
 
+### Fixed after the owner's first try (2026-12-24)
+
+- The live view took one screenshot after another, about one a second. Chrome now sends a picture whenever
+  the page changes, and each request waits for the next one, so a slow connection gets fewer pictures, not
+  older ones.
+- Buttons showed nothing until the next check. The server now answers as soon as something changes, the
+  question closes when answered, and the page says when the AI is deciding.
+- The same question twice in a row could leave its buttons greyed out.
+- Costs were far too low when one price was 0 (the input price was, so $1.04 counted as $0.07). A price of 0
+  or an empty one is now refused, except both at 0 for your own server. Tokens of a model that declined
+  halfway are counted too.
+
 ### Not done or not verified in Phase 3.5
 
 - No real AI provider was called: neither Anthropic nor OpenAI nor Ollama. The OpenAI protocol is

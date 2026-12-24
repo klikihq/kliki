@@ -1,7 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
 import { readAnswer } from './answer';
-import { AiError, type AiProvider, type Answer, type Question } from './types';
+import { AiError, type AiProvider, type Answer, type Question, type Usage } from './types';
 
 /** Models that take an effort setting. Older ones refuse it. */
 const EFFORT = /^claude-(opus|sonnet|fable|haiku)-5/;
@@ -66,19 +66,33 @@ export function anthropicProvider(options: {
       } catch (error) {
         throw asAiError(error);
       }
-      const usage = {
-        input:
-          message.usage.input_tokens +
-          (message.usage.cache_creation_input_tokens ?? 0) +
-          (message.usage.cache_read_input_tokens ?? 0),
-        output: message.usage.output_tokens,
-      };
+      const usage = countTokens(message.usage);
       if (message.stop_reason === 'refusal') throw new AiError('refused', usage);
       if (message.stop_reason !== 'end_turn') throw new AiError('unreadable', usage);
       const text = message.content.findLast((block) => block.type === 'text')?.text ?? '';
       return readAnswer(text, question.schema, usage);
     },
   };
+}
+
+/**
+ * When another model took over, the totals leave out what the first one used,
+ * though that can be billed too. Counting every attempt may be a little too
+ * much, which is the safe side for a spending limit.
+ */
+function countTokens(usage: Anthropic.Beta.BetaUsage): Usage {
+  const tries = usage.iterations?.some((i) => i.type === 'fallback_message')
+    ? usage.iterations
+    : [usage];
+  const total = { input: 0, output: 0 };
+  for (const one of tries) {
+    total.input +=
+      one.input_tokens +
+      (one.cache_creation_input_tokens ?? 0) +
+      (one.cache_read_input_tokens ?? 0);
+    total.output += one.output_tokens;
+  }
+  return total;
 }
 
 function asAiError(error: unknown): AiError {

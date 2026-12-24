@@ -9,6 +9,7 @@ import { makeUser, resetDatabase } from '../../test/db';
 import { makePng, setupTempStorage } from '../../test/files';
 import {
   aiFor,
+  AiSettingsInput,
   aiSummary,
   getAiSettings,
   OverBudget,
@@ -123,6 +124,19 @@ describe('AI settings', () => {
     expect((await aiSummary(id))?.monthlyLimit).toBe(5);
     const log = await db.auditLog.findMany({ where: { action: 'ai.update' } });
     expect(JSON.stringify(log)).not.toContain(FAKE_KEY);
+  });
+
+  it('refuses prices that would make the limits count too little', () => {
+    const wrong = (values: object) =>
+      AiSettingsInput.safeParse({ ...settings, ...values }).error?.issues.map((i) => i.path[0]);
+    expect(wrong({})).toBeUndefined();
+    expect(wrong({ inputPrice: '0' })).toEqual(['inputPrice']);
+    expect(wrong({ inputPrice: '' })).toEqual(['inputPrice']);
+    expect(wrong({ outputPrice: 0 })).toEqual(['outputPrice']);
+    // Your own server may be free. Anthropic never is.
+    const free = { inputPrice: 0, outputPrice: 0 };
+    expect(wrong(free)).toBeUndefined();
+    expect(wrong({ ...free, provider: 'anthropic' })).toEqual(['inputPrice', 'outputPrice']);
   });
 
   it('never sends a saved key to another address', async () => {

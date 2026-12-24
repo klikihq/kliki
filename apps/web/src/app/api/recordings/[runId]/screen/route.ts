@@ -3,15 +3,20 @@ import { runScreen } from '@/lib/prompt-recording';
 
 type Context = RouteContext<'/api/recordings/[runId]/screen'>;
 
-/** The browser's screen right now. Never stored, and only for the person who started it. */
+/** The browser's screen, as soon as it is newer than picture `?after=`. Never stored, and only for the person who started it. */
 export const GET = withUser<Context>(
-  async (_request, user, context) => {
+  async (request, user, context) => {
     const { runId } = await context.params;
-    const image = await runScreen(user.id, runId);
+    const after = Number(new URL(request.url).searchParams.get('after') ?? 0);
+    const frame = await runScreen(user.id, runId, after, request.signal);
     const headers = { 'Cache-Control': 'no-store' };
-    return image
-      ? new Response(new Uint8Array(image), {
-          headers: { ...headers, 'Content-Type': 'image/jpeg' },
+    return frame
+      ? new Response(new Uint8Array(frame.jpeg), {
+          headers: {
+            ...headers,
+            'Content-Type': 'image/jpeg',
+            'X-Picture': String(frame.version),
+          },
         })
       : new Response(null, { status: 204, headers });
   },

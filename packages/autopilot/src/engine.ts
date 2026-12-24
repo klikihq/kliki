@@ -25,6 +25,7 @@ import type {
 } from 'playwright-core';
 import type { GuardProxy, ProxyPass } from '@kliki/netguard/proxy';
 import { judge, neverTyped, riskInText } from './guard';
+import { LiveScreen } from './live';
 import {
   atPoint,
   byRef,
@@ -191,6 +192,12 @@ type Target = {
 export class Recording {
   mode: Mode = 'starting';
   ask: Ask | null = null;
+  /** Which question `ask` is. The same question asked again gets a new number. */
+  askId = 0;
+  /** The AI is working on an answer. */
+  thinking = false;
+  /** For the person only. Not masked, not stored. */
+  readonly live: LiveScreen;
   endReason: EndReason | null = null;
   /** Position in the plan, from 0. */
   current = 0;
@@ -202,6 +209,7 @@ export class Recording {
   private readonly sites: Set<string>;
   private readonly steps: PlanStep[];
   private readonly stopper = new AbortController();
+  private asks = 0;
   private answer: ((reply: Reply) => void) | null = null;
   private wake: (() => void) | null = null;
   private pauseAsked = false;
@@ -240,6 +248,7 @@ export class Recording {
   ) {
     this.sites = new Set([new URL(options.request.url).host]);
     this.steps = options.plan.steps.map((step) => ({ ...step }));
+    this.live = new LiveScreen(screens[options.request.screen]);
   }
 
   private get page(): Page {
@@ -295,6 +304,7 @@ export class Recording {
     this.endReason = reason;
     this.log(reason === 'finished' ? 'finished' : 'stopped', reason);
     this.pass?.close();
+    this.live.follow(null);
     await this.context?.close().catch(() => undefined);
     this.options.hooks.onChange();
     return reason;
@@ -393,9 +403,11 @@ export class Recording {
 
   private addPage(page: Page) {
     this.pages.push(page);
+    this.live.follow(page);
     if (this.pages.length > 1) this.log('new_tab');
     page.on('close', () => {
       this.pages = this.pages.filter((p) => p !== page);
+      this.live.follow(this.pages.at(-1) ?? null);
     });
     page.on('dialog', (dialog) => void this.handleDialog(dialog));
   }
@@ -495,7 +507,7 @@ export class Recording {
   private async act(step: PlanStep, problem: string | null, allowance: Risk | null) {
     const { ai, request, plan } = this.options;
     const before = await this.look();
-    const shot = await maskedShot(this.page, this.mask);
+    const shot = await this.shot();
     const choice = await this.paid(
       askForChoice(
         ai,
@@ -594,7 +606,7 @@ export class Recording {
     const { facts } = target;
     const locator = target.locator as Locator;
     await locator.scrollIntoViewIfNeeded();
-    const shot = await maskedShot(this.page, this.mask);
+    const shot = await this.shot();
     const place = await locator.boundingBox();
     if (!place) throw new Problem(step.text, `${facts.label || 'It'} can't be seen on the page.`);
     // The page may have swapped it for something else while we were looking.
@@ -645,7 +657,7 @@ export class Recording {
       if (sameText(before, after)) throw new Problem(step.text, 'It leads to another site.', true);
     }
     const after = await this.look();
-    const { jpeg } = await maskedShot(this.page, this.mask);
+    const { jpeg } = await this.shot();
     if (sameText(before, after) && jpeg.equals(shot.jpeg))
       throw new Problem(step.text, 'Nothing on the page changed.');
     const check = await this.paid(
@@ -721,9 +733,13 @@ export class Recording {
 
   private async show(key: string) {
     await this.ready();
-    const shot = await maskedShot(this.page, this.mask);
+    const shot = await this.shot();
     await this.commit(key, this.draft(shot, null, null, ''));
     this.log('shown');
+  }
+
+  private shot(): Promise<Shot> {
+    return this.live.covered(() => maskedShot(this.page, this.mask));
   }
 
   private look(): Promise<View> {
@@ -731,6 +747,8 @@ export class Recording {
   }
 
   private async paid<T>(question: Promise<Answer<T>>): Promise<T> {
+    this.thinking = true;
+    this.options.hooks.onChange();
     try {
       const { value, usage } = await question;
       this.options.hooks.onUsage?.(usage);
@@ -738,6 +756,9 @@ export class Recording {
     } catch (error) {
       if (error instanceof AiError) this.options.hooks.onUsage?.(error.usage);
       throw error;
+    } finally {
+      this.thinking = false;
+      this.options.hooks.onChange();
     }
   }
 
@@ -788,8 +809,9 @@ export class Recording {
   /** Stops the clock, asks, and waits. The person can use the browser meanwhile. */
   private async askPerson(ask: Ask): Promise<Reply> {
     this.log('asked', ask.kind === 'risk' ? `${ask.risk}: ${ask.label}` : ask.kind);
-    const outer = { ask: this.ask, answer: this.answer, mode: this.mode };
+    const outer = { ask: this.ask, askId: this.askId, answer: this.answer, mode: this.mode };
     this.ask = ask;
+    this.askId = ++this.asks;
     this.pauseClock();
     // Signing in and "do it yourself" need the browser right away.
     this.setMode(['sign_in', 'captcha', 'payment'].includes(ask.kind) ? 'takeover' : 'waiting');
@@ -799,6 +821,7 @@ export class Recording {
       });
     } finally {
       this.ask = outer.ask;
+      this.askId = outer.askId;
       this.answer = outer.answer;
       if (!outer.ask) this.startClock();
       this.setMode(outer.ask ? outer.mode : 'running');
@@ -901,14 +924,6 @@ export class Recording {
     void this.context?.close().catch(() => undefined);
   }
 
-  /** The screen as it is now, for the person only. Not masked, not stored. */
-  async screen(): Promise<Buffer | null> {
-    if (this.mode === 'ended' || !this.pages.length) return null;
-    return this.page
-      .screenshot({ type: 'jpeg', quality: 60, scale: 'css', animations: 'allow', timeout: 5000 })
-      .catch(() => null);
-  }
-
   /** The person's own mouse and keyboard, in order. Only while they have taken over. */
   input(event: UserInput): Promise<void> {
     const next = this.inputQueue.then(async () => {
@@ -964,7 +979,7 @@ export class Recording {
       if (!handle) return;
       const facts = await readFacts(handle);
       if (neverTyped(facts)) return;
-      const shot = await maskedShot(this.page, this.mask);
+      const shot = await this.shot();
       const box = await handle.boundingBox();
       const key = this.steps[this.current]?.id ?? 'end';
       await this.commit(key, this.draft(shot, box, facts, '', { x, y }));

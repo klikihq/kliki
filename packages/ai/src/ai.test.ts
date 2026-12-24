@@ -122,6 +122,16 @@ describe('Anthropic', () => {
     expect(last.body).toContain('"data":"AQID"');
   });
 
+  it('counts every attempt when another model took over', async () => {
+    const answer = message('end_turn', '{"yes":true}');
+    const iterations = [
+      { type: 'message', model: 'claude-opus-5-6', input_tokens: 100, output_tokens: 7 },
+      { type: 'fallback_message', model: 'other', input_tokens: 10, output_tokens: 5 },
+    ];
+    reply = { ...answer, body: { ...answer.body, usage: { ...answer.body.usage, iterations } } };
+    expect((await claude()).usage).toEqual({ input: 110, output: 12 });
+  });
+
   it('names what went wrong, and counts what it cost', async () => {
     const error = (type: string, text: string) => ({
       type: 'error',
