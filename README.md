@@ -34,6 +34,8 @@ your settings and data. To put it on the internet for others, or to run it from 
 ## What works today
 
 - **Record** with a [Chrome and Edge extension](docs/extension.md). What you type is never recorded.
+- **Record any program** on macOS and Windows with the [desktop recorder](docs/desktop.md). New; its installers
+  aren't signed yet.
 - **Describe a demo in words** and [watch a browser record it](docs/prompt-recording.md). Experimental;
   needs your own AI key, and is hidden without one.
 - **Upload screenshots** and [edit](docs/guide.md): hotspots, captions, blur, forms, personal details,
@@ -53,11 +55,10 @@ your settings and data. To put it on the internet for others, or to run it from 
 
 Not built yet, in this order. No dates are promised.
 
-1. Desktop recorder for macOS and Windows
-2. HTML demos, where text and numbers stay editable
-3. Video steps, and export to video, GIF and PDF
-4. AI help with writing and checking demos, and an API
-5. Voiceovers in your own voice, only with proven consent
+1. HTML demos, where text and numbers stay editable
+2. Video steps, and export to video, GIF and PDF
+3. AI help with writing and checking demos, and an API
+4. Voiceovers in your own voice, only with proven consent
 
 ## Documentation
 
@@ -65,9 +66,10 @@ Not built yet, in this order. No dates are promised.
 | ------------------------------------------ | -------------------------------------- | ------------------------------------ |
 | [Making a demo](docs/guide.md)             | [Self-hosting](docs/self-hosting.md)   | [Contributing](CONTRIBUTING.md)      |
 | [Browser recorder](docs/extension.md)      | [Configuration](docs/configuration.md) | [Architecture](docs/architecture.md) |
-| [Record with AI](docs/prompt-recording.md) | [Backup and restore](docs/backup.md)   | [API](docs/api.md)                   |
-| [Results and privacy](docs/analytics.md)   | [Upgrading](docs/upgrading.md)         | [Demo format](docs/demo-format.md)   |
-| [Webhooks](docs/webhooks.md)               | [Security](SECURITY.md)                | [Brand and renaming](docs/brand.md)  |
+| [Desktop recorder](docs/desktop.md)        | [Backup and restore](docs/backup.md)   | [API](docs/api.md)                   |
+| [Record with AI](docs/prompt-recording.md) | [Upgrading](docs/upgrading.md)         | [Demo format](docs/demo-format.md)   |
+| [Results and privacy](docs/analytics.md)   | [Security](SECURITY.md)                | [Brand and renaming](docs/brand.md)  |
+| [Webhooks](docs/webhooks.md)               |                                        |                                      |
 
 ## Privacy
 

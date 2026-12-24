@@ -3,7 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { serverAddress } from './api';
 import { deleteRecording, getRecording, saveRecording, saveStep, stepsOf } from './store';
 import type { StoredRecording, StoredStep } from './types';
-import { encodeStep, uploadRecording, type UploadProgress } from './upload';
+import { encodeStep } from '@kliki/capture/send';
+import { uploadRecording, type UploadProgress } from './upload';
 
 const recording: StoredRecording = {
   id: 'r1',
@@ -34,7 +35,9 @@ const noWait = () => Promise.resolve();
 /** A pretend server: answers from `script` first, then normally. */
 function server(script: (Response | Error)[] = [], received: string[] = []) {
   const calls: string[] = [];
-  vi.stubGlobal('fetch', (url: string, init: RequestInit) => {
+  vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+    // Nothing that only matters in this browser is sent.
+    if (init.body instanceof Blob) expect(await init.body.text()).not.toContain('recordingId');
     calls.push(`${init.method} ${new URL(url).pathname.replace('/api/recorder', '')}`);
     expect(new Headers(init.headers).get('authorization')).toBe('Bearer token');
     const next = script.shift();
@@ -97,11 +100,11 @@ describe('uploadRecording', () => {
 });
 
 it('packs a step as length, details, picture', async () => {
-  const bytes = new Uint8Array(await (await encodeStep(steps[0]!)).arrayBuffer());
+  const { image, recordingId: _, ...sent } = steps[0]!;
+  const bytes = new Uint8Array(await (await encodeStep(sent, image)).arrayBuffer());
   const length = new DataView(bytes.buffer).getUint32(0);
   const details = JSON.parse(new TextDecoder().decode(bytes.slice(4, 4 + length))) as object;
   expect(details).toMatchObject({ id: 'a', label: 'Save' });
-  expect(details).not.toHaveProperty('recordingId');
   expect(new TextDecoder().decode(bytes.slice(4 + length))).toBe('picture');
 });
 

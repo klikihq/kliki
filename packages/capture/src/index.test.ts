@@ -42,6 +42,8 @@ describe('captions and hotspots', () => {
     ['click', 'Billing', 'tab', 'Open the Billing tab.'],
     ['click', '', 'button', 'Click here.'],
     ['double_click', 'Photo', 'img', 'Double-click Photo.'],
+    ['right_click', 'Photo', 'img', 'Right-click Photo.'],
+    ['right_click', '', '', 'Right-click here.'],
     ['manual', 'Menu', 'button', ''],
   ] as const)('%s %s %s', (action, label, role, caption) =>
     expect(suggestCaption(action, label, role)).toBe(caption),

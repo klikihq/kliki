@@ -9,6 +9,9 @@ you have to act on; they are marked **Action needed**.
 **Behind nginx**, pass WebSocket connections on, or changes from others only appear after a reload; the
 self-hosting guide has the lines.
 
+- **A desktop recorder for macOS and Windows** (Linux with X11: experimental). It records any program: a whole
+  screen, an area or one window, on any monitor, with film if you like. You blur and delete before anything leaves
+  your computer. Its installers aren't signed yet, so systems warn about them. See `docs/desktop.md`.
 - **Edit a demo together, live.** Changes, steps and mouse pointers of the others appear at once. Click
   someone to follow them. Undo takes back only your own changes. Whoever loses the connection goes on working,
   and everything is put together afterwards.

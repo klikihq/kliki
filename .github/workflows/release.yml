@@ -65,10 +65,23 @@ jobs:
           docker push "$WEB_IMAGE"
           docker push "$BROWSER_IMAGE"
 
+  desktop:
+    name: Desktop recorder
+    uses: ./.github/workflows/desktop.yml
+    # Without these the installers are still made, only not signed.
+    secrets:
+      MAC_CERTIFICATE: ${{ secrets.MAC_CERTIFICATE }}
+      MAC_CERTIFICATE_PASSWORD: ${{ secrets.MAC_CERTIFICATE_PASSWORD }}
+      APPLE_ID: ${{ secrets.APPLE_ID }}
+      APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
+      WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+
   draft:
     name: Draft release
     if: github.ref_type == 'tag'
-    needs: images
+    needs: [images, desktop]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -81,6 +94,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Get the desktop installers
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: desktop-*
+          path: release
+          merge-multiple: true
       - name: Join the images and take out the recorder
         id: files
         env:
@@ -98,7 +117,7 @@ jobs:
             } >> "$GITHUB_OUTPUT"
           done
 
-          mkdir release
+          mkdir -p release
           box="$(docker create "$registry/web:$version")"
           docker cp "$box:/app/apps/web/recorder.zip" "release/browser-recorder-$version.zip"
           docker rm "$box"

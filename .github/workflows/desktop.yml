@@ -1,0 +1,123 @@
+name: Desktop recorder
+
+# Builds and tests the desktop recorder on each system it runs on, with real mouse
+# presses on a real screen. The release workflow calls this for its installers.
+on:
+  push:
+    branches: [main]
+    paths: &paths
+      - apps/desktop/**
+      - packages/brand/**
+      - packages/capture/**
+      - packages/i18n/**
+      - packages/schema/**
+      - pnpm-lock.yaml
+      - .github/workflows/desktop.yml
+  pull_request:
+    paths: *paths
+  workflow_dispatch:
+  workflow_call:
+    secrets:
+      MAC_CERTIFICATE: { required: false }
+      MAC_CERTIFICATE_PASSWORD: { required: false }
+      APPLE_ID: { required: false }
+      APPLE_APP_SPECIFIC_PASSWORD: { required: false }
+      APPLE_TEAM_ID: { required: false }
+      WINDOWS_CERTIFICATE: { required: false }
+      WINDOWS_CERTIFICATE_PASSWORD: { required: false }
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.workflow != 'Release' }}
+
+jobs:
+  app:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: macOS, runner: macos-15 }
+          - { name: Windows, runner: windows-2025 }
+          - { name: Linux, runner: ubuntu-24.04 }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes libx11-dev libxi-dev openbox xdotool xvfb
+      - run: pnpm install --frozen-lockfile --filter @kliki/desktop...
+      - run: node node_modules/electron/install.js
+        working-directory: apps/desktop
+      - run: pnpm --filter @kliki/desktop build:native --tests
+      - run: pnpm --filter @kliki/desktop build
+      - run: pnpm --filter @kliki/desktop test
+      - name: Let the tests see the screen and press the mouse
+        if: runner.os == 'macOS'
+        run: apps/desktop/scripts/allow-on-ci.sh
+      - name: Record real programs (Linux)
+        if: runner.os == 'Linux'
+        run: apps/desktop/scripts/test-app.sh
+      - name: Record real programs
+        if: runner.os != 'Linux'
+        run: pnpm --filter @kliki/desktop test:app
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: desktop-test-results-${{ runner.os }}
+          path: apps/desktop/test-results
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - name: Make the installers
+        env:
+          MAC_CERTIFICATE: ${{ secrets.MAC_CERTIFICATE }}
+          MAC_CERTIFICATE_PASSWORD: ${{ secrets.MAC_CERTIFICATE_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
+          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+        run: |
+          case "$RUNNER_OS" in
+            macOS) export CSC_LINK="$MAC_CERTIFICATE" CSC_KEY_PASSWORD="$MAC_CERTIFICATE_PASSWORD" ;;
+            Windows) export CSC_LINK="$WINDOWS_CERTIFICATE" CSC_KEY_PASSWORD="$WINDOWS_CERTIFICATE_PASSWORD" ;;
+          esac
+          if [ -n "${CSC_LINK:-}" ]; then
+            export DESKTOP_SIGNED=true
+          else
+            unset CSC_LINK CSC_KEY_PASSWORD
+            export CSC_IDENTITY_AUTO_DISCOVERY=false
+            echo 'No certificate: these installers are not signed.'
+          fi
+          pnpm --filter @kliki/desktop run package
+      - name: Start the packaged program
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            xvfb-run --auto-servernum pnpm --filter @kliki/desktop test:package
+          else
+            pnpm --filter @kliki/desktop test:package
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: desktop-${{ runner.os }}
+          path: |
+            apps/desktop/dist/release/desktop-recorder-*
+            apps/desktop/dist/release/latest*.yml
+          retention-days: 7
+          if-no-files-found: error

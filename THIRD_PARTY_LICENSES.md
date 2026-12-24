@@ -8,7 +8,7 @@ Every package below was checked against a list of licences that can be combined 
 Native packages built for one kind of computer are listed once, as `<platform>`.
 fsevents is only installed on macOS.
 
-## Used by the running app (390)
+## Used by the running app (404)
 
 | Package | Version | Licence | Source |
 | --- | --- | --- | --- |
@@ -204,6 +204,7 @@ fsevents is only installed on macOS.
 | @vitest/mocker | 5.1.2 | MIT | <https://github.com/vitest-dev/vitest/tree/main/packages/mocker> |
 | @vitest/spy | 5.1.2 | MIT | <https://vitest.dev/api/mock> |
 | ajv | 8.20.0 | MIT | <https://ajv.js.org> |
+| argparse | 2.0.1 | Python-2.0 | <https://github.com/nodeca/argparse#readme> |
 | assertion-error | 2.0.1 | MIT | <https://github.com/chaijs/assertion-error#readme> |
 | async-mutex | 0.5.0 | MIT | <https://github.com/DirtyHairy/async-mutex#readme> |
 | aws-ssl-profiles | 1.1.2 | MIT | <https://github.com/mysqljs/aws-ssl-profiles#readme> |
@@ -214,6 +215,7 @@ fsevents is only installed on macOS.
 | bowser | 2.15.1 | MIT | <https://github.com/bowser-js/bowser> |
 | browserslist | 4.30.0 | MIT | <https://github.com/browserslist/browserslist#readme> |
 | buffer-image-size | 0.6.4 | MIT | <https://github.com/evidentpoint/buffer-image-size#readme> |
+| builder-util-runtime | 9.7.0 | MIT | <https://github.com/electron-userland/electron-builder> |
 | c12 | 3.3.4 | MIT | <https://github.com/unjs/c12#readme> |
 | caniuse-lite | 1.0.30001835 | CC-BY-4.0 | <https://github.com/browserslist/caniuse-lite#readme> |
 | chai | 6.3.0 | MIT | <http://chaijs.com> |
@@ -249,6 +251,7 @@ fsevents is only installed on macOS.
 | dotenv | 17.4.2 | BSD-2-Clause | <https://github.com/motdotla/dotenv#readme> |
 | effect | 3.22.6 | MIT | <https://effect.website> |
 | electron-to-chromium | 1.5.514 | ISC | <https://github.com/Kilian/electron-to-chromium#readme> |
+| electron-updater | 6.8.11 | MIT | <https://github.com/electron-userland/electron-builder> |
 | elkjs | 0.11.1 | EPL-2.0 | <https://github.com/kieler/elkjs#readme> |
 | empathic | 2.0.0 | MIT | <https://github.com/lukeed/empathic#readme> |
 | entities | 7.0.1 | BSD-2-Clause | <https://github.com/fb55/entities#readme> |
@@ -268,6 +271,7 @@ fsevents is only installed on macOS.
 | fdir | 6.5.0 | MIT | <https://github.com/thecodrr/fdir#readme> |
 | find-my-way | 9.7.0 | MIT | <https://github.com/delvedor/find-my-way#readme> |
 | foreground-child | 3.3.1 | ISC | <https://github.com/tapjs/foreground-child#readme> |
+| fs-extra | 10.1.0 | MIT | <https://github.com/jprichardson/node-fs-extra> |
 | fsevents | 2.3.3 | MIT | <https://github.com/fsevents/fsevents> |
 | generate-function | 2.3.1 | MIT | <https://github.com/mafintosh/generate-function> |
 | gensync | 1.0.0-beta.2 | MIT | <https://github.com/loganfsmyth/gensync> |
@@ -278,6 +282,7 @@ fsevents is only installed on macOS.
 | grammex | 3.1.13 | MIT | <https://github.com/fabiospampinato/grammex#readme> |
 | graphmatch | 1.1.1 | MIT | <https://github.com/fabiospampinato/graphmatch#readme> |
 | happy-dom | 21.0.4 | MIT | <https://github.com/capricorn86/happy-dom> |
+| has-flag | 4.0.0 | MIT | <https://github.com/sindresorhus/has-flag#readme> |
 | iconv-lite | 0.7.3 | MIT | <https://github.com/pillarjs/iconv-lite> |
 | internmap | 2.0.3 | ISC | <https://github.com/mbostock/internmap/> |
 | ipaddr.js | 2.5.0 | MIT | <https://github.com/whitequark/ipaddr.js#readme> |
@@ -287,16 +292,21 @@ fsevents is only installed on macOS.
 | jiti | 2.7.0 | MIT | <https://github.com/unjs/jiti#readme> |
 | jose | 6.3.1 | MIT | <https://github.com/panva/jose> |
 | js-tokens | 4.0.0 | MIT | <https://github.com/lydell/js-tokens#readme> |
+| js-yaml | 4.3.3 | MIT | <https://github.com/nodeca/js-yaml#readme> |
 | jsesc | 3.1.0 | MIT | <https://mths.be/jsesc> |
 | json-schema-to-ts | 3.1.1 | MIT | <https://github.com/ThomasAribart/json-schema-to-ts#readme> |
 | json-schema-traverse | 1.0.0 | MIT | <https://github.com/epoberezkin/json-schema-traverse#readme> |
 | json5 | 2.2.3 | MIT | <http://json5.org/> |
+| jsonfile | 6.2.1 | MIT | <https://github.com/jprichardson/node-jsonfile#readme> |
 | kleur | 4.1.5 | MIT | <https://github.com/lukeed/kleur#readme> |
 | kysely | 0.29.10 | MIT | <https://kysely.dev> |
+| lazy-val | 1.0.5 | MIT | <https://github.com/develar/lazy-val> |
 | lib0 | 0.2.121 | MIT | <https://github.com/dmonad/lib0#readme> |
 | lightningcss | 1.33.0 | MPL-2.0 | <https://github.com/parcel-bundler/lightningcss#readme> |
 | lightningcss-<platform> | 1.33.0 | MPL-2.0 | <https://github.com/parcel-bundler/lightningcss#readme> |
 | lodash | 4.18.1 | MIT | <https://lodash.com/> |
+| lodash.escaperegexp | 4.1.2 | MIT | <https://lodash.com/> |
+| lodash.isequal | 4.5.0 | MIT | <https://lodash.com/> |
 | long | 5.3.2 | Apache-2.0 | <https://github.com/dcodeIO/long.js#readme> |
 | lru-cache | 5.1.1 | ISC | <https://github.com/isaacs/node-lru-cache#readme> |
 | lru.min | 1.1.5 | MIT | <https://github.com/wellwelwel/lru.min#readme> |
@@ -358,6 +368,7 @@ fsevents is only installed on macOS.
 | rrule-temporal | 2.3.2 | MIT | <https://ggaabe.github.io/rrule-temporal/> |
 | safe-regex2 | 5.1.2 | MIT | <https://github.com/fastify/safe-regex2> |
 | safer-buffer | 2.1.2 | MIT | <https://github.com/ChALkeR/safer-buffer#readme> |
+| sax | 1.8.1 | BlueOak-1.0.0 | <https://github.com/isaacs/sax-js#readme> |
 | scheduler | 0.28.0 | MIT | <https://react.dev/> |
 | semver | 6.3.2, 7.8.6 | ISC | <https://github.com/npm/node-semver#readme> |
 | serialize-error | 13.1.0 | MIT | <https://github.com/sindresorhus/serialize-error#readme> |
@@ -373,9 +384,11 @@ fsevents is only installed on macOS.
 | standardwebhooks | 1.3.0 | MIT | <https://github.com/standard-webhooks/standard-webhooks/tree/main/libraries/javascript> |
 | std-env | 3.10.0, 4.3.0 | MIT | <https://github.com/unjs/std-env#readme> |
 | styled-jsx | 5.1.6 | MIT | <https://github.com/vercel/styled-jsx#readme> |
+| supports-color | 7.2.0 | MIT | <https://github.com/chalk/supports-color#readme> |
 | tagged-tag | 1.0.0 | MIT | <https://github.com/sindresorhus/tagged-tag#readme> |
 | tailwind-merge | 3.7.3 | MIT | <https://github.com/dcastil/tailwind-merge> |
 | temporal-spec | 1.0.1 | Apache-2.0 | <https://github.com/fullcalendar/temporal-polyfill#readme> |
+| tiny-typed-emitter | 2.1.0 | MIT | <https://github.com/binier/tiny-typed-emitter#readme> |
 | tinybench | 6.2.6 | MIT | <https://github.com/tinylibs/tinybench#readme> |
 | tinyexec | 1.6.0 | MIT | <https://github.com/tinylibs/tinyexec#readme> |
 | tinyglobby | 0.2.17 | MIT | <https://superchupu.dev/tinyglobby> |
@@ -386,6 +399,7 @@ fsevents is only installed on macOS.
 | typescript | 6.0.3 | Apache-2.0 | <https://www.typescriptlang.org/> |
 | undici | 8.14.1 | MIT | <https://undici.nodejs.org> |
 | undici-types | 7.24.6 | MIT | <https://undici.nodejs.org> |
+| universalify | 2.0.1 | MIT | <https://github.com/RyanZim/universalify#readme> |
 | update-browserslist-db | 1.4.0 | MIT | <https://github.com/browserslist/update-db#readme> |
 | use-callback-ref | 1.3.3 | MIT | <https://github.com/theKashey/use-callback-ref#readme> |
 | use-sidecar | 1.1.3 | MIT | <https://github.com/theKashey/use-sidecar> |
@@ -403,7 +417,7 @@ fsevents is only installed on macOS.
 | zeptomatch | 2.1.0 | MIT | <https://github.com/fabiospampinato/zeptomatch#readme> |
 | zod | 4.6.7 | MIT | <https://zod.dev> |
 
-## Used only to build, test and develop (322)
+## Used only to build, test and develop (454)
 
 These are not part of the built app or the Docker image.
 
@@ -415,6 +429,14 @@ These are not part of the built app or the Docker image.
 | @alloc/quick-lru | 5.3.0 | MIT | <https://github.com/aleclarson/quick-lru#readme> |
 | @cacheable/memory | 2.2.2 | MIT | <https://github.com/jaredwray/cacheable#readme> |
 | @cacheable/utils | 2.5.2 | MIT | <https://github.com/jaredwray/cacheable#readme> |
+| @electron-internal/extract-zip | 1.0.11 | MIT | <https://github.com/electron/extract-zip#readme> |
+| @electron/asar | 3.4.1 | MIT | <https://github.com/electron/asar> |
+| @electron/fuses | 1.8.0 | MIT | <https://github.com/electron/fuses#readme> |
+| @electron/get | 3.1.0, 5.1.1 | MIT | <https://github.com/electron/get#readme> |
+| @electron/notarize | 2.5.0 | MIT | <https://github.com/electron/notarize#readme> |
+| @electron/osx-sign | 1.3.3 | BSD-2-Clause | <https://github.com/electron/osx-sign> |
+| @electron/rebuild | 4.2.1 | MIT | <https://github.com/electron/rebuild> |
+| @electron/universal | 2.0.3 | MIT | <https://github.com/electron/universal#readme> |
 | @eslint-community/eslint-utils | 4.10.1, 4.9.1 | MIT | <https://github.com/eslint-community/eslint-utils#readme> |
 | @eslint-community/regexpp | 4.12.4 | MIT | <https://github.com/eslint-community/regexpp#readme> |
 | @eslint/config-array | 0.23.7 | Apache-2.0 | <https://github.com/eslint/rewrite/tree/main/packages/config-array#readme> |
@@ -431,23 +453,38 @@ These are not part of the built app or the Docker image.
 | @isaacs/nonrecursive-glob-match | 1.1.9 | BlueOak-1.0.0 | <https://github.com/isaacs/nonrecursive-glob-match#readme> |
 | @keyv/bigmap | 1.3.1 | MIT | <https://github.com/jaredwray/keyv> |
 | @keyv/serialize | 1.1.1 | MIT | <https://github.com/jaredwray/keyv> |
+| @malept/cross-spawn-promise | 2.0.0 | Apache-2.0 | <https://github.com/malept/cross-spawn-promise#readme> |
+| @malept/flatpak-bundler | 0.4.0 | MIT | <https://github.com/malept/flatpak-bundler#readme> |
 | @next/eslint-plugin-next | 16.5.3 | MIT | <https://github.com/vercel/next.js#readme> |
 | @nodelib/fs.scandir | 2.1.5 | MIT | <https://github.com/nodelib/nodelib/tree/master#readme> |
 | @nodelib/fs.stat | 2.0.5 | MIT | <https://github.com/nodelib/nodelib/tree/master#readme> |
 | @nodelib/fs.walk | 1.2.8 | MIT | <https://github.com/nodelib/nodelib/tree/master#readme> |
 | @nolyfill/is-core-module | 1.0.39 | MIT | <https://github.com/SukkaW/nolyfill#readme> |
+| @peculiar/asn1-schema | 2.11.1 | MIT | <https://github.com/PeculiarVentures/asn1-schema/tree/master/packages/schema#readme> |
+| @peculiar/json-schema | 1.1.12 | MIT | <https://github.com/PeculiarVentures/json-schema#readme> |
+| @peculiar/utils | 2.0.3 | MIT | <https://github.com/PeculiarVentures/pvtsutils#readme> |
+| @peculiar/webcrypto | 1.7.2 | MIT | <https://github.com/PeculiarVentures/webcrypto#readme> |
 | @rtsao/scc | 1.1.0 | MIT | <https://github.com/rtsao/scc#readme> |
+| @sindresorhus/is | 4.6.0 | MIT | <https://github.com/sindresorhus/is#readme> |
+| @szmarczak/http-timer | 4.0.6 | MIT | <https://github.com/szmarczak/http-timer#readme> |
 | @tailwindcss/node | 4.3.5 | MIT | <https://tailwindcss.com> |
 | @tailwindcss/oxide | 4.3.5 | MIT | <https://github.com/tailwindlabs/tailwindcss#readme> |
 | @tailwindcss/postcss | 4.3.5 | MIT | <https://tailwindcss.com> |
 | @topcli/prompts | 4.0.0 | ISC | <https://github.com/TopCli/prompts#readme> |
+| @types/cacheable-request | 6.0.3 | MIT | <https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/cacheable-request> |
 | @types/chrome | 0.1.43 | MIT | <https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/chrome> |
+| @types/debug | 4.1.13 | MIT | <https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/debug> |
 | @types/filesystem | 0.0.36 | MIT | <https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/filesystem> |
 | @types/filewriter | 0.0.33 | MIT | <https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/filewriter> |
+| @types/fs-extra | 9.0.13 | MIT | <https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/fs-extra> |
 | @types/har-format | 1.2.16 | MIT | <https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/har-format> |
+| @types/http-cache-semantics | 4.2.0 | MIT | <https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/http-cache-semantics> |
 | @types/json-schema | 7.0.15 | MIT | <https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/json-schema> |
 | @types/json5 | 0.0.29 | MIT | <https://github.com/DefinitelyTyped/DefinitelyTyped#readme> |
+| @types/keyv | 3.1.4 | MIT | <https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/keyv> |
+| @types/ms | 2.1.0 | MIT | <https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/ms> |
 | @types/nodemailer | 8.0.2 | MIT | <https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/nodemailer> |
+| @types/responselike | 1.0.3 | MIT | <https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/responselike> |
 | @typescript-eslint/eslint-plugin | 8.77.0 | MIT | <https://typescript-eslint.io/packages/eslint-plugin/> |
 | @typescript-eslint/parser | 8.77.0 | MIT | <https://typescript-eslint.io/packages/parser/> |
 | @typescript-eslint/project-service | 8.77.0 | MIT | <https://typescript-eslint.io> |
@@ -463,10 +500,14 @@ These are not part of the built app or the Docker image.
 | @webext-core/match-patterns | 2.0.1 | MIT | <https://github.com/aklinker1/webext-core/tree/main/packages/match-patterns> |
 | @wxt-dev/browser | 0.3.10 | MIT | <https://github.com/wxt-dev/wxt#readme> |
 | @wxt-dev/storage | 1.4.0 | MIT | <https://wxt.dev/storage.html> |
+| @xmldom/xmldom | 0.8.15 | MIT | <https://github.com/xmldom/xmldom> |
+| abbrev | 4.0.0 | ISC | <https://github.com/npm/abbrev-js#readme> |
 | acorn | 8.19.2 | MIT | <https://github.com/acornjs/acorn> |
 | acorn-jsx | 5.3.2 | MIT | <https://github.com/acornjs/acorn-jsx> |
+| agent-base | 7.1.4 | MIT | <https://github.com/TooTallNate/proxy-agents#readme> |
 | ansi-regex | 5.0.1 | MIT | <https://github.com/chalk/ansi-regex#readme> |
 | ansi-styles | 4.3.0 | MIT | <https://github.com/chalk/ansi-styles#readme> |
+| app-builder-lib | 26.18.0 | MIT | <https://github.com/electron-userland/electron-builder> |
 | aria-query | 5.3.2 | Apache-2.0 | <https://github.com/A11yance/aria-query#readme> |
 | array-buffer-byte-length | 1.0.2 | MIT | <https://github.com/inspect-js/array-buffer-byte-length#readme> |
 | array-includes | 3.2.1 | MIT | <https://github.com/es-shims/array-includes#readme> |
@@ -476,26 +517,47 @@ These are not part of the built app or the Docker image.
 | array.prototype.flatmap | 1.3.3 | MIT | <https://github.com/es-shims/Array.prototype.flatMap#readme> |
 | array.prototype.tosorted | 1.1.4 | MIT | <https://github.com/es-shims/Array.prototype.toSorted#readme> |
 | arraybuffer.prototype.slice | 1.0.4 | MIT | <https://github.com/es-shims/ArrayBuffer.prototype.slice#readme> |
+| asn1js | 3.1.0 | BSD-3-Clause | <https://github.com/PeculiarVentures/ASN1.js#readme> |
 | ast-types-flow | 0.0.8 | MIT | <https://github.com/kyldvs/ast-types-flow#readme> |
+| async | 3.2.6 | MIT | <https://caolan.github.io/async/> |
+| async-exit-hook | 2.0.1 | MIT | <https://github.com/tapppi/async-exit-hook#readme> |
 | async-function | 1.0.0 | MIT | <https://github.com/ljharb/async-function#readme> |
+| asynckit | 0.4.0 | MIT | <https://github.com/alexindigo/asynckit#readme> |
+| at-least-node | 1.0.0 | ISC | <https://github.com/RyanZim/at-least-node#readme> |
 | available-typed-arrays | 1.0.7 | MIT | <https://github.com/inspect-js/available-typed-arrays#readme> |
+| aws4 | 1.13.2 | MIT | <https://github.com/mhart/aws4#readme> |
 | axe-core | 4.14.1 | MPL-2.0 | <https://www.deque.com/axe/> |
 | axobject-query | 4.1.0 | Apache-2.0 | <https://github.com/A11yance/axobject-query#readme> |
 | balanced-match | 1.0.2, 4.0.4 | MIT | <https://github.com/juliangruber/balanced-match#readme> |
+| base64-js | 1.5.1 | MIT | <https://github.com/beatgammit/base64-js> |
+| bluebird | 3.7.2 | MIT | <https://github.com/petkaantonov/bluebird> |
 | boolbase | 2.0.0 | ISC | <https://github.com/fb55/boolbase> |
-| brace-expansion | 1.1.22, 5.1.6 | MIT | <https://github.com/juliangruber/brace-expansion#readme> |
+| brace-expansion | 1.1.22, 2.1.8, 5.1.6 | MIT | <https://github.com/juliangruber/brace-expansion#readme> |
 | braces | 3.0.3 | MIT | <https://github.com/micromatch/braces> |
+| buffer-from | 1.1.2 | MIT | <https://github.com/LinusU/buffer-from#readme> |
+| builder-util | 26.16.0 | MIT | <https://github.com/electron-userland/electron-builder> |
+| bytestreamjs | 2.0.1 | BSD-3-Clause | <https://github.com/PeculiarVentures/ByteStream.js#readme> |
 | cac | 7.1.1 | MIT | <https://github.com/cacjs/cac#readme> |
 | cacheable | 2.6.0 | MIT | <https://github.com/jaredwray/cacheable#readme> |
+| cacheable-lookup | 5.0.4 | MIT | <https://github.com/szmarczak/cacheable-lookup#readme> |
+| cacheable-request | 7.0.4 | MIT | <https://github.com/lukechilds/cacheable-request#readme> |
 | call-bind | 1.0.9 | MIT | <https://github.com/ljharb/call-bind#readme> |
 | call-bind-apply-helpers | 1.0.2 | MIT | <https://github.com/ljharb/call-bind-apply-helpers#readme> |
 | call-bound | 1.0.4 | MIT | <https://github.com/ljharb/call-bound#readme> |
+| chalk | 4.1.2 | MIT | <https://github.com/chalk/chalk#readme> |
+| chromium-pickle-js | 0.2.0 | MIT | <https://github.com/electron/node-chromium-pickle-js#readme> |
+| ci-info | 4.3.1, 4.5.0 | MIT | <https://github.com/watson/ci-info> |
 | citty | 0.2.2 | MIT | <https://github.com/unjs/citty#readme> |
 | cliui | 8.0.1 | ISC | <https://github.com/yargs/cliui#readme> |
+| clone-response | 1.0.3 | MIT | <https://github.com/sindresorhus/clone-response#readme> |
 | color-convert | 2.0.1 | MIT | <https://github.com/Qix-/color-convert#readme> |
 | color-name | 1.1.4 | MIT | <https://github.com/colorjs/color-name> |
+| combined-stream | 1.0.8 | MIT | <https://github.com/felixge/node-combined-stream> |
+| commander | 5.1.0 | MIT | <https://github.com/tj/commander.js#readme> |
+| compare-version | 0.1.2 | MIT | <https://github.com/kevva/compare-version#readme> |
 | concat-map | 0.0.1 | MIT | <https://github.com/substack/node-concat-map#readme> |
 | consola | 3.4.2 | MIT | <https://github.com/unjs/consola#readme> |
+| core-util-is | 1.0.3 | MIT | <https://github.com/isaacs/core-util-is#readme> |
 | css-select | 7.0.0 | BSD-2-Clause | <https://github.com/fb55/css-select#readme> |
 | css-what | 8.1.0 | BSD-2-Clause | <https://github.com/fb55/css-what#readme> |
 | cssomnom | 0.1.12 | Apache-2.0 | <https://github.com/GoogleChromeLabs/cssomnom#readme> |
@@ -503,18 +565,33 @@ These are not part of the built app or the Docker image.
 | data-view-buffer | 1.0.2 | MIT | <https://github.com/inspect-js/data-view-buffer#readme> |
 | data-view-byte-length | 1.0.2 | MIT | <https://github.com/inspect-js/data-view-byte-length#readme> |
 | data-view-byte-offset | 1.0.1 | MIT | <https://github.com/inspect-js/data-view-byte-offset#readme> |
+| decompress-response | 6.0.0 | MIT | <https://github.com/sindresorhus/decompress-response#readme> |
 | deep-is | 0.1.4 | MIT | <https://github.com/thlorenz/deep-is#readme> |
+| defer-to-connect | 2.0.1 | MIT | <https://github.com/szmarczak/defer-to-connect#readme> |
 | define-data-property | 1.1.4 | MIT | <https://github.com/ljharb/define-data-property#readme> |
 | define-lazy-prop | 2.0.0 | MIT | <https://github.com/sindresorhus/define-lazy-prop#readme> |
 | define-properties | 1.2.1 | MIT | <https://github.com/ljharb/define-properties#readme> |
+| delayed-stream | 1.0.0 | MIT | <https://github.com/felixge/node-delayed-stream> |
+| dir-compare | 4.2.0 | MIT | <https://github.com/gliviu/dir-compare#readme> |
+| dmg-builder | 26.18.0 | MIT | <https://github.com/electron-userland/electron-builder> |
 | doctrine | 2.1.0 | Apache-2.0 | <https://github.com/eslint/doctrine> |
 | dom-serializer | 3.2.0 | MIT | <https://github.com/cheeriojs/dom-serializer#readme> |
 | domelementtype | 2.3.0, 3.0.0 | BSD-2-Clause | <https://github.com/fb55/domelementtype#readme> |
 | domhandler | 5.0.3, 6.0.1 | BSD-2-Clause | <https://github.com/fb55/domhandler#readme> |
 | domutils | 4.1.2 | BSD-2-Clause | <https://github.com/fb55/domutils#readme> |
+| dotenv-expand | 11.0.7 | BSD-2-Clause | <https://github.com/motdotla/dotenv-expand#readme> |
 | dunder-proto | 1.0.1 | MIT | <https://github.com/es-shims/dunder-proto#readme> |
+| duplexer2 | 0.1.4 | BSD-3-Clause | <https://github.com/deoxxa/duplexer2#readme> |
+| ejs | 3.1.10 | Apache-2.0 | <https://github.com/mde/ejs> |
+| electron | 45.8.2 | MIT | <https://github.com/electron/electron#readme> |
+| electron-builder | 26.18.0 | MIT | <https://github.com/electron-userland/electron-builder> |
+| electron-builder-squirrel-windows | 26.18.0 | MIT | <https://github.com/electron-userland/electron-builder> |
+| electron-publish | 26.18.0 | MIT | <https://github.com/electron-userland/electron-builder> |
+| electron-winstaller | 5.4.0 | MIT | <https://github.com/electron/windows-installer#readme> |
 | emoji-regex | 8.0.0, 9.2.2 | MIT | <https://mths.be/emoji-regex> |
+| end-of-stream | 1.4.5 | MIT | <https://github.com/mafintosh/end-of-stream> |
 | enhanced-resolve | 5.27.3 | MIT | <https://github.com/webpack/enhanced-resolve#readme> |
+| err-code | 2.0.3 | MIT | <https://github.com/IndigoUnited/js-err-code#readme> |
 | es-abstract | 1.24.2 | MIT | <https://github.com/ljharb/es-abstract#readme> |
 | es-abstract-get | 1.0.0 | MIT | <https://github.com/ljharb/es-abstract-get#readme> |
 | es-define-property | 1.0.1 | MIT | <https://github.com/ljharb/es-define-property#readme> |
@@ -540,6 +617,7 @@ These are not part of the built app or the Docker image.
 | esquery | 1.7.0 | BSD-3-Clause | <https://github.com/estools/esquery/> |
 | estraverse | 5.3.0 | BSD-2-Clause | <https://github.com/estools/estraverse> |
 | esutils | 2.0.3 | BSD-2-Clause | <https://github.com/estools/esutils> |
+| exponential-backoff | 3.1.3 | Apache-2.0 | <https://github.com/coveooss/exponential-backoff#readme> |
 | fake-indexeddb | 6.2.9 | Apache-2.0 | <https://github.com/dumbmatter/fakeIndexedDB> |
 | fast-glob | 3.3.1 | MIT | <https://github.com/mrmlnc/fast-glob#readme> |
 | fast-json-stable-stringify | 2.1.0 | MIT | <https://github.com/epoberezkin/fast-json-stable-stringify> |
@@ -547,12 +625,15 @@ These are not part of the built app or the Docker image.
 | fastq | 1.20.5 | ISC | <https://github.com/mcollina/fastq#readme> |
 | fflate | 0.8.4 | MIT | <https://101arrowz.github.io/fflate> |
 | file-entry-cache | 11.1.7 | MIT | <https://github.com/jaredwray/cacheable#readme> |
+| filelist | 1.0.6 | Apache-2.0 | <https://github.com/mde/filelist> |
 | filesize | 11.0.40 | BSD-3-Clause | <https://filesizejs.com> |
 | fill-range | 7.1.1 | MIT | <https://github.com/jonschlinkert/fill-range> |
 | find-up | 5.0.0 | MIT | <https://github.com/sindresorhus/find-up#readme> |
 | flat-cache | 6.1.25 | MIT | <https://github.com/jaredwray/cacheable#readme> |
 | flatted | 3.6.1 | ISC | <https://github.com/WebReflection/flatted#readme> |
 | for-each | 0.3.5 | MIT | <https://github.com/Raynos/for-each> |
+| form-data | 4.0.7 | MIT | <https://github.com/form-data/form-data#readme> |
+| fs.realpath | 1.0.0 | ISC | <https://github.com/isaacs/fs.realpath#readme> |
 | function-bind | 1.1.2 | MIT | <https://github.com/Raynos/function-bind> |
 | function.prototype.name | 1.2.0 | MIT | <https://github.com/es-shims/Function.prototype.name#readme> |
 | functions-have-names | 1.2.3 | MIT | <https://github.com/inspect-js/functions-have-names#readme> |
@@ -560,12 +641,15 @@ These are not part of the built app or the Docker image.
 | get-caller-file | 2.0.5 | ISC | <https://github.com/stefanpenner/get-caller-file#readme> |
 | get-intrinsic | 1.3.0 | MIT | <https://github.com/ljharb/get-intrinsic#readme> |
 | get-proto | 1.0.1 | MIT | <https://github.com/ljharb/get-proto#readme> |
+| get-stream | 5.2.0 | MIT | <https://github.com/sindresorhus/get-stream#readme> |
 | get-symbol-description | 1.1.0 | MIT | <https://github.com/inspect-js/get-symbol-description#readme> |
 | get-tsconfig | 4.14.8 | MIT | <https://github.com/privatenumber/get-tsconfig#readme> |
+| glob | 7.2.3 | ISC | <https://github.com/isaacs/node-glob#readme> |
 | glob-parent | 5.1.2, 6.0.2 | ISC | <https://github.com/gulpjs/glob-parent#readme> |
 | globals | 16.4.0, 17.15.1 | MIT | <https://github.com/sindresorhus/globals#readme> |
 | globalthis | 1.0.4 | MIT | <https://github.com/ljharb/System.global#readme> |
 | gopd | 1.2.0 | MIT | <https://github.com/ljharb/gopd#readme> |
+| got | 11.8.6 | MIT | <https://github.com/sindresorhus/got#readme> |
 | has-bigints | 1.1.0 | MIT | <https://github.com/ljharb/has-bigints#readme> |
 | has-property-descriptors | 1.0.2 | MIT | <https://github.com/inspect-js/has-property-descriptors#readme> |
 | has-proto | 1.2.0 | MIT | <https://github.com/inspect-js/has-proto#readme> |
@@ -577,11 +661,18 @@ These are not part of the built app or the Docker image.
 | hermes-parser | 0.25.1 | MIT | <https://github.com/facebook/hermes#readme> |
 | hookable | 6.1.2 | MIT | <https://github.com/unjs/hookable#readme> |
 | hookified | 1.15.1, 3.3.1 | MIT | <https://github.com/jaredwray/hookified#readme> |
+| hosted-git-info | 4.1.0 | ISC | <https://github.com/npm/hosted-git-info> |
 | html-escaper | 3.0.3 | MIT | <https://github.com/WebReflection/html-escaper> |
 | htmlparser2 | 10.1.0 | MIT | <https://github.com/fb55/htmlparser2#readme> |
+| http-cache-semantics | 4.3.0 | BSD-2-Clause | <https://github.com/kornelski/http-cache-semantics#readme> |
+| http-proxy-agent | 7.0.2 | MIT | <https://github.com/TooTallNate/proxy-agents#readme> |
+| http2-wrapper | 1.0.3 | MIT | <https://github.com/szmarczak/http2-wrapper#readme> |
+| https-proxy-agent | 7.0.6 | MIT | <https://github.com/TooTallNate/proxy-agents#readme> |
 | idb | 8.0.4 | ISC | <https://github.com/jakearchibald/idb#readme> |
 | ignore | 5.3.2, 7.0.18 | MIT | <https://github.com/kaelzhang/node-ignore#readme> |
 | imurmurhash | 0.1.4 | MIT | <https://github.com/jensyt/imurmurhash-js> |
+| inflight | 1.0.6 | ISC | <https://github.com/isaacs/inflight> |
+| inherits | 2.0.4 | ISC | <https://github.com/isaacs/inherits#readme> |
 | internal-slot | 1.1.0 | MIT | <https://github.com/ljharb/internal-slot#readme> |
 | is-array-buffer | 3.0.5 | MIT | <https://github.com/inspect-js/is-array-buffer#readme> |
 | is-async-function | 2.1.1 | MIT | <https://github.com/inspect-js/is-async-function#readme> |
@@ -613,11 +704,14 @@ These are not part of the built app or the Docker image.
 | is-weakref | 1.1.1 | MIT | <https://github.com/inspect-js/is-weakref#readme> |
 | is-weakset | 2.0.4 | MIT | <https://github.com/inspect-js/is-weakset#readme> |
 | is-wsl | 2.2.0 | MIT | <https://github.com/sindresorhus/is-wsl#readme> |
-| isarray | 2.0.5 | MIT | <https://github.com/juliangruber/isarray> |
+| isarray | 1.0.0, 2.0.5 | MIT | <https://github.com/juliangruber/isarray> |
+| isbinaryfile | 4.0.10, 5.0.7 | MIT | <https://github.com/gjtorikian/isBinaryFile#readme> |
 | iterator.prototype | 1.1.5 | MIT | <https://github.com/ljharb/Iterator.prototype#readme> |
+| jake | 10.9.4 | Apache-2.0 | <https://github.com/jakejs/jake#readme> |
+| json-buffer | 3.0.1 | MIT | <https://github.com/dominictarr/json-buffer> |
 | json-stable-stringify-without-jsonify | 1.0.1 | MIT | <https://github.com/samn/json-stable-stringify> |
 | jsx-ast-utils | 3.3.5 | MIT | <https://github.com/jsx-eslint/jsx-ast-utils#readme> |
-| keyv | 5.6.0 | MIT | <https://github.com/jaredwray/keyv> |
+| keyv | 4.5.4, 5.6.0 | MIT | <https://github.com/jaredwray/keyv> |
 | language-subtag-registry | 0.3.23 | CC0-1.0 | <https://github.com/mattcg/language-subtag-registry> |
 | language-tags | 1.0.9 | MIT | <https://github.com/mattcg/language-tags> |
 | levn | 0.4.1 | MIT | <https://github.com/gkz/levn> |
@@ -626,16 +720,28 @@ These are not part of the built app or the Docker image.
 | locate-path | 6.0.0 | MIT | <https://github.com/sindresorhus/locate-path#readme> |
 | lodash.merge | 4.6.2 | MIT | <https://lodash.com/> |
 | loose-envify | 1.4.0 | MIT | <https://github.com/zertosh/loose-envify> |
+| lowercase-keys | 2.0.0 | MIT | <https://github.com/sindresorhus/lowercase-keys#readme> |
 | many-keys-map | 3.0.3 | MIT | <https://github.com/fregante/many-keys-map#readme> |
 | math-intrinsics | 1.1.0 | MIT | <https://github.com/es-shims/math-intrinsics#readme> |
 | merge2 | 1.4.1 | MIT | <https://github.com/teambition/merge2> |
 | micromatch | 4.0.8 | MIT | <https://github.com/micromatch/micromatch> |
-| minimatch | 11.0.21, 3.1.5 | BlueOak-1.0.0 AND ISC | <https://github.com/isaacs/minimatch#readme> |
+| mime | 2.6.0 | MIT | <https://github.com/broofa/mime#readme> |
+| mime-db | 1.52.0 | MIT | <https://github.com/jshttp/mime-db#readme> |
+| mime-types | 2.1.35 | MIT | <https://github.com/jshttp/mime-types#readme> |
+| mimic-response | 1.0.1, 3.1.0 | MIT | <https://github.com/sindresorhus/mimic-response#readme> |
+| minimatch | 11.0.21, 3.1.5, 5.1.9 | BlueOak-1.0.0 AND ISC | <https://github.com/isaacs/minimatch#readme> |
 | minimist | 1.2.8 | MIT | <https://github.com/minimistjs/minimist> |
+| mkdirp | 0.5.6 | MIT | <https://github.com/substack/node-mkdirp#readme> |
 | mlly | 1.8.2 | MIT | <https://github.com/unjs/mlly#readme> |
 | napi-postinstall | 0.3.8 | MIT | <https://github.com/un-ts/napi-postinstall#readme> |
 | natural-compare | 1.4.0 | MIT | <https://github.com/litejs/natural-compare-lite#readme> |
+| node-abi | 4.45.0 | MIT | <https://github.com/electron/node-abi#readme> |
+| node-api-version | 0.2.1 | MIT | <https://github.com/timfish/node-api-version#readme> |
 | node-exports-info | 1.6.2 | MIT | <https://github.com/inspect-js/node-exports-info#readme> |
+| node-gyp | 12.4.0 | MIT | <https://github.com/nodejs/node-gyp#readme> |
+| node-int64 | 0.4.0 | MIT | <https://github.com/broofa/node-int64#readme> |
+| nopt | 9.0.0 | ISC | <https://github.com/npm/nopt#readme> |
+| normalize-url | 6.1.0 | MIT | <https://github.com/sindresorhus/normalize-url#readme> |
 | nth-check | 3.0.1 | BSD-2-Clause | <https://github.com/fb55/nth-check> |
 | nypm | 0.6.12 | MIT | <https://github.com/unjs/nypm#readme> |
 | object-assign | 4.1.1 | MIT | <https://github.com/sindresorhus/object-assign#readme> |
@@ -646,33 +752,55 @@ These are not part of the built app or the Docker image.
 | object.fromentries | 2.0.8 | MIT | <https://github.com/es-shims/Object.fromEntries#readme> |
 | object.groupby | 1.0.3 | MIT | <https://github.com/es-shims/Object.groupBy#readme> |
 | object.values | 1.2.1 | MIT | <https://github.com/es-shims/Object.values#readme> |
+| once | 1.4.0 | ISC | <https://github.com/isaacs/once#readme> |
 | open | 8.4.2 | MIT | <https://github.com/sindresorhus/open#readme> |
 | optionator | 0.9.4 | MIT | <https://github.com/gkz/optionator> |
 | own-keys | 1.0.2 | MIT | <https://github.com/ljharb/own-keys#readme> |
+| p-cancelable | 2.1.1 | MIT | <https://github.com/sindresorhus/p-cancelable#readme> |
 | p-limit | 3.1.0 | MIT | <https://github.com/sindresorhus/p-limit#readme> |
 | p-locate | 5.0.0 | MIT | <https://github.com/sindresorhus/p-locate#readme> |
 | path-exists | 4.0.0 | MIT | <https://github.com/sindresorhus/path-exists#readme> |
+| path-is-absolute | 1.0.1 | MIT | <https://github.com/sindresorhus/path-is-absolute#readme> |
 | path-parse | 1.0.7 | MIT | <https://github.com/jbgutierrez/path-parse#readme> |
+| pe-library | 0.4.1 | MIT | <https://github.com/jet2jet/pe-library-js> |
+| pkijs | 3.4.3 | BSD-3-Clause | <https://github.com/PeculiarVentures/PKI.js#readme> |
+| plist | 3.1.0 | MIT | <https://github.com/TooTallNate/node-plist#readme> |
 | possible-typed-array-names | 1.1.0 | MIT | <https://github.com/ljharb/possible-typed-array-names#readme> |
 | prelude-ls | 1.2.1 | MIT | <http://preludels.com> |
 | prettier | 3.10.3 | MIT | <https://prettier.io> |
+| proc-log | 6.1.0 | ISC | <https://github.com/npm/proc-log#readme> |
+| process-nextick-args | 2.0.1 | MIT | <https://github.com/calvinmetcalf/process-nextick-args> |
+| progress | 2.0.3 | MIT | <https://github.com/visionmedia/node-progress#readme> |
+| promise-retry | 2.0.1 | MIT | <https://github.com/IndigoUnited/node-promise-retry#readme> |
 | prop-types | 15.8.1 | MIT | <https://facebook.github.io/react/> |
 | publish-browser-extension | 6.2.0 | MIT | <https://github.com/aklinker1/publish-browser-extension#readme> |
+| pump | 3.0.4 | MIT | <https://github.com/mafintosh/pump#readme> |
 | punycode | 2.3.1 | MIT | <https://mths.be/punycode> |
+| pvtsutils | 1.3.6 | MIT | <https://github.com/PeculiarVentures/pvtsutils#readme> |
+| pvutils | 1.2.0 | MIT | <https://github.com/PeculiarVentures/pvutils#readme> |
 | qified | 0.13.4 | MIT | <https://github.com/jaredwray/qified#readme> |
 | quansync | 0.2.11 | MIT | <https://github.com/quansync-dev/quansync#readme> |
 | queue-microtask | 1.2.3 | MIT | <https://github.com/feross/queue-microtask> |
+| quick-lru | 5.1.1 | MIT | <https://github.com/sindresorhus/quick-lru#readme> |
 | react-is | 16.13.1 | MIT | <https://reactjs.org/> |
+| read-binary-file-arch | 1.0.6 | MIT | <https://github.com/samuelmaddock/read-binary-file-arch#readme> |
+| readable-stream | 2.3.8 | MIT | <https://github.com/nodejs/readable-stream#readme> |
 | reflect.getprototypeof | 1.0.10 | MIT | <https://github.com/es-shims/Reflect.getPrototypeOf> |
 | regexp.prototype.flags | 1.5.4 | MIT | <https://github.com/es-shims/RegExp.prototype.flags#readme> |
 | require-directory | 2.1.1 | MIT | <https://github.com/troygoode/node-require-directory/> |
+| resedit | 1.7.2 | MIT | <https://github.com/jet2jet/resedit-js> |
 | resolve | 2.0.0-next.7 | MIT | <https://github.com/browserify/resolve#readme> |
+| resolve-alpn | 1.2.1 | MIT | <https://github.com/szmarczak/resolve-alpn#readme> |
 | resolve-pkg-maps | 1.0.0 | MIT | <https://github.com/privatenumber/resolve-pkg-maps#readme> |
+| responselike | 2.0.1 | MIT | <https://github.com/sindresorhus/responselike#readme> |
 | reusify | 1.1.0 | MIT | <https://github.com/mcollina/reusify#readme> |
+| rimraf | 2.6.3 | ISC | <https://github.com/isaacs/rimraf#readme> |
 | run-parallel | 1.2.0 | MIT | <https://github.com/feross/run-parallel> |
 | safe-array-concat | 1.1.4 | MIT | <https://github.com/ljharb/safe-array-concat#readme> |
+| safe-buffer | 5.1.2 | MIT | <https://github.com/feross/safe-buffer> |
 | safe-push-apply | 1.0.0 | MIT | <https://github.com/ljharb/safe-push-apply#readme> |
 | safe-regex-test | 1.1.0 | MIT | <https://github.com/ljharb/safe-regex-test#readme> |
+| sanitize-filename | 1.6.5 | WTFPL OR ISC | <https://github.com/parshap/node-sanitize-filename#readme> |
 | scule | 1.3.0 | MIT | <https://github.com/unjs/scule#readme> |
 | set-function-length | 1.2.2 | MIT | <https://github.com/ljharb/set-function-length#readme> |
 | set-function-name | 2.0.2 | MIT | <https://github.com/ljharb/set-function-name#readme> |
@@ -681,9 +809,13 @@ These are not part of the built app or the Docker image.
 | side-channel-list | 1.0.1 | MIT | <https://github.com/ljharb/side-channel-list#readme> |
 | side-channel-map | 1.0.1 | MIT | <https://github.com/ljharb/side-channel-map#readme> |
 | side-channel-weakmap | 1.0.2 | MIT | <https://github.com/ljharb/side-channel-weakmap#readme> |
-| source-map | 0.7.6 | BSD-3-Clause | <https://github.com/mozilla/source-map> |
+| simple-update-notifier | 2.0.0 | MIT | <https://github.com/alexbrazier/simple-update-notifier.git> |
+| source-map | 0.6.1, 0.7.6 | BSD-3-Clause | <https://github.com/mozilla/source-map> |
+| source-map-support | 0.5.21 | MIT | <https://github.com/evanw/node-source-map-support#readme> |
 | stable-hash | 0.0.5 | MIT | <https://github.com/shuding/stable-hash#readme> |
+| stat-mode | 1.0.0 | MIT | <https://github.com/TooTallNate/stat-mode> |
 | stop-iteration-iterator | 1.1.0 | MIT | <https://github.com/ljharb/stop-iteration-iterator#readme> |
+| string_decoder | 1.1.1 | MIT | <https://github.com/nodejs/string_decoder> |
 | string-width | 4.2.3 | MIT | <https://github.com/sindresorhus/string-width#readme> |
 | string.prototype.includes | 2.0.1 | MIT | <https://mths.be/includes> |
 | string.prototype.matchall | 4.1.0 | MIT | <https://github.com/es-shims/String.prototype.matchAll#readme> |
@@ -694,13 +826,21 @@ These are not part of the built app or the Docker image.
 | strip-ansi | 6.0.1 | MIT | <https://github.com/chalk/strip-ansi#readme> |
 | strip-bom | 3.0.0 | MIT | <https://github.com/sindresorhus/strip-bom#readme> |
 | strip-literal | 4.0.0 | MIT | <https://github.com/antfu/strip-literal#readme> |
+| sumchecker | 3.0.1 | Apache-2.0 | <https://github.com/malept/sumchecker#readme> |
 | superlock | 1.4.14 | MIT | <https://superlock.js.org/> |
 | supports-preserve-symlinks-flag | 1.0.0 | MIT | <https://github.com/inspect-js/node-supports-preserve-symlinks-flag#readme> |
 | tailwindcss | 4.3.5 | MIT | <https://tailwindcss.com> |
 | tapable | 2.3.6 | MIT | <https://github.com/webpack/tapable> |
+| tar | 8.2.0 | BlueOak-1.0.0 | <https://github.com/isaacs/node-tar#readme> |
 | tasuku | 2.3.0 | MIT | <https://github.com/privatenumber/tasuku#readme> |
+| temp | 0.9.4 | MIT | <https://github.com/bruce/node-temp#readme> |
+| temp-file | 3.4.0 | MIT | <https://github.com/develar/temp-file> |
+| tiny-async-pool | 1.3.0 | MIT | <https://github.com/rxaviers/async-pool#readme> |
 | tiny-open | 1.3.0 | MIT | <https://github.com/fabiospampinato/tiny-open#readme> |
+| tmp | 0.2.7 | MIT | <http://github.com/raszi/node-tmp> |
+| tmp-promise | 3.0.3 | MIT | <https://github.com/benjamingr/tmp-promise#readme> |
 | to-regex-range | 5.0.1 | MIT | <https://github.com/micromatch/to-regex-range> |
+| truncate-utf8-bytes | 1.0.2 | WTFPL | <https://github.com/parshap/truncate-utf8-bytes#readme> |
 | ts-api-utils | 2.5.0 | MIT | <https://github.com/JoshuaKGoldberg/ts-api-utils#readme> |
 | tsconfig-paths | 3.15.0 | MIT | <https://github.com/dividab/tsconfig-paths#readme> |
 | turbo | 2.11.17 | MIT | <https://turborepo.dev> |
@@ -717,7 +857,11 @@ These are not part of the built app or the Docker image.
 | unplugin | 3.8.0 | MIT | <https://unplugin.unjs.io> |
 | unplugin-utils | 0.3.2 | MIT | <https://github.com/sxzz/unplugin-utils#readme> |
 | unrs-resolver | 1.13.0 | MIT | <https://github.com/unrs/unrs-resolver> |
+| unzipper | 0.12.5 | MIT | <https://github.com/ZJONSSON/node-unzipper#readme> |
 | uri-js | 4.4.1 | BSD-2-Clause | <https://github.com/garycourt/uri-js> |
+| utf8-byte-length | 1.0.5 | (WTFPL OR MIT) | <https://github.com/parshap/utf8-byte-length#readme> |
+| util-deprecate | 1.0.2 | MIT | <https://github.com/TooTallNate/util-deprecate> |
+| webcrypto-core | 1.9.2 | MIT | <https://github.com/PeculiarVentures/webcrypto-core#readme> |
 | webpack-virtual-modules | 0.6.2 | MIT | <https://github.com/sysgears/webpack-virtual-modules#readme> |
 | which-boxed-primitive | 1.1.1 | MIT | <https://github.com/inspect-js/which-boxed-primitive#readme> |
 | which-builtin-type | 1.2.1 | MIT | <https://github.com/inspect-js/which-builtin-type#readme> |
@@ -725,7 +869,9 @@ These are not part of the built app or the Docker image.
 | which-typed-array | 1.1.24 | MIT | <https://github.com/inspect-js/which-typed-array#readme> |
 | word-wrap | 1.2.5 | MIT | <https://github.com/jonschlinkert/word-wrap> |
 | wrap-ansi | 7.0.0 | MIT | <https://github.com/chalk/wrap-ansi#readme> |
+| wrappy | 1.0.2 | ISC | <https://github.com/npm/wrappy> |
 | wxt | 0.21.5 | MIT | <https://wxt.dev> |
+| xmlbuilder | 15.1.1 | MIT | <http://github.com/oozcitak/xmlbuilder-js> |
 | y18n | 5.0.8 | ISC | <https://github.com/yargs/y18n> |
 | yargs | 17.7.3 | MIT | <https://yargs.js.org/> |
 | yargs-parser | 21.1.1 | ISC | <https://github.com/yargs/yargs-parser#readme> |
@@ -735,3 +881,4 @@ These are not part of the built app or the Docker image.
 ## Reviewed exceptions
 
 - **elkjs**: EPL-2.0. Part of Prisma Studio inside the Prisma CLI, used during development only.
+- **truncate-utf8-bytes**: WTFPL. Part of electron-builder, which makes the desktop installers but is not in them.

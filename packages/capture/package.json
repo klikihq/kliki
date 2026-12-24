@@ -7,7 +7,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./dom": "./src/dom.ts"
+    "./dom": "./src/dom.ts",
+    "./send": "./src/send.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",

@@ -18,7 +18,7 @@ export const RECORDING_LIMITS = {
   keepDays: 7,
 } as const;
 
-export const recordedActions = ['click', 'double_click', 'manual'] as const;
+export const recordedActions = ['click', 'double_click', 'right_click', 'manual'] as const;
 export const RecordedAction = z.enum(recordedActions);
 export type RecordedAction = z.infer<typeof RecordedAction>;
 
@@ -67,8 +67,13 @@ const base64url = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
 
 /** The approval page's address parameters. */
 export const ConnectRequest = z.object({
-  /** Chrome and Edge give each extension its own address that only it can read. */
-  redirect: z.string().regex(/^https:\/\/[a-p]{32}\.chromiumapp\.org\/$/),
+  /**
+   * Chrome and Edge give each extension its own address that only it can read. A program
+   * listens on this computer; whoever else listened there would still lack the secret below.
+   */
+  redirect: z
+    .string()
+    .regex(/^(https:\/\/[a-p]{32}\.chromiumapp\.org\/|http:\/\/127\.0\.0\.1:\d{4,5}\/connected)$/),
   /** base64url SHA-256 of a secret that stays in the extension. */
   challenge: base64url,
   state: z.string().regex(/^[A-Za-z0-9_-]{16,64}$/),

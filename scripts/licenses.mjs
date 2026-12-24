@@ -39,6 +39,8 @@ const ALLOWED = new Set([
  */
 const DEV_ONLY_EXCEPTIONS = {
   elkjs: 'EPL-2.0. Part of Prisma Studio inside the Prisma CLI, used during development only.',
+  'truncate-utf8-bytes':
+    'WTFPL. Part of electron-builder, which makes the desktop installers but is not in them.',
 };
 
 /** Native packages differ per computer; list them once under a neutral name. */

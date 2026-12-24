@@ -16,6 +16,7 @@ export default defineConfig([
     'packages/db/src/generated/**',
     'apps/web/next-env.d.ts',
     'e2e/test-results/**',
+    'apps/desktop/test-results/**',
     'e2e/playwright-report/**',
     'docs/brand/logo-options/**',
   ]),
@@ -44,7 +45,14 @@ export default defineConfig([
     settings: { next: { rootDir: 'apps/web' } },
   },
   {
-    files: ['**/scripts/**', 'scripts/**', 'docker/**', '**/*.test.ts', 'e2e/**'],
+    files: [
+      '**/scripts/**',
+      'scripts/**',
+      'docker/**',
+      '**/*.test.ts',
+      'e2e/**',
+      'apps/desktop/test/**',
+    ],
     rules: { 'no-console': 'off' },
   },
   {

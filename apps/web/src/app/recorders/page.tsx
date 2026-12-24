@@ -1,3 +1,4 @@
+import { brand } from '@kliki/brand';
 import { buttonVariants, DownloadIcon } from '@kliki/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -43,6 +44,21 @@ export default async function RecordersPage() {
           <li>{t('recorder.install3')}</li>
           <li>{t('recorder.install4', { url: getEnv().APP_URL })}</li>
         </ol>
+      </section>
+
+      <section aria-labelledby="desktop-title" className="mt-10">
+        <h2 id="desktop-title" className="text-xl font-semibold">
+          {t('recorder.desktopTitle')}
+        </h2>
+        <p className="mt-2 text-sm">{t('recorder.desktopIntro')}</p>
+        <a
+          href={brand.releases}
+          target="_blank"
+          rel="noreferrer"
+          className={buttonVariants({ variant: 'secondary', className: 'mt-4' })}
+        >
+          {t('recorder.desktopDownload')}
+        </a>
       </section>
 
       <section aria-labelledby="connected-title" className="mt-10">

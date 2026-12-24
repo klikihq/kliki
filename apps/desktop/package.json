@@ -1,0 +1,36 @@
+{
+  "name": "@kliki/desktop",
+  "version": "0.2.1",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "description": "Desktop recorder for macOS and Windows.",
+  "type": "module",
+  "main": "dist/main.cjs",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "build:native": "node scripts/native.mjs",
+    "start": "node scripts/build.mjs && electron .",
+    "package": "node scripts/build.mjs && node scripts/package.mjs",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "test:app": "playwright test",
+    "test:package": "node scripts/check-package.mjs"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@kliki/brand": "workspace:*",
+    "@kliki/capture": "workspace:*",
+    "@kliki/i18n": "workspace:*",
+    "@kliki/schema": "workspace:*",
+    "@playwright/test": "1.66.1",
+    "@types/node": "^24.19.5",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "sharp": "^0.35.6",
+    "vitest": "^5.1.2"
+  }
+}

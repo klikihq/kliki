@@ -19,6 +19,7 @@ worker to run. "Record with AI" can add a browser container.
 | `apps/web`                     | The Next.js app. Rules live in `src/lib`; pages, actions and routes call them                    |
 | `apps/collab`                  | Live editing: passes changes and presence on between editors                                     |
 | `apps/extension`               | The recorder for Chrome and Edge                                                                 |
+| `apps/desktop`                 | The recorder for macOS, Windows and, experimentally, Linux                                       |
 | `apps/sample-app`              | Harbour, a made-up product, and a stand-in AI, for tests                                         |
 | `packages/schema`              | Shape and limits of a demo, a demo file and a recording. MIT                                     |
 | `packages/player`              | Plays demos. Plain TypeScript without a framework, used by links, embeds and exported files. MIT |

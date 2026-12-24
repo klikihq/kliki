@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  ConnectRequest,
   CreateInviteInput,
   Email,
   fieldErrors,
@@ -36,5 +37,31 @@ describe('schemas', () => {
 
   it('never lets an invite create an owner', () => {
     expect(CreateInviteInput.safeParse({ workspaceId: 'w', role: 'owner' }).success).toBe(false);
+  });
+});
+
+describe('connecting a recorder', () => {
+  const ask = (redirect: string) =>
+    ConnectRequest.safeParse({
+      redirect,
+      challenge: 'c'.repeat(43),
+      state: 's'.repeat(32),
+      name: 'Recorder',
+    }).success;
+
+  it('answers only an extension or a program on the same computer', () => {
+    expect(ask(`https://${'a'.repeat(32)}.chromiumapp.org/`)).toBe(true);
+    expect(ask('http://127.0.0.1:49152/connected')).toBe(true);
+    for (const bad of [
+      'https://example.com/',
+      'http://127.0.0.1:49152/',
+      'http://127.0.0.1:49152/connected?x=1',
+      'http://127.0.0.1:49152/connected\n',
+      'http://127.0.0.1.example.com:4915/connected',
+      'http://127.0.0.1:49152@example.com/connected',
+      'http://localhost:49152/connected',
+      'http://192.168.1.4:49152/connected',
+    ])
+      expect(ask(bad), bad).toBe(false);
   });
 });
