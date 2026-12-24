@@ -3,10 +3,13 @@
 Versions follow [Semantic Versioning](https://semver.org). Until 1.0, a new middle number can bring changes
 you have to act on; they are marked **Action needed**.
 
-## Unreleased
+## 0.2.0 (2026-12-24)
 
 **Action needed when upgrading from source:** run `pnpm db:deploy`. The Docker image does this by itself.
 
+- **Install and update with one command**, from ready-made images, with backup and restore commands that also
+  cover `.env`. Installations from a copy of the source code work as before; the self-hosting guide says how to
+  move over.
 - **Branches.** The next button, the hotspot or up to six choices can lead to any step, the end, another demo
   or a web address. A map shows every way through and points out steps nobody reaches and dead ends.
 - **Chapters.** Title screens with a text and a picture. Viewers can jump between them.

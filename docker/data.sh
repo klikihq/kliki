@@ -1,10 +1,15 @@
 #!/bin/sh
-# Runs inside the "tools" container of compose.yaml. Use scripts/backup.sh and
-# scripts/restore.sh, which call this and stop the app at the right moments.
+# Runs inside the "tools" container. Use the backup and restore scripts, which call
+# this and stop the app at the right moments: scripts/ for compose.yaml, and
+# docker/release/ for installations made by install.sh.
 #
 #   data.sh backup            writes the backup to standard output
 #   data.sh restore           reads a backup from standard input
 #   data.sh restore --check   only checks it; changes nothing
+#
+# compose.yaml keeps the secrets in files. With install.sh they are in .env, so they
+# come as POSTGRES_PASSWORD and AUTH_SECRET, with the whole .env in SETTINGS for the
+# backup, and MIGRATION_NAMES instead of the folder.
 set -eu
 
 FORMAT=1
@@ -12,13 +17,17 @@ FILES=/data/files
 SECRETS=/secrets
 MIGRATIONS=/migrations
 
-PGPASSWORD="$(cat "$SECRETS/db_password")"
+PGPASSWORD="${POSTGRES_PASSWORD:-$(cat "$SECRETS/db_password")}"
 # Without the notices about things that don't exist yet.
 export PGPASSWORD PGHOST=db PGUSER=demos PGOPTIONS='-c client_min_messages=warning'
 
 say() { echo "$*" >&2; }
 fail() { say "$*"; exit 1; }
 sql() { psql -X -q -v ON_ERROR_STOP=1 -At "$@"; }
+
+known() {
+  if [ -n "${MIGRATION_NAMES:-}" ]; then echo "$MIGRATION_NAMES" | grep -Fqx -- "$1"; else [ -d "$MIGRATIONS/$1" ]; fi
+}
 
 backup() {
   work="$(mktemp -d)"
@@ -29,12 +38,17 @@ backup() {
     echo "created=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
     echo "migration=$(sql -d demos -c 'SELECT max(migration_name) FROM "_prisma_migrations" WHERE finished_at IS NOT NULL')"
   } > "$work/info"
-  cp "$SECRETS/auth_secret" "$work/auth_secret"
+  if [ -n "${AUTH_SECRET:-}" ]; then printf %s "$AUTH_SECRET"; else cat "$SECRETS/auth_secret"; fi > "$work/auth_secret"
+  settings=""
+  if [ -n "${SETTINGS:-}" ]; then
+    settings='env'
+    printf '%s\n' "$SETTINGS" > "$work/env"
+  fi
   mkdir -p "$FILES"
   ln -s "$FILES" "$work/files"
   (cd "$work" && find -L files -type f | wc -l) > "$work/end"
   # "end" comes last: without it, the backup was cut off.
-  tar -C "$work" -chf - info db.dump auth_secret files end
+  tar -C "$work" -chf - info db.dump auth_secret $settings files end
 }
 
 restore() {
@@ -53,7 +67,7 @@ restore() {
   [ "$format" = "$FORMAT" ] || fail "This backup has format $format; this version reads $FORMAT. Nothing was changed."
   [ "$(find "$new/files" -type f | wc -l)" -eq "$(cat "$new/end")" ] ||
     fail "Files are missing from this backup. Nothing was changed."
-  [ -d "$MIGRATIONS/$migration" ] ||
+  known "${migration:-none}" ||
     fail "This backup was made by a newer version. Update first, then restore. Nothing was changed."
 
   say "Backup of $(sed -n 's/^created=//p' "$new/info"), $(($(cat "$new/end"))) files."
@@ -77,9 +91,12 @@ restore() {
   sql -d postgres -c 'BEGIN; ALTER DATABASE demos RENAME TO demos_old; ALTER DATABASE demos_restore RENAME TO demos; COMMIT'
   if ! {
     mkdir -p "$FILES" && mv "$FILES" "$new/old-files" && mv "$new/files" "$FILES" &&
-      cp "$new/auth_secret" "$SECRETS/.auth_secret" &&
-      chown 1000:1000 "$SECRETS/.auth_secret" && chmod 0400 "$SECRETS/.auth_secret" &&
-      mv -f "$SECRETS/.auth_secret" "$SECRETS/auth_secret"
+      # With the secret in .env, restore.sh puts it there.
+      { [ -n "${AUTH_SECRET:-}" ] || {
+        cp "$new/auth_secret" "$SECRETS/.auth_secret" &&
+          chown 1000:1000 "$SECRETS/.auth_secret" && chmod 0400 "$SECRETS/.auth_secret" &&
+          mv -f "$SECRETS/.auth_secret" "$SECRETS/auth_secret"
+      }; }
   }; then
     [ ! -d "$new/old-files" ] || { rm -rf "$FILES"; mv "$new/old-files" "$FILES"; }
     sql -d postgres -c 'BEGIN; ALTER DATABASE demos RENAME TO demos_restore; ALTER DATABASE demos_old RENAME TO demos; COMMIT'

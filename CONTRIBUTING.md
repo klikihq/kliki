@@ -55,11 +55,13 @@ By contributing you agree that your work is published under the licence of the p
 
 ## Making a release
 
-1. Set the same version in every `package.json`, and give it a dated section in `CHANGELOG.md`.
-   `pnpm check:release` checks both.
-2. When CI is green on `main`, tag that commit, such as `v0.1.0`, and push the tag.
+1. Set the same version in every `package.json` and in `docker/release/docker-compose.yml`, and give it a dated
+   section in `CHANGELOG.md`. `pnpm check:release` checks all of them.
+2. When CI is green on `main`, tag that commit, such as `v0.2.0`, and push the tag.
 3. The Release workflow builds and starts the images for amd64 and arm64, uploads them to the
-   repository's container registry, and drafts a release with the recorder and checksums.
-4. Read the draft, then publish it.
+   repository's container registry, and drafts a release with the recorder, `install.sh`, `docker-compose.yml` and
+   checksums.
+4. Read the draft, then publish it. From then on `install.sh` installs this version. Drafts and
+   prereleases are never installed unless someone asks for that version.
 
 Started by hand from the Actions page, the workflow only builds and tests.

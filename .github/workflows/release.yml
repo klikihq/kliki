@@ -90,13 +90,17 @@ jobs:
           box="$(docker create "$registry/web:$version")"
           docker cp "$box:/app/apps/web/recorder.zip" "release/browser-recorder-$version.zip"
           docker rm "$box"
+          # kliki.in sends people to these two in the latest published release. The setup file
+          # names this version's images, so a draft or prerelease is never installed by default.
+          cp docker/release/install.sh docker/release/docker-compose.yml release/
           (cd release && sha256sum -- * > SHA256SUMS)
 
           {
             node scripts/check-release.mjs --notes
+            printf '\n### Install or update\n\n```sh\ncurl -fsSL https://kliki.in/install.sh | bash\n```\n'
             printf '\n### Images (amd64 and arm64)\n\n```sh\n'
             printf 'WEB_IMAGE=%s\nBROWSER_IMAGE=%s\n```\n\n' "$registry/web:$version" "$registry/browser:$version"
-            echo 'Put these lines in `.env` to use them instead of building. See `docs/upgrading.md`.'
+            echo 'In a copy of the source code, put these lines in `.env` to use them instead of building. See `docs/upgrading.md`.'
           } > notes.md
           flags=(--draft --verify-tag --title "$version" --notes-file notes.md)
           case "$version" in *-*) flags+=(--prerelease) ;; esac

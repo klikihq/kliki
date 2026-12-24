@@ -26,8 +26,10 @@ ENV NODE_ENV=production \
 WORKDIR /app
 COPY --from=build /src/apps/web/.next/standalone ./
 COPY --from=build /src/packages/db/prisma/migrations ./migrations
-COPY docker/entrypoint.sh docker/migrate.mjs ./docker/
-RUN chmod 0555 /app/docker/entrypoint.sh \
+COPY docker/entrypoint.sh docker/migrate.mjs docker/data.sh ./docker/
+# install.sh takes these out, so they always fit the version.
+COPY docker/release/backup.sh docker/release/restore.sh ./docker/release/
+RUN chmod 0555 /app/docker/entrypoint.sh /app/docker/release/*.sh \
  && mkdir -p /data/files \
  && chown -R node:node /data
 USER node

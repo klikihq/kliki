@@ -71,4 +71,37 @@ describe('the written settings', () => {
     expect(names.filter((name) => !new RegExp(`^${name}=`, 'm').test(example))).toEqual([]);
     expect(names.filter((name) => !guide.includes(`\`${name}\``))).toEqual([]);
   });
+
+  it('and the protections are the same in both Compose files', () => {
+    const own = read('compose.yaml');
+    const release = read('docker/release/docker-compose.yml');
+    const web = (file: string) =>
+      file.slice(file.indexOf('\n  web:'), file.indexOf('\n  browser:'));
+    const passed = (file: string) =>
+      [...web(file).matchAll(/^ {6}([A-Z][A-Z0-9_]+: .*)$/gm)].map((match) => match[1]!);
+    expect(passed(own).length).toBeGreaterThan(20);
+    // Only these come from .env there: the secrets, and the port's name.
+    const extra = passed(release).filter((line) => !passed(own).includes(line));
+    expect(extra.map((line) => line.split(':')[0])).toEqual([
+      'AUTH_SECRET',
+      'DATABASE_URL',
+      'APP_URL',
+    ]);
+    expect(passed(own).filter((line) => !passed(release).includes(line))).toEqual([
+      'APP_URL: ${APP_URL:-http://localhost:3000}',
+    ]);
+
+    const browser = (file: string) =>
+      file
+        .slice(file.indexOf('\n  browser:'), file.indexOf('\n  tools:'))
+        .replace(/^ {4}(build:\n( {6}.*\n)+|(image|pull_policy): .*\n)/gm, '')
+        .replace(/^ *#.*$\n?/gm, '')
+        .trim();
+    expect(browser(own)).toContain('cap_drop: [ALL]');
+    expect(browser(release)).toBe(browser(own));
+    const networks = (file: string) =>
+      file.slice(file.indexOf('\nnetworks:'), file.indexOf('\nvolumes:'));
+    expect(networks(own)).toContain('internal: true');
+    expect(networks(release)).toBe(networks(own));
+  });
 });

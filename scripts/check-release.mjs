@@ -25,6 +25,12 @@ for (const folder of [...folders, 'e2e']) {
   if (found !== version) problems.push(`${file}: version ${found}, expected ${version}`);
 }
 
+// install.sh fetches this file from the release, so it must name that release's images.
+const compose = read('docker/release/docker-compose.yml');
+for (const name of ['web', 'browser'])
+  if (!compose.includes(`image: ghcr.io/klikihq/kliki/${name}:${version}\n`))
+    problems.push(`docker/release/docker-compose.yml: the ${name} image isn't version ${version}`);
+
 const lines = read('CHANGELOG.md').split('\n');
 const start = lines.findIndex((line) => line.startsWith(`## ${version} `));
 const after = lines.findIndex((line, i) => i > start && line.startsWith('## '));

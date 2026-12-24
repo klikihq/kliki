@@ -21,15 +21,15 @@ between versions, listed in the [changelog](CHANGELOG.md).
 
 ## Start in two minutes
 
-You need [Docker](https://docs.docker.com/get-started/get-docker/) with Compose. In a copy of this
-repository:
+You need [Docker](https://docs.docker.com/get-started/get-docker/). On macOS, Linux, or Windows inside WSL:
 
 ```sh
-docker compose up -d
+curl -fsSL https://kliki.in/install.sh | bash
 ```
 
-The first start also builds the app, which takes a few minutes more. Then open <http://localhost:3000> and
-create the administrator. To put it on the internet for others, see [self-hosting](docs/self-hosting.md).
+Then open <http://localhost:3000> and create the administrator. The same command updates Kliki later and keeps
+your settings and data. To put it on the internet for others, or to run it from a copy of this repository, see
+[self-hosting](docs/self-hosting.md).
 
 ## What works today
 

@@ -1,7 +1,7 @@
 # Configuration
 
-Settings are environment variables. With Docker, put them in a file called `.env` next to `compose.yaml` and
-run `docker compose up -d` again. Without Docker, the same names go in `.env` in the main folder. Everything
+Settings are environment variables. With Docker, put them in the file `.env`, in `~/kliki` if you used
+`install.sh` and else next to `compose.yaml`, and run `docker compose up -d` there. Without Docker, the same names go in `.env` in the main folder. Everything
 has a working default with Docker, so set only what you want to change.
 
 The app checks its settings at the start and stops with a clear message if one is wrong.
@@ -13,7 +13,7 @@ Appearance, embedding, viewer privacy, webhooks and AI are set inside the app, p
 | Setting                                    | Default                 | What it does                                                                                                             |
 | ------------------------------------------ | ----------------------- | ------------------------------------------------------------------------------------------------------------------------ |
 | `APP_URL`                                  | `http://localhost:3000` | The address people type, without a slash at the end. Links, cookies and sign-in checks use it, so it must match exactly. |
-| `PORT`                                     | `3000`                  | Port on this computer.                                                                                                   |
+| `PORT`, or `KLIKI_PORT` with `install.sh`  | `3000`                  | Port on this computer.                                                                                                   |
 | `HOSTNAME`                                 | `127.0.0.1`             | Without Docker: which network address to listen on.                                                                      |
 | `SETUP_TOKEN`                              | empty                   | If set, creating the administrator asks for this code. Use it when others can reach the server before you set it up.     |
 | `ALLOW_REGISTRATION`                       | `false`                 | `true` lets anyone who can reach the server create an account.                                                           |
@@ -21,7 +21,8 @@ Appearance, embedding, viewer privacy, webhooks and AI are set inside the app, p
 
 ## Secrets and database
 
-Docker makes these by itself. Set them only without Docker, or for your own database.
+Docker makes these by itself; `install.sh` puts them in `.env`, with the database password as
+`POSTGRES_PASSWORD`. Set them only without Docker, or for your own database.
 
 | Setting        | What it does                                                                                                                                                                                                                          |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -74,10 +75,10 @@ See [prompt-recording.md](prompt-recording.md).
 
 ## Running it
 
-| Setting                      | Default | What it does                                                                                                   |
-| ---------------------------- | ------- | -------------------------------------------------------------------------------------------------------------- |
-| `BACKGROUND_JOBS`            | `on`    | Sends webhooks and cleans up inside the app. With several copies of the app, `off` is possible on all but one. |
-| `WEB_IMAGE`, `BROWSER_IMAGE` | empty   | Docker only. Ready-made images from a release instead of building; see [upgrading.md](upgrading.md).           |
+| Setting                      | Default | What it does                                                                                                                       |
+| ---------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `BACKGROUND_JOBS`            | `on`    | Sends webhooks and cleans up inside the app. With several copies of the app, `off` is possible on all but one.                     |
+| `WEB_IMAGE`, `BROWSER_IMAGE` | empty   | Docker only, in a copy of the source code. Ready-made images from a release instead of building; see [upgrading.md](upgrading.md). |
 
 `NEXT_TELEMETRY_DISABLED`, `TURBO_TELEMETRY_DISABLED` and `CHECKPOINT_DISABLE` in `.env.example` keep the
 build tools' own usage reporting off. `TEST_DATABASE_URL` and `E2E_DATABASE_URL` are for developers; those

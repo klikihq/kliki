@@ -6,10 +6,11 @@ Read this first when continuing in a new session. The spec is `PROMPT.md`.
 
 Things only the owner can do. Nothing here blocks the build.
 
-- [ ] **v0.1: publish it.** Everything is prepared; these steps are yours, in this order: 1. Read `README.md`, `SECURITY.md` and `CODE_OF_CONDUCT.md`. Reports go through GitHub's private form,
-      so no email address is published. Add one if you want. 2. Decide whether `PROMPT.md` (names other products), this file and its history may be public. 3. Finish the trademark check of the name, or rename first (`docs/brand.md`). 4. Make the repository public, then switch on Settings → Security → **Private vulnerability
-      reporting**. GitHub offers it for public repositories only, and both documents rely on it. 5. Push the tag `v0.1.0`. The Release workflow uploads the images and drafts the release. Read and
-      publish it, and set the two container packages to public.
+- [ ] **Publish the first release, 0.2.0.** It replaces the 0.1.0 draft, which has no installer and must never
+      be published. The steps are in `CONTRIBUTING.md`, "Making a release". Once only: delete the 0.1.0 draft,
+      switch on private vulnerability reporting (Settings → Security), and make the two container packages
+      public after the first push of images. On kliki.in, send `/install.sh` and `/docker-compose.yml` to the
+      latest release.
 - [ ] **Try the recorder in your own Chrome (and Edge).** Load it as described in `docs/extension.md`.
       Automated tests can't click Chrome's own permission windows or the toolbar button, so please check:
       Connect, the "other sites and new tabs" permission question, and the Alt+Shift+S shortcut.
@@ -425,3 +426,36 @@ computer and at 320 pixels.
 - Comments appear when the page is opened or looked at again, not live. That is Phase 5.
 - Views of showcases, hubs and routing pages themselves aren't counted.
 - Tested in Chromium only, with a pretend microphone. Safari and Firefox, and a real microphone, were not tried.
+
+## Installer — done 2026-12-24, not published
+
+`curl -fsSL https://kliki.in/install.sh | bash` installs and updates Kliki from ready-made images. Everything
+for it is in `docker/release/`; `docs/self-hosting.md` describes it.
+
+### Decisions
+
+- **The setup file names its exact version.** There is no `latest` image. The images are uploaded before the
+  draft is published, but nobody gets them by default until then, because the installer fetches the file from
+  the latest published release. `pnpm check:release` compares the version.
+- **Its own project name, `kliki-app`.** `kliki` is what Docker calls the development database's project, and
+  `demos-server` is an installation from the source code. Neither is touched.
+- **Secrets are in `.env`**, not in a volume, so one file and one folder are what people have to keep.
+- **`backup.sh` and `restore.sh` come out of the image**, so they fit the version. They use the same
+  `docker/data.sh` as `scripts/`, so a backup from a source installation can be restored and that is the way to
+  move over. Restoring keeps this computer's address, port and database password.
+- An update downloads everything before it changes anything.
+
+### Checked on 2026-12-24
+
+- `scripts/test-install.sh`, also in CI: install, administrator, pictures, update, failed update, recreated
+  containers, backup, deletion, restore, "Record with AI" with its closed-off browser, and each failure with its
+  message. Run with bash 3.2.
+- Moving over from a 0.1.0 source installation: same account, demo, pictures and sign-in secret.
+- `scripts/test-restore.sh` still passes, and ShellCheck finds nothing.
+
+### Not verified
+
+- The real addresses: nothing is published, so the files came from a local web server and the images were built
+  here. `KLIKI_VERSION` fetches from GitHub and couldn't be tried. Nor could the changed release workflow.
+- A real Mac, WSL, and arm64. The bash is as old as on macOS, but its other commands differ a little.
+- Coolify. The guide says so.

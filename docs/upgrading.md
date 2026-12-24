@@ -1,12 +1,21 @@
 # Upgrading
 
 1. Read the [changelog](../CHANGELOG.md) from your version up to the new one. Look for **Action needed**.
-2. [Make a backup](backup.md): `scripts/backup.sh`.
-3. Get the new version and restart:
+2. [Make a backup](backup.md): `~/kliki/backup.sh`, or `scripts/backup.sh` in a copy of the source code.
+3. Get the new version and restart.
+
+   Installed with `install.sh`: run it again. It keeps `.env` and all data. If a download fails, the version you
+   have keeps running.
+
+   ```sh
+   curl -fsSL https://kliki.in/install.sh | bash
+   ```
+
+   In a copy of the source code:
 
    ```sh
    git fetch --tags
-   git checkout v0.1.0        # the version you want
+   git checkout v0.2.0        # the version you want
    docker compose up -d --build
    ```
 
@@ -21,17 +30,22 @@ Database updates can't be undone, so an older version may not work with a newer 
 backup you made in step 2:
 
 ```sh
-git checkout v0.1.0          # the version you had
+# Installed with install.sh
+curl -fsSL https://kliki.in/install.sh | KLIKI_VERSION=0.2.0 bash     # the version you had
+~/kliki/restore.sh ~/kliki/backups/<your file>.tar
+
+# In a copy of the source code
+git checkout v0.2.0          # the version you had
 docker compose up -d --build
 scripts/restore.sh backups/<your file>.tar
 ```
 
-Between checking out the old version and restoring, the app may not start. That's expected; the restore
-works anyway.
+Before the restore, the older app may not start with the newer database. That's expected; the restore works
+anyway.
 
 ## Ready-made images
 
-Instead of building the app yourself, you can use the images of a release. Its notes list images for amd64 and arm64. Put
+`install.sh` does this for you. In a copy of the source code, instead of building the app yourself, you can use the images of a release. Its notes list images for amd64 and arm64. Put
 those two lines in `.env`, then use this instead of `--build`:
 
 ```sh
