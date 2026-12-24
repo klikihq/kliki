@@ -13,10 +13,14 @@ import {
   extractDemoFileJson,
   jsonForScript,
   readDemoFile,
+  imageAssetIds,
+  voiceAssetIds,
   type DemoFile,
+  type FileAudio,
   type FileImage,
+  type Target,
 } from '@kliki/schema';
-import { readAssetBytes, storeImportedImage } from './assets';
+import { readAssetBytes, storeAudio, storeImportedImage } from './assets';
 import { audit } from './audit';
 import { createDemoFromContent, getDraft } from './demos';
 import { escapeHtml } from './html';
@@ -56,6 +60,26 @@ async function fileImages(workspaceId: string, ids: string[]): Promise<Record<st
   return out;
 }
 
+async function fileAudio(
+  workspaceId: string,
+  content: DemoContent,
+): Promise<Record<string, FileAudio>> {
+  const seconds = new Map(
+    content.steps.flatMap((s) => (s.voice ? [[s.voice.assetId, s.voice.seconds]] : [])),
+  );
+  const assets = await db.asset.findMany({
+    where: { workspaceId, kind: 'audio', id: { in: voiceAssetIds(content) } },
+  });
+  const out: Record<string, FileAudio> = {};
+  for (const asset of assets)
+    out[asset.id] = {
+      type: 'audio/wav',
+      seconds: seconds.get(asset.id)!,
+      data: (await readAssetBytes(asset.key)).toString('base64'),
+    };
+  return out;
+}
+
 const sha256 = (text: string) => `'sha256-${createHash('sha256').update(text).digest('base64')}'`;
 
 /** Builds the exported page: plays with no network access and can be imported again. */
@@ -70,10 +94,19 @@ export function standaloneHtml(file: DemoFile): string {
   const logo = file.theme.logo
     ? { src: 'ref:logo', width: file.theme.logo.width, height: file.theme.logo.height }
     : null;
-  const data = toPlayerData(file.demo, { ...file.theme, logoAssetId: null }, images, logo, 'file');
+  const data = toPlayerData(
+    file.demo,
+    { ...file.theme, logoAssetId: null },
+    images,
+    logo,
+    'file',
+    {},
+    new Map(Object.keys(file.audio).map((id) => [id, `ref:${id}`])),
+  );
   const csp = [
     "default-src 'none'",
     'img-src data:',
+    ...(Object.keys(file.audio).length ? ['media-src data:'] : []),
     `style-src ${sha256(playerCss)}`,
     `script-src '${playerScriptHash}'`,
     "base-uri 'none'",
@@ -81,7 +114,7 @@ export function standaloneHtml(file: DemoFile): string {
   ].join('; ');
   const title = file.demo.title || brand.name;
   return `<!doctype html>
-<html lang="en">
+<html lang="${escapeHtml(file.demo.language)}">
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="${csp}">
@@ -107,12 +140,12 @@ export function standaloneHtml(file: DemoFile): string {
 export async function exportDemo(actorId: string, demoId: string) {
   const { demo, content } = await getDraft(actorId, demoId);
   const theme = await themeFor(demo.workspaceId);
-  const images = await fileImages(
-    demo.workspaceId,
-    content.steps.map((s) => s.assetId),
-  );
-  for (const step of content.steps)
-    if (!images[step.assetId]) throw new Error('An image of this demo is missing.');
+  const ids = imageAssetIds(content);
+  const images = await fileImages(demo.workspaceId, ids);
+  if (ids.some((id) => !images[id])) throw new Error('An image of this demo is missing.');
+  const audio = await fileAudio(demo.workspaceId, content);
+  if (voiceAssetIds(content).some((id) => !audio[id]))
+    throw new Error('A recording of this demo is missing.');
   const logo = theme.logoAssetId
     ? ((await fileImages(demo.workspaceId, [theme.logoAssetId]))[theme.logoAssetId] ?? null)
     : null;
@@ -124,6 +157,7 @@ export async function exportDemo(actorId: string, demoId: string) {
     demo: content,
     theme: { ...themeValues, logo },
     images,
+    audio,
   };
   await audit(db, {
     action: 'demo.export',
@@ -155,16 +189,33 @@ export async function importDemo(actorId: string, workspaceId: string, html: str
   await requireAccess(workspaceId, actorId, 'demos.edit');
   const file = readDemoFile(extractDemoFileJson(html));
   const ids = new Map<string, string>();
-  for (const step of file.demo.steps) {
-    if (ids.has(step.assetId)) continue;
-    const image = file.images[step.assetId];
+  for (const id of imageAssetIds(file.demo)) {
+    if (ids.has(id)) continue;
+    const image = file.images[id];
     if (!image) throw new DemoFileError('invalid');
     const asset = await storeImportedImage(actorId, workspaceId, Buffer.from(image.data, 'base64'));
-    ids.set(step.assetId, asset.id);
+    ids.set(id, asset.id);
   }
+  const recordings = new Map<string, { assetId: string; seconds: number }>();
+  for (const id of voiceAssetIds(file.demo)) {
+    if (recordings.has(id)) continue;
+    const audio = file.audio[id];
+    if (!audio) throw new DemoFileError('invalid');
+    const stored = await storeAudio(actorId, workspaceId, Buffer.from(audio.data, 'base64'));
+    recordings.set(id, { assetId: stored.id, seconds: stored.seconds });
+  }
+  // Demos have other addresses here. The editor asks for a new choice before publishing.
+  const target = (t: Target | null): Target | null =>
+    t?.to === 'demo' ? { to: 'demo', demo: '' } : t;
   const content = DemoContent.parse({
     ...file.demo,
-    steps: file.demo.steps.map((s) => ({ ...s, assetId: ids.get(s.assetId)! })),
+    steps: file.demo.steps.map((s) => ({
+      ...s,
+      assetId: s.assetId ? ids.get(s.assetId)! : null,
+      voice: s.voice ? { ...s.voice, ...recordings.get(s.voice.assetId)! } : null,
+      next: target(s.next),
+      choices: s.choices.map((c) => ({ ...c, target: target(c.target) })),
+    })),
   });
   return createDemoFromContent(actorId, workspaceId, content);
 }

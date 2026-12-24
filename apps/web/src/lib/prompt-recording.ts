@@ -686,7 +686,10 @@ export async function compareRun(actorId: string, runId: string) {
     run.workspaceId,
     [
       ...new Set(
-        steps.flatMap(({ step, fresh }) => [step.assetId, ...(fresh ? [fresh.assetId] : [])]),
+        steps.flatMap(({ step, fresh }) => [
+          ...(step.assetId ? [step.assetId] : []),
+          ...(fresh ? [fresh.assetId] : []),
+        ]),
       ),
     ],
     EDITOR_LINK_SECONDS,
@@ -701,8 +704,8 @@ export async function compareRun(actorId: string, runId: string) {
     steps: steps.map(({ step, index, fresh, edited }) => ({
       id: step.id,
       number: index + 1,
-      caption: step.caption,
-      before: src(step.assetId),
+      caption: step.heading || step.caption,
+      before: step.assetId ? src(step.assetId) : null,
       after: fresh && src(fresh.assetId),
       /** The picture was blurred or replaced after recording. The new one wouldn't have that. */
       edited,

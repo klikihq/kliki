@@ -11,16 +11,21 @@ import { track } from './track';
 import { PLAYER_DATA_ID, PLAYER_ROOT_ID, type PlayerData, type PlayerImage } from './types';
 
 const FILE_DATA_ID = 'demo-file';
-type FileImages = Record<string, { type: string; data: string }>;
+type Files = Record<string, { type: string; data: string }>;
 
 function resolveRefs(data: PlayerData): PlayerData {
   const source = document.getElementById(FILE_DATA_ID);
   if (!source) return data;
   const file = JSON.parse(source.textContent || '{}') as {
-    images?: FileImages;
+    images?: Files;
+    audio?: Files;
     theme?: { logo?: { type: string; data: string } | null };
   };
   const images = file.images || {};
+  const sound = (src: string) => {
+    const found = file.audio?.[src.slice(4)];
+    return found ? `data:${found.type};base64,${found.data}` : '';
+  };
   const resolve = (image: PlayerImage): PlayerImage => {
     if (!image.src.startsWith('ref:')) return image;
     const id = image.src.slice(4);
@@ -31,7 +36,11 @@ function resolveRefs(data: PlayerData): PlayerData {
   };
   return {
     ...data,
-    steps: data.steps.map((s) => ({ ...s, image: resolve(s.image) })),
+    steps: data.steps.map((s) => ({
+      ...s,
+      image: s.image && resolve(s.image),
+      voice: s.voice && { ...s.voice, src: sound(s.voice.src) },
+    })),
     theme: { ...data.theme, logo: data.theme.logo ? resolve(data.theme.logo) : null },
   };
 }

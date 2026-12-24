@@ -27,6 +27,10 @@ const step = (id: string) => ({
   hotspot: { x: 10, y: 10, w: 20, h: 10, style: null, side: 'auto' as const },
   buttonText: null,
   form: null,
+  heading: '',
+  next: null,
+  choices: [],
+  voice: null,
 });
 
 describe('demo content', () => {

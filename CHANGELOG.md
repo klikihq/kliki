@@ -5,7 +5,20 @@ you have to act on; they are marked **Action needed**.
 
 ## Unreleased
 
-Nothing yet.
+**Action needed when upgrading from source:** run `pnpm db:deploy`. The Docker image does this by itself.
+
+- **Branches.** The next button, the hotspot or up to six choices can lead to any step, the end, another demo
+  or a web address. A map shows every way through and points out steps nobody reaches and dead ends.
+- **Chapters.** Title screens with a text and a picture. Viewers can jump between them.
+- **Voiceover.** Record or choose a file for each step, with the words written out. Sound never starts by
+  itself.
+- **Translations.** Several languages per demo, edited side by side, marked when the original changes. Viewers
+  get their own language and can switch.
+- **Comments** on steps, for people who can edit the demo. They can be resolved.
+- **Pages.** A showcase lists demos in sections, and also works as a searchable demo hub inside your own app. A
+  routing page asks one to three questions and shows the demos that fit.
+- Results show which choices people made.
+- The demo file format is now version 3. Older files can still be imported.
 
 ## 0.1.0 (2026-12-24)
 

@@ -49,6 +49,13 @@ const nextConfig: NextConfig = {
     // Embeds set their own frame-ancestors policy (see app/embed); everything else refuses frames.
     return [
       { source: '/:path*', headers: securityHeaders },
+      // The editor records voiceover. Pages that visitors see never get the microphone.
+      {
+        source: '/:path((?!d/|embed/|p/).*)',
+        headers: [
+          { key: 'Permissions-Policy', value: 'camera=(), microphone=(self), geolocation=()' },
+        ],
+      },
       { source: '/:path((?!embed/).*)', headers: [{ key: 'X-Frame-Options', value: 'DENY' }] },
     ];
   },

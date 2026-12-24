@@ -6,8 +6,6 @@ import {
   Alert,
   Button,
   buttonVariants,
-  CheckIcon,
-  CopyIcon,
   Dialog,
   DialogContent,
   DownloadIcon,
@@ -16,9 +14,10 @@ import {
   Select,
 } from '@kliki/ui';
 import Link from 'next/link';
-import { useActionState, useId, useState } from 'react';
+import { useActionState, useState } from 'react';
 import { publishDemoAction, unpublishDemoAction, updateSharingAction } from '@/actions/demos';
 import { FormMessage, SubmitButton, useFieldError } from '@/components/form-bits';
+import { CopyField } from '@/components/copy-field';
 import { useT } from '@/components/i18n';
 import type { ActionState } from '@/lib/action-state';
 import { TrackedLinks } from './tracked-links';
@@ -53,62 +52,12 @@ type Props = {
   flush: () => Promise<boolean>;
   variables: Variable[];
   hasForms: boolean;
+  /** Things to check in the way through the demo. */
+  problems: number;
+  leadsToDemos: boolean;
+  onOpenMap: () => void;
   canDeletePeople: boolean;
 };
-
-export function CopyField({
-  label,
-  value,
-  multiline = false,
-}: {
-  label: string;
-  value: string;
-  multiline?: boolean;
-}) {
-  const t = useT();
-  const [copied, setCopied] = useState(false);
-  const id = useId();
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(value);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      (document.getElementById(id) as HTMLInputElement | HTMLTextAreaElement | null)?.select();
-    }
-  }
-  return (
-    <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-sm font-medium">
-        {label}
-      </label>
-      <div className="flex items-start gap-2">
-        {multiline ? (
-          <textarea
-            id={id}
-            readOnly
-            value={value}
-            rows={5}
-            onFocus={(e) => e.currentTarget.select()}
-            className="min-w-0 flex-1 rounded-lg border border-line bg-surface px-3 py-2 font-mono text-xs"
-          />
-        ) : (
-          <Input
-            id={id}
-            readOnly
-            value={value}
-            onFocus={(e) => e.currentTarget.select()}
-            className="min-w-0 flex-1 bg-surface"
-          />
-        )}
-        <Button variant="secondary" onClick={copy} aria-live="polite">
-          {copied ? <CheckIcon /> : <CopyIcon />}
-          {copied ? t('common.copied') : t('common.copyShort')}
-        </Button>
-      </div>
-    </div>
-  );
-}
 
 export function ShareDialog(props: Props) {
   const t = useT();
@@ -168,6 +117,14 @@ export function ShareDialog(props: Props) {
           {error ? <Alert tone="error">{t(error)}</Alert> : null}
           {message ? <Alert tone="success">{t(message)}</Alert> : null}
 
+          {props.canPublish && props.problems ? (
+            <Alert tone="info" className="flex flex-wrap items-center gap-3">
+              <span className="flex-1">{t('share.checkPath', { count: props.problems })}</span>
+              <Button variant="secondary" size="sm" onClick={props.onOpenMap}>
+                {t('share.openMap')}
+              </Button>
+            </Alert>
+          ) : null}
           {!props.canPublish ? (
             <p className="text-muted">{t('share.noPermission')}</p>
           ) : !published ? (
@@ -226,6 +183,9 @@ export function ShareDialog(props: Props) {
             <p className="text-sm text-muted">{t('share.downloadBody')}</p>
             {props.hasForms ? (
               <p className="text-sm text-muted">{t('share.downloadForms')}</p>
+            ) : null}
+            {props.leadsToDemos ? (
+              <p className="text-sm text-muted">{t('share.downloadLinks')}</p>
             ) : null}
             <div>
               <a

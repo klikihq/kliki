@@ -7,9 +7,10 @@
   different in each workspace. Someone with two devices, or who clears their browser, counts twice.
 - **Finished** is the share of views that reached the end screen.
 - **Average time** is the time the demo was on screen. It stops after a minute without any action.
+- **What people chose** counts each use of a choice. Someone who goes back can choose more than once.
 - **Reached** and **Ended here** are per view. Someone who goes back ends on the step they were on last.
 
-Not counted: previews; members of the workspace while signed in; known bots; automated browsers;
+Not counted: views of showcases, hubs and routing pages themselves; previews; members of the workspace while signed in; known bots; automated browsers;
 people whose browser sends Do Not Track or Global Privacy Control; and people who say no when asked.
 On another website, browsers usually hide your sign-in from the embedded demo, so your own views of an
 embed do count.
@@ -19,7 +20,7 @@ than a day stops reporting.
 
 ## What is stored
 
-For each visit: the time, the demo and version, steps seen, clicks, time on screen, kind of device,
+For each visit: the time, the demo and version, steps seen, choices, clicks, time on screen, kind of device,
 the host name of the referring site, and the tracked link. Never an IP address. Form answers are
 stored with the question as it was asked.
 

@@ -32,11 +32,12 @@ close the `<script>` element early. A normal JSON parser reads it unchanged.
 ```jsonc
 {
   "kind": "interactive-demo", // always this value
-  "version": 2, // format version, a whole number
+  "version": 3, // format version, a whole number
   "exportedAt": "2026-12-23T10:00:00.000Z", // ISO 8601 date and time
   "demo": {/* Demo */},
   "theme": {/* Theme */},
   "images": {/* asset id -> Image */},
+  "audio": {/* asset id -> Audio */},
 }
 ```
 
@@ -57,15 +58,40 @@ close the `<script>` element early. A normal JSON parser reads it unchanged.
 
 ### Step
 
-| Field        | Type              | Rules                                                           |
-| ------------ | ----------------- | --------------------------------------------------------------- |
-| `id`         | string            | 1 to 64 characters, unique within the demo.                     |
-| `kind`       | `"image"`         | The only kind so far.                                           |
-| `assetId`    | UUID              | Key into `images`. Several steps may use the same image.        |
-| `caption`    | string            | Plain text, up to 1000 characters. Line breaks are kept.        |
-| `hotspot`    | Hotspot or `null` | Where to click. `null`: the viewer uses the Next button.        |
-| `buttonText` | string or `null`  | Text of the Next button, up to 40. `null`: the default wording. |
-| `form`       | Form or `null`    | Questions shown with the step.                                  |
+| Field        | Type              | Rules                                                                     |
+| ------------ | ----------------- | ------------------------------------------------------------------------- |
+| `id`         | string            | 1 to 64 characters, unique within the demo.                               |
+| `kind`       | string            | `"image"` or `"chapter"` (a title screen).                                |
+| `assetId`    | UUID or `null`    | Key into `images`. Only a chapter may have `null`.                        |
+| `heading`    | string            | A chapter's title, up to 120 characters.                                  |
+| `next`       | Target or `null`  | Where the next button and the hotspot lead. `null`: the step below.       |
+| `choices`    | array             | Up to 6 of `{ "id", "text", "target" }`, instead of the next button.      |
+| `voice`      | object or `null`  | `{ "assetId", "seconds", "text" }`: a key into `audio`, and what is said. |
+| `caption`    | string            | Plain text, up to 1000 characters. Line breaks are kept.                  |
+| `hotspot`    | Hotspot or `null` | Where to click. `null`: the viewer uses the Next button.                  |
+| `buttonText` | string or `null`  | Text of the Next button, up to 40. `null`: the default wording.           |
+| `form`       | Form or `null`    | Questions shown with the step.                                            |
+
+### Target
+
+Where a button leads. One of:
+
+- `{ "to": "step", "step": "<step id>" }`
+- `{ "to": "end" }`: the end screen
+- `{ "to": "demo", "demo": "<public id>" }`: another demo on the same server. In an exported page it plays as
+  the end screen. An importer can't know the other demo, so it empties the id and the editor asks for a new one.
+- `{ "to": "url", "url": "https://…" }`: see [Links](#links)
+
+### Translations
+
+`language` is the code of the original language, such as `"en"`. `translations` is an array of
+`{ "lang", "texts" }`, one per language, up to 20. `texts` maps the name of a text to
+`{ "text", "from" }`. `from` is a fingerprint of the original it was made from, to notice changes later.
+
+Names: `title`, `s.<step>.heading`, `.caption`, `.button`, `.voice`, `s.<step>.c.<choice>`,
+`s.<step>.f.title`, `.f.submit`, `.f.<field>`, `.f.<field>.<option number from 0>`, the same with `end.` for
+the end screen (`end.message`, `end.button`, `end.f.…`), and `ui.next`, `ui.back`, `ui.restart`, `ui.endTitle`,
+`ui.send`, `ui.skip` for the player's own buttons. A missing one is shown in the original language.
 
 ### Form
 
@@ -127,6 +153,11 @@ in the file.
 
 Every `assetId` used by a step must be in `images`. Exports use images at most 2400 pixels wide.
 
+### Audio
+
+`audio` maps an id to `{ "type": "audio/wav", "seconds", "data" }`, with `data` in base64. Always 16-bit mono
+PCM at up to 24,000 samples per second, at most 2 minutes. Every `voice.assetId` must be in it.
+
 ### Links
 
 Links must be `https://`. While developing, `http://localhost`, `http://127.0.0.1` and
@@ -135,7 +166,7 @@ user name or password in them are refused.
 
 ## Versions and migrations
 
-`version` changes whenever the shape above changes, even by one field. Version 2 is the
+`version` changes whenever the shape above changes, even by one field. Version 3 is the
 current one.
 
 - A reader upgrades an older file one version at a time, using the migrations in
@@ -146,6 +177,8 @@ current one.
 
 ### Changes
 
+- **3** (December 2026): added chapters, `heading`, `next`, `choices` and `voice` on steps, `language`,
+  `translations` and `audio`. A version 2 file has none of them.
 - **2** (December 2026): added `form` on steps, `end.form` and `variables`. A version 1 file has none
   of them.
 - **1** (December 2026): first version.
@@ -158,7 +191,7 @@ Importing treats the file as data. The importer:
    file is run, and the rest of the page is ignored;
 2. upgrades and checks it against the rules above, refusing anything that doesn't match;
 3. decodes each image and checks its real type and size, then re-encodes it, so only clean pixels
-   are kept;
+   are kept. Recordings are measured and get a new header, so only the sound is kept;
 4. creates a new draft demo in the chosen workspace, with new ids for the demo and its images.
    Nothing already there is changed.
 

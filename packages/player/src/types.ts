@@ -14,6 +14,11 @@ export type PlayerImage = {
   height: number;
 };
 
+export type PlayerVoice = { src: string; seconds: number; text: string };
+
+/** One of the languages of a demo. The first in the list is the original. */
+export type PlayerLanguage = { code: string; name: string; texts: Record<string, string> };
+
 export type FormProblem = 'required' | 'email' | 'phone' | 'choice' | 'tooLong';
 export type FormResult = { ok: boolean; problems?: Record<string, FormProblem> | undefined };
 
@@ -27,13 +32,29 @@ export type PlayerForm = {
     label: string;
     required: boolean;
     options: string[];
+    /** What is sent for each option, when they are translated. */
+    values?: string[];
     variable: string | null;
   }[];
 };
 
+/** Where a button or hotspot leads. The server turns other demos into addresses. */
+export type PlayerTarget =
+  | { to: 'step'; step: string }
+  | { to: 'end' }
+  /** `here`: another demo of this server, opened in the same place. */
+  | { to: 'url'; url: string; here?: boolean };
+
 export type PlayerStep = {
   id: string;
-  image: PlayerImage;
+  /** A chapter is a title screen, with or without a picture. */
+  kind?: 'image' | 'chapter';
+  image: PlayerImage | null;
+  heading?: string;
+  /** null or absent = the step below. */
+  next?: PlayerTarget | null;
+  /** Shown instead of the next button. */
+  choices?: { id: string; text: string; target: PlayerTarget | null }[];
   caption: string;
   hotspot: {
     x: number;
@@ -45,6 +66,7 @@ export type PlayerStep = {
   } | null;
   buttonText: string | null;
   form?: PlayerForm | null;
+  voice?: PlayerVoice | null;
 };
 
 export type PlayerTheme = {
@@ -70,6 +92,14 @@ export type PlayerLabels = {
   retry: string;
   /** Screen reader name for a step without a caption. */
   untitledStep: string;
+  chapters: string;
+  soundOn: string;
+  soundOff: string;
+  captionsOn: string;
+  captionsOff: string;
+  /** Name of the words of a recording. */
+  spoken: string;
+  language: string;
   /** "{text} (opens in a new tab)" */
   newTab: string;
   form: string;
@@ -97,7 +127,11 @@ export type TrackSettings = { url: string; formUrl: string; token: string; ask: 
 
 /** What the page around the player may listen to. */
 export type PlayerHooks = {
-  event?(type: 'step_seen' | 'step_completed' | 'button_clicked' | 'finished', step?: string): void;
+  event?(
+    type: 'step_seen' | 'step_completed' | 'choice_made' | 'button_clicked' | 'finished',
+    step?: string,
+    choice?: string,
+  ): void;
   submit?(place: string, answers: Record<string, string | boolean>): Promise<FormResult>;
 };
 
@@ -112,6 +146,8 @@ export type PlayerData = {
   /** Values for {{name}} in texts. Forms can change them while playing. */
   variables?: Record<string, string>;
   track?: TrackSettings;
+  /** Only when there is more than one. */
+  languages?: PlayerLanguage[];
   settings: { autoplay: boolean; autoplaySeconds: number };
   theme: PlayerTheme;
   labels: PlayerLabels;

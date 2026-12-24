@@ -175,6 +175,7 @@ describe('results', () => {
     expect(r).toEqual({
       views: 4,
       visitors: 3,
+      choices: [],
       finished: 1,
       completionRate: 0.25,
       averageSeconds: 20,

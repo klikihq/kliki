@@ -6,6 +6,8 @@
  *   Pop-up:  <button data-demo-popup="https://YOUR-SERVER/embed/ID">See how</button>
  *   Button:  <div data-demo-button="https://YOUR-SERVER/embed/ID" data-label="Watch the demo"></div>
  *
+ * The address of a showcase (…/embed/p/ID) works in all three as well, as a demo hub.
+ *
  * Only demos from the server the script came from are opened. Styles are set
  * through element.style, so a strict content security policy on the host page
  * doesn't break it.
@@ -35,6 +37,9 @@ type Style = Partial<Record<keyof CSSStyleDeclaration, string>>;
     }
   }
 
+  /** A page with several demos scrolls by itself, so it gets a fixed, larger size. */
+  const isHub = (src: string) => new URL(src).pathname.startsWith('/embed/p/');
+
   function frame(src: string, title: string): HTMLIFrameElement {
     const iframe = document.createElement('iframe');
     iframe.src = src;
@@ -45,7 +50,7 @@ type Style = Partial<Record<keyof CSSStyleDeclaration, string>>;
     style(iframe, {
       display: 'block',
       width: '100%',
-      height: '480px',
+      height: isHub(src) ? '80vh' : '480px',
       border: '0',
       colorScheme: 'normal',
     });

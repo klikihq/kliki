@@ -6,7 +6,9 @@
  *                  autoplay, autoplaySeconds, version,
  *                  endForm (plain object or null), variables (plain object: name -> fallback)
  *   steps: Y.Map   step id -> Y.Map { id, order, kind, assetId, caption (Y.Text),
- *                                     hotspot, form (plain objects or null), buttonText }
+ *                                     hotspot, form (plain objects or null), buttonText,
+ *                                     heading (Y.Text), next, choices, voice (plain objects) }
+ *   translations: Y.Map "<lang>" -> true, "<lang>|<text key>" -> { text, from }
  *
  * Steps are keyed by id and sorted by `order` (see ./order.ts), so moving one
  * never recreates it. Text that people type is Y.Text, so it merges letter by
@@ -21,7 +23,18 @@ import {
   defaultSettings,
   FORM_LIMITS,
   isAllowedLink,
+  fingerprint,
+  plainStep,
+  playerWords,
+  textFields,
+  TRANSLATION_LIMITS,
   usedVariables,
+  type Choice,
+  type DemoLanguage,
+  type Target,
+  type TextField,
+  type Translation,
+  type Voice,
   type DemoForm,
   type DemoSettings,
   type Hotspot,
@@ -39,6 +52,11 @@ type StepMap = Y.Map<unknown>;
 
 export function metaMap(doc: Y.Doc): Y.Map<unknown> {
   return doc.getMap('meta');
+}
+
+/** Flat, so two people translating different texts never overwrite each other. */
+function translationsMap(doc: Y.Doc): Y.Map<unknown> {
+  return doc.getMap('translations');
 }
 
 export function stepsMap(doc: Y.Doc): Y.Map<StepMap> {
@@ -66,6 +84,11 @@ export function captionText(doc: Y.Doc, stepId: string): Y.Text | null {
   return step ? textIn(step, 'caption') : null;
 }
 
+export function headingText(doc: Y.Doc, stepId: string): Y.Text | null {
+  const step = stepsMap(doc).get(stepId);
+  return step ? textIn(step, 'heading') : null;
+}
+
 /** Creates the top-level structure. Call once, when the demo is created. */
 export function initDemoDoc(
   doc: Y.Doc,
@@ -86,6 +109,8 @@ export function initDemoDoc(
     );
     meta.set('endForm', content?.end.form ?? null);
     meta.set('variables', fallbacksOf(content));
+    meta.set('language', content?.language ?? 'en');
+    writeTranslations(doc, content?.translations ?? []);
     if (content?.steps.length) insertSteps(doc, content.steps, null, null, newId, true);
   });
 }
@@ -97,15 +122,21 @@ export type DraftStep = Step & { order: string };
 
 function readStep(map: StepMap): DraftStep {
   const caption = map.get('caption');
+  const heading = map.get('heading');
+  const assetId = map.get('assetId');
   return {
     id: String(map.get('id')),
     order: String(map.get('order')),
-    kind: 'image',
-    assetId: String(map.get('assetId')),
+    kind: map.get('kind') === 'chapter' ? 'chapter' : 'image',
+    assetId: typeof assetId === 'string' ? assetId : null,
+    heading: heading instanceof Y.Text ? heading.toString() : '',
     caption: caption instanceof Y.Text ? caption.toString() : '',
     hotspot: (map.get('hotspot') as Hotspot | null | undefined) ?? null,
     buttonText: (map.get('buttonText') as string | null | undefined) ?? null,
     form: (map.get('form') as DemoForm | null | undefined) ?? null,
+    next: (map.get('next') as Target | null | undefined) ?? null,
+    choices: (map.get('choices') as Choice[] | undefined) ?? [],
+    voice: (map.get('voice') as Voice | null | undefined) ?? null,
   };
 }
 
@@ -148,7 +179,7 @@ export function readDemo(doc: Y.Doc): DemoContent {
   const title = meta.get('title');
   const message = meta.get('endMessage');
   const fallbacks = (meta.get('variables') as Record<string, string> | undefined) ?? {};
-  const content = {
+  const base = {
     title: title instanceof Y.Text ? title.toString() : '',
     steps: readSteps(doc).map(({ order: _order, ...step }) => step),
     end: {
@@ -161,13 +192,87 @@ export function readDemo(doc: Y.Doc): DemoContent {
     },
     settings: readSettings(doc),
   };
+  const content = { ...base, translations: readTranslations(doc, base) };
   return {
     ...content,
+    language: readLanguage(doc),
     variables: usedVariables(content).map((name) => ({
       name,
       fallback: String(fallbacks[name] ?? ''),
     })),
   };
+}
+
+export function readLanguage(doc: Y.Doc): string {
+  return String(metaMap(doc).get('language') ?? 'en');
+}
+
+/**
+ * The translations of texts that are still there. Those of deleted steps stay
+ * in the document, so undoing the deletion brings them back too.
+ */
+function readTranslations(
+  doc: Y.Doc,
+  content: Pick<DemoContent, 'title' | 'steps' | 'end'>,
+): DemoLanguage[] {
+  const map = translationsMap(doc);
+  const codes = [...map.keys()].filter((key) => !key.includes('|')).sort();
+  if (!codes.length) return [];
+  const keys = [...textFields(content).map((f) => f.key), ...playerWords.map((w) => `ui.${w}`)];
+  return codes.map((lang) => ({
+    lang,
+    texts: Object.fromEntries(
+      keys.flatMap((key) => {
+        const found = map.get(`${lang}|${key}`) as Translation | undefined;
+        return found?.text.trim() ? [[key, found]] : [];
+      }),
+    ),
+  }));
+}
+
+function writeTranslations(doc: Y.Doc, list: DemoLanguage[]) {
+  const map = translationsMap(doc);
+  for (const { lang, texts } of list) {
+    map.set(lang, true);
+    for (const [key, value] of Object.entries(texts)) map.set(`${lang}|${key}`, value);
+  }
+}
+
+export function setLanguage(doc: Y.Doc, lang: string): void {
+  doc.transact(() => {
+    metaMap(doc).set('language', lang);
+    removeLanguage(doc, lang);
+  });
+}
+
+export function addLanguage(doc: Y.Doc, lang: string): void {
+  doc.transact(() => translationsMap(doc).set(lang, true));
+}
+
+export function removeLanguage(doc: Y.Doc, lang: string): void {
+  doc.transact(() => {
+    const map = translationsMap(doc);
+    for (const key of [...map.keys()])
+      if (key === lang || key.startsWith(`${lang}|`)) map.delete(key);
+  });
+}
+
+/** Stores a translation together with a fingerprint of the original it belongs to. */
+export function setTranslation(
+  doc: Y.Doc,
+  lang: string,
+  field: Pick<TextField, 'key' | 'text'>,
+  text: string,
+): void {
+  doc.transact(() => {
+    const key = `${lang}|${field.key}`;
+    if (text)
+      translationsMap(doc).set(key, {
+        text: text.slice(0, TRANSLATION_LIMITS.text),
+        from: fingerprint(field.text),
+      });
+    else translationsMap(doc).delete(key);
+  });
 }
 
 export function readEndForm(doc: Y.Doc): DemoForm | null {
@@ -182,7 +287,12 @@ export function readValidDemo(doc: Y.Doc): DemoContent | null {
 
 export function docAssetIds(doc: Y.Doc): string[] {
   const ids = new Set<string>();
-  stepsMap(doc).forEach((map) => ids.add(String(map.get('assetId'))));
+  stepsMap(doc).forEach((map) => {
+    const id = map.get('assetId');
+    if (typeof id === 'string') ids.add(id);
+    const voice = map.get('voice') as Voice | null | undefined;
+    if (voice) ids.add(voice.assetId);
+  });
   return [...ids];
 }
 
@@ -190,8 +300,7 @@ export function docAssetIds(doc: Y.Doc): string[] {
 // Changes
 // ---------------------------------------------------------------------------
 
-export type NewStep = Pick<Step, 'assetId'> &
-  Partial<Pick<Step, 'caption' | 'hotspot' | 'buttonText' | 'form'>>;
+export type NewStep = Pick<Step, 'assetId'> & Partial<Omit<Step, 'id' | 'assetId'>>;
 
 function randomId(): string {
   return globalThis.crypto.randomUUID();
@@ -224,12 +333,16 @@ function insertSteps(
       new Y.Map<unknown>([
         ['id', id],
         ['order', keys[i]],
-        ['kind', 'image'],
+        ['kind', step.kind ?? 'image'],
         ['assetId', step.assetId],
+        ['heading', new Y.Text((step.heading ?? '').slice(0, DEMO_LIMITS.heading))],
         ['caption', new Y.Text((step.caption ?? '').slice(0, DEMO_LIMITS.caption))],
         ['hotspot', step.hotspot ? clampHotspot(step.hotspot) : null],
         ['buttonText', step.buttonText ?? null],
         ['form', step.form ?? null],
+        ['next', step.next ?? null],
+        ['choices', step.choices ?? []],
+        ['voice', step.voice ?? null],
       ]),
     );
     return id;
@@ -291,18 +404,7 @@ export function duplicateSteps(
   const selected = new Set(ids);
   const copies = readSteps(doc).filter((s) => selected.has(s.id));
   if (!copies.length) return [];
-  return addSteps(
-    doc,
-    copies.map(({ assetId, caption, hotspot, buttonText, form }) => ({
-      assetId,
-      caption,
-      hotspot,
-      buttonText,
-      form,
-    })),
-    copies.at(-1)!.id,
-    newId,
-  );
+  return addCopies(doc, copies, copies.at(-1)!.id, newId);
 }
 
 /** Pastes steps copied from this or another demo in the same workspace. */
@@ -312,18 +414,49 @@ export function pasteSteps(
   afterId: string | null | 'end',
   newId: () => string = randomId,
 ): string[] {
-  return addSteps(
-    doc,
-    steps.map(({ assetId, caption, hotspot, buttonText, form }) => ({
-      assetId,
-      caption,
-      hotspot,
-      buttonText,
-      form,
-    })),
-    afterId,
-    newId,
-  );
+  return addCopies(doc, steps, afterId, newId);
+}
+
+/** Changes the steps that targets point at. Undefined = that step isn't here: go on as usual. */
+function retarget(step: NewStep, to: (id: string) => string | undefined): NewStep {
+  const change = (target: Target | null | undefined): Target | null => {
+    if (target?.to !== 'step') return target ?? null;
+    const id = to(target.step);
+    return id === undefined ? null : { to: 'step', step: id };
+  };
+  return {
+    ...step,
+    next: change(step.next),
+    choices: (step.choices ?? []).map((c) => ({ ...c, target: change(c.target) })),
+  };
+}
+
+/** Copies lead to each other where the originals did. */
+function addCopies(
+  doc: Y.Doc,
+  steps: Step[],
+  afterId: string | null | 'end',
+  newId: () => string,
+): string[] {
+  const ids = new Map(steps.map((s) => [s.id, newId()]));
+  const here = stepsMap(doc);
+  const to = (id: string) => ids.get(id) ?? (here.has(id) ? id : undefined);
+  const queue = steps.map((s) => ids.get(s.id)!);
+  return doc.transact(() => {
+    // Copies made in the same demo keep their translations.
+    const map = translationsMap(doc);
+    for (const [key, value] of [...map.entries()]) {
+      const [, lang, id, rest] = /^([^|]+)\|s\.([^.]+)\.(.+)$/.exec(key) ?? [];
+      const copy = id && here.has(id) ? ids.get(id) : undefined;
+      if (copy) map.set(`${lang}|s.${copy}.${rest}`, value);
+    }
+    return addSteps(
+      doc,
+      steps.map((s) => retarget(s, to)),
+      afterId,
+      () => queue.shift()!,
+    );
+  });
 }
 
 export function deleteSteps(doc: Y.Doc, ids: string[]): void {
@@ -356,8 +489,32 @@ export function setHotspot(doc: Y.Doc, stepId: string, hotspot: Hotspot | null):
   );
 }
 
-/** Swaps a step's picture and leaves everything else as it is. */
-export function setStepImage(doc: Y.Doc, stepId: string, assetId: string): void {
+/** Where the next button and the hotspot lead. null = the step below. */
+export function setNext(doc: Y.Doc, stepId: string, target: Target | null): void {
+  doc.transact(() => stepsMap(doc).get(stepId)?.set('next', target));
+}
+
+export function setChoices(doc: Y.Doc, stepId: string, choices: Choice[]): void {
+  doc.transact(() =>
+    stepsMap(doc).get(stepId)?.set('choices', choices.slice(0, DEMO_LIMITS.choices)),
+  );
+}
+
+export function setVoice(doc: Y.Doc, stepId: string, voice: Voice | null): void {
+  doc.transact(() => stepsMap(doc).get(stepId)?.set('voice', voice));
+}
+
+/** Adds a title screen that opens a chapter. */
+export function addChapter(
+  doc: Y.Doc,
+  afterId: string | null | 'end',
+  newId: () => string = randomId,
+): string {
+  return addSteps(doc, [{ ...plainStep, kind: 'chapter', assetId: null }], afterId, newId)[0]!;
+}
+
+/** Swaps a step's picture and leaves everything else as it is. Only a chapter can be without. */
+export function setStepImage(doc: Y.Doc, stepId: string, assetId: string | null): void {
   doc.transact(() => stepsMap(doc).get(stepId)?.set('assetId', assetId));
 }
 
@@ -447,7 +604,29 @@ export function replaceContent(
     const keep = new Set(content.steps.map((s) => s.id));
     for (const id of [...map.keys()]) if (!keep.has(id)) map.delete(id);
     const keys = keysBetween(null, null, content.steps.length);
-    content.steps.forEach((step, i) => {
+    // A step whose picture changed becomes a new one; ways that led to it follow.
+    const ids = new Map(
+      content.steps.map((step) => {
+        const existing = map.get(step.id);
+        return [step.id, existing && existing.get('assetId') !== step.assetId ? newId() : step.id];
+      }),
+    );
+    metaMap(doc).set('language', content.language);
+    translationsMap(doc).clear();
+    writeTranslations(
+      doc,
+      content.translations.map(({ lang, texts }) => ({
+        lang,
+        texts: Object.fromEntries(
+          Object.entries(texts).map(([key, value]) => {
+            const [, id, rest] = /^s\.([^.]+)\.(.+)$/.exec(key) ?? [];
+            return [id ? `s.${ids.get(id) ?? id}.${rest}` : key, value];
+          }),
+        ),
+      })),
+    );
+    content.steps.forEach((original, i) => {
+      const step = { ...original, ...retarget(original, (id) => ids.get(id)) } as Step;
       const existing = map.get(step.id);
       if (existing && existing.get('assetId') === step.assetId) {
         existing.set('order', keys[i]);
@@ -455,9 +634,14 @@ export function replaceContent(
         existing.set('hotspot', step.hotspot);
         existing.set('buttonText', step.buttonText);
         existing.set('form', step.form);
+        existing.set('kind', step.kind);
+        updateText(textIn(existing, 'heading'), step.heading);
+        existing.set('next', step.next);
+        existing.set('choices', step.choices);
+        existing.set('voice', step.voice);
       } else {
         if (existing) map.delete(step.id);
-        const id = existing ? newId() : step.id;
+        const id = ids.get(step.id)!;
         insertSteps(doc, [{ ...step, id } as NewStep & { id: string }], null, null, () => id, true);
         map.get(id)?.set('order', keys[i]);
       }
@@ -485,7 +669,9 @@ export function encodeNewDemo(content: DemoContent, newId: () => string = random
 
 /** Undo for one person's own changes only (remote changes use another origin). */
 export function createUndoManager(doc: Y.Doc): Y.UndoManager {
-  return new Y.UndoManager([metaMap(doc), stepsMap(doc)], { captureTimeout: 400 });
+  return new Y.UndoManager([metaMap(doc), stepsMap(doc), translationsMap(doc)], {
+    captureTimeout: 400,
+  });
 }
 
 export const REMOTE = 'remote';

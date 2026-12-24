@@ -2,6 +2,7 @@ import 'server-only';
 import { db, type Prisma } from '@kliki/db';
 import { newKey } from '@kliki/storage';
 import { audit } from './audit';
+import { processAudio } from './audio';
 import {
   processImage,
   processLogo,
@@ -96,6 +97,62 @@ export async function storeImportedImage(actorId: string, workspaceId: string, b
   return createFromProcessed(actorId, workspaceId, image, 'img');
 }
 
+export type SignedAudio = { id: string; src: string };
+
+/** Stores a voiceover. The caller has checked the actor may edit demos. */
+export async function storeAudio(actorId: string, workspaceId: string, input: Uint8Array) {
+  const { bytes, seconds } = processAudio(input);
+  const key = newKey(workspaceId, 'audio', 'wav');
+  await getStorage().put(key, bytes, { contentType: 'audio/wav' });
+  try {
+    const asset = await db.asset.create({
+      data: {
+        workspaceId,
+        kind: 'audio',
+        key,
+        mime: 'audio/wav',
+        width: 0,
+        height: 0,
+        bytes: bytes.byteLength,
+        createdById: actorId,
+      },
+    });
+    return { id: asset.id, seconds };
+  } catch (error) {
+    await getStorage()
+      .delete(key)
+      .catch(() => undefined);
+    throw error;
+  }
+}
+
+export async function createAudioAsset(actorId: string, workspaceId: string, bytes: Uint8Array) {
+  await requireAccess(workspaceId, actorId, 'demos.edit');
+  const { id, seconds } = await storeAudio(actorId, workspaceId, bytes);
+  const [signed] = await signAudio(workspaceId, [id], EDITOR_LINK_SECONDS);
+  return { ...signed!, seconds };
+}
+
+/** Short-lived links to a workspace's recordings. Other ids are left out. */
+export async function signAudio(
+  workspaceId: string,
+  ids: string[],
+  expiresInSeconds: number,
+): Promise<SignedAudio[]> {
+  const wanted = ids.filter((id) => /^[0-9a-f-]{36}$/i.test(id));
+  if (!wanted.length) return [];
+  const assets = await db.asset.findMany({
+    where: { workspaceId, kind: 'audio', id: { in: wanted } },
+    select: { id: true, key: true },
+  });
+  return Promise.all(
+    assets.map(async (a) => ({
+      id: a.id,
+      src: await getStorage().signedUrl(a.key, { expiresInSeconds }),
+    })),
+  );
+}
+
 /** Stores a theme logo. Admins and above. */
 export async function createLogoAsset(actorId: string, workspaceId: string, bytes: Uint8Array) {
   await requireAccess(workspaceId, actorId, 'theme.manage');
@@ -115,7 +172,7 @@ export async function signAssets(
   const unique = [...new Set(ids)].filter((id) => /^[0-9a-f-]{36}$/i.test(id));
   if (!unique.length) return [];
   const assets = await db.asset.findMany({
-    where: { workspaceId, id: { in: unique } },
+    where: { workspaceId, kind: { not: 'audio' }, id: { in: unique } },
     include: { variants: { orderBy: { width: 'asc' } } },
   });
   const storage = getStorage();
@@ -198,9 +255,9 @@ export async function redactAsset(
 ) {
   const found = await db.asset.findUnique({
     where: { id: assetId },
-    select: { workspaceId: true },
+    select: { workspaceId: true, kind: true },
   });
-  if (!found) throw new WorkspaceError('not_found');
+  if (!found || found.kind === 'audio') throw new WorkspaceError('not_found');
   await requireAccess(found.workspaceId, actorId, 'demos.edit');
 
   let newKeys: string[] = [];

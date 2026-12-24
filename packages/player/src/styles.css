@@ -194,14 +194,16 @@
 /* Bar: progress and controls. */
 .kp-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
   gap: 4px;
   padding: 6px 8px;
   border-top: 1px solid var(--kp-line);
   border-radius: 0 0 var(--kp-radius) var(--kp-radius);
 }
 .kp-progress {
-  flex: 1;
+  flex: 1 1 24px;
   height: 6px;
   margin: 0 8px;
   border-radius: 3px;
@@ -229,6 +231,7 @@
 }
 .kp-icon {
   display: inline-flex;
+  flex: none;
   align-items: center;
   justify-content: center;
   width: 44px;
@@ -516,4 +519,107 @@
 .kp-ask button:focus-visible {
   outline: 3px solid #2f6bff;
   outline-offset: 2px;
+}
+
+/* Chapters: a title screen. The text sits under the picture, if there is one. */
+.kp-heading {
+  margin: 0;
+  font-size: 1.5rem;
+  line-height: 1.25;
+}
+.kp--chapter .kp-stage {
+  max-width: 640px;
+  margin: 24px auto 0;
+  border-radius: var(--kp-radius);
+}
+.kp--chapter .kp-bubble {
+  position: static;
+  width: auto;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 32px 24px;
+  border: 0;
+  box-shadow: none;
+  text-align: center;
+}
+.kp--chapter .kp-heading {
+  margin-bottom: 12px;
+}
+.kp--chapter .kp-actions,
+.kp--chapter .kp-choices {
+  justify-content: center;
+}
+.kp-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.kp-choices[hidden],
+.kp-chapters[hidden] {
+  display: none;
+}
+.kp-bar {
+  position: relative;
+}
+.kp-chapters {
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  min-width: 200px;
+  max-width: min(320px, 90vw);
+  max-height: 260px;
+  overflow: auto;
+  padding: 6px;
+  border-radius: var(--kp-radius);
+  background: var(--kp-paper);
+  box-shadow: 0 6px 28px rgb(0 0 0 / 0.25);
+}
+.kp-chapter {
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.kp-chapter:hover,
+.kp-chapter[aria-current] {
+  background: rgb(0 0 0 / 0.07);
+}
+.kp-chapter:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* What a recording says. Under the picture, so it never covers it. */
+.kp-words {
+  margin: 0;
+  padding: 10px 16px;
+  background: #17161c;
+  color: #fff;
+  white-space: pre-wrap;
+}
+.kp-words[hidden],
+.kp-language[hidden] {
+  display: none;
+}
+.kp-icon--on {
+  background: rgb(0 0 0 / 0.08);
+}
+.kp-language {
+  max-width: 120px;
+  min-height: 36px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.8125rem;
 }

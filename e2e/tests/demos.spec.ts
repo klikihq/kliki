@@ -115,7 +115,7 @@ test('an editor builds a five-step demo with hotspots, captions and a blur', asy
   await expect(steps.nth(2)).toHaveAccessibleName(/Name your project/);
 
   // End screen with a call to action.
-  await page.getByRole('option', { name: 'End screen' }).click();
+  await page.getByRole('option', { name: 'End screen', exact: true }).click();
   await page.getByLabel('Message').fill('Ready to try it yourself?');
   await page.getByLabel('Button text').fill('Start free');
   await page.getByLabel('Button link').fill('javascript:alert(1)');

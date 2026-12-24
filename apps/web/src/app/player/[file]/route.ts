@@ -1,14 +1,20 @@
 import { playerCss, playerHash, playerJs } from '@kliki/player/bundle';
+import { pageCss } from '@/lib/page-styles';
+import { pageStylesPath } from '@/lib/public-page';
 
-/** The player script and styles. The address contains their hash, so they are cached forever. */
+/** Scripts and styles of public pages. Each address contains a hash, so they are cached forever. */
 export async function GET(_request: Request, context: RouteContext<'/player/[file]'>) {
   const { file } = await context.params;
-  const match = /^player\.([0-9a-f]{12})\.(js|css)$/.exec(file);
-  if (!match || match[1] !== playerHash) return new Response('Not found', { status: 404 });
-  const js = match[2] === 'js';
-  return new Response(js ? playerJs : playerCss, {
+  const files: Record<string, string> = {
+    [`player.${playerHash}.js`]: playerJs,
+    [`player.${playerHash}.css`]: playerCss,
+    [pageStylesPath.slice('/player/'.length)]: pageCss,
+  };
+  const body = Object.hasOwn(files, file) ? files[file]! : null;
+  if (body === null) return new Response('Not found', { status: 404 });
+  return new Response(body, {
     headers: {
-      'Content-Type': js ? 'text/javascript; charset=utf-8' : 'text/css; charset=utf-8',
+      'Content-Type': `text/${file.endsWith('.js') ? 'javascript' : 'css'}; charset=utf-8`,
       'Cache-Control': 'public, max-age=31536000, immutable',
       'X-Content-Type-Options': 'nosniff',
     },

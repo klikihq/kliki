@@ -9,6 +9,7 @@ import {
   emptyContent,
   isLocalHostname,
   PublishableContent,
+  waysOn,
   type SharingInput,
 } from '@kliki/schema';
 import { hashPassword, verifyPassword } from 'better-auth/crypto';
@@ -29,7 +30,10 @@ export type DemoErrorCode =
   | 'local_link'
   | 'not_published'
   | 'form_incomplete'
-  | 'variable_fallback';
+  | 'variable_fallback'
+  | 'broken_path'
+  | 'demo_target'
+  | 'voice_text';
 
 export class DemoError extends Error {
   constructor(public readonly code: DemoErrorCode) {
@@ -49,13 +53,17 @@ export function newPublicId(): string {
 }
 
 /**
- * Tells whether two demos are the same. Forms and variables are left out when
- * there are none, so demos published before those existed don't look changed.
+ * Tells whether two demos are the same. Parts that were added later are
+ * left out when unused, so demos published before they existed don't look changed.
  */
 export function hashContent(content: DemoContent): string {
   const text = JSON.stringify(content, (key, value: unknown) =>
-    (key === 'form' && value === null) ||
-    (key === 'variables' && Array.isArray(value) && !value.length)
+    (['form', 'next', 'voice'].includes(key) && value === null) ||
+    (key === 'heading' && value === '') ||
+    (key === 'language' && value === 'en') ||
+    (['variables', 'choices', 'translations'].includes(key) &&
+      Array.isArray(value) &&
+      !value.length)
       ? undefined
       : value,
   );
@@ -84,7 +92,7 @@ function draftFields(content: DemoContent) {
   return {
     title: content.title.trim(),
     stepCount: content.steps.length,
-    coverAssetId: content.steps[0]?.assetId ?? null,
+    coverAssetId: content.steps.find((s) => s.assetId)?.assetId ?? null,
     draftAssetIds: contentAssetIds(content),
     draftHash: hashContent(content),
   };
@@ -260,9 +268,38 @@ export async function getDraft(actorId: string, demoId: string) {
   return { demo, content: DemoContent.parse(content) };
 }
 
+const targetsOf = (content: DemoContent) =>
+  content.steps.flatMap((s) => waysOn(s).flatMap((w) => (w.target ? [w.target] : [])));
+
 function hasLocalLinks(content: DemoContent): boolean {
-  const url = content.end.button?.url;
-  return !!url && isLocalHostname(new URL(url).hostname);
+  const urls = targetsOf(content).flatMap((x) => (x.to === 'url' ? [x.url] : []));
+  if (content.end.button) urls.push(content.end.button.url);
+  return urls.some((url) => isLocalHostname(new URL(url.trim()).hostname));
+}
+
+/** Published demos that steps can lead to, for the editor's list. */
+export async function demosToLinkTo(actorId: string, workspaceId: string, exceptId: string) {
+  await requireAccess(workspaceId, actorId, 'demos.view');
+  return db.demo.findMany({
+    where: { workspaceId, publishedVersionId: { not: null }, id: { not: exceptId } },
+    select: { publicId: true, title: true },
+    orderBy: { updatedAt: 'desc' },
+    take: 500,
+  });
+}
+
+/** Demos that this one leads to and viewers can open: public id -> title. */
+export async function linkedDemos(
+  workspaceId: string,
+  content: DemoContent,
+): Promise<Map<string, string>> {
+  const ids = targetsOf(content).flatMap((x) => (x.to === 'demo' ? [x.demo] : []));
+  if (!ids.length) return new Map();
+  const demos = await db.demo.findMany({
+    where: { workspaceId, publicId: { in: ids }, publishedVersionId: { not: null } },
+    select: { publicId: true, title: true },
+  });
+  return new Map(demos.map((d) => [d.publicId, d.title]));
 }
 
 /** Saves the draft as a new fixed version and makes it the live one. */
@@ -280,11 +317,18 @@ export async function publishDemo(actorId: string, demoId: string) {
           ? 'form_incomplete'
           : has('demo.variableFallback')
             ? 'variable_fallback'
-            : 'invalid_content',
+            : has('demo.brokenPath')
+              ? 'broken_path'
+              : has('demo.voiceText')
+                ? 'voice_text'
+                : 'invalid_content',
     );
   }
   if (getEnv().NODE_ENV === 'production' && hasLocalLinks(parsed.data))
     throw new DemoError('local_link');
+  const linked = await linkedDemos(demo.workspaceId, parsed.data);
+  if (targetsOf(parsed.data).some((x) => x.to === 'demo' && !linked.has(x.demo)))
+    throw new DemoError('demo_target');
   const assetIds = contentAssetIds(parsed.data);
   await assertOwnAssets(db, demo.workspaceId, assetIds);
   const contentHash = hashContent(parsed.data);

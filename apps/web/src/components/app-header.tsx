@@ -35,6 +35,7 @@ export function AppHeader({ current, workspaces, user, showLeads, showSettings }
   const base = `/w/${current.id}`;
   const links = [
     { href: base, label: t('nav.home') },
+    { href: `${base}/pages`, label: t('nav.pages') },
     ...(showLeads ? [{ href: `${base}/leads`, label: t('nav.leads') }] : []),
     { href: `${base}/members`, label: t('nav.members') },
     ...(showSettings ? [{ href: `${base}/settings`, label: t('nav.settings') }] : []),
@@ -77,7 +78,7 @@ export function AppHeader({ current, workspaces, user, showLeads, showSettings }
 
         <nav
           aria-label={current.name}
-          className="order-last flex w-full gap-1 sm:order-none sm:w-auto"
+          className="order-last flex w-full flex-wrap gap-1 sm:order-none sm:w-auto"
         >
           {links.map((link) => {
             const active = link.href === base ? pathname === base : pathname.startsWith(link.href);

@@ -68,6 +68,40 @@ Write `{{first_name}}` (or any name you like) in a caption, button or end messag
 from a tracked link, or from an answer when a question's **Use the answer as** has the same name. Give
 each one a fallback under **Variables**; it is shown to everyone else.
 
+## Let viewers choose their way
+
+Under **Where it goes next**, on every step, choose where the next button and the hotspot lead: the step
+below, any other step, the end screen, another published demo or a web address. **Add a choice** asks the
+viewer something instead: up to six buttons, each leading somewhere else. Going in circles is fine.
+
+**More → Map** draws every way through the demo. Under it are things to check: steps nobody can reach, places
+where viewers can never get to the end, and buttons that lead nowhere. Publishing stops for buttons that lead
+nowhere; the rest is only advice.
+
+## Chapters
+
+**Add chapter**, below the step list, adds a title screen with a text and, if you like, a picture. Viewers get
+a chapter list to jump to each one, except past a form that must be sent.
+
+## Voiceover
+
+Under **Voiceover**, record yourself or choose a sound file, up to 2 minutes per step. Write down what is said:
+publishing needs it, so that nobody who can't hear is left out. Sound never plays until the viewer turns it on.
+Recording needs a microphone and, like in any browser, an `https://` address (or localhost).
+
+## Translations
+
+**More → Translations** shows every text beside its translation. When you change the original, the translation
+is marked **Outdated** until you change it or choose **Still correct**. Texts without a translation stay in
+the original language. Viewers get the language of their browser and can switch; add `?lang=de` to a link to
+choose for them. Recordings stay in the original language, with their words translated. A few small labels of
+the player, such as "Full screen", are in English only.
+
+## Comments
+
+At the bottom of each step's settings, people who can edit the demo can leave comments and resolve them.
+Viewers never see them, and they aren't in downloads.
+
 ## 6. Preview and publish
 
 **Preview** shows the demo exactly as viewers will see it. Only members of your workspace can open
@@ -110,6 +144,8 @@ By default any website can show your demos. To allow only your own sites, an adm
 **Share → Download HTML file** gives you one file that plays offline in any browser, without this
 server. It holds your latest saved draft, and anyone can import it again. The file format is
 described in [demo-format.md](demo-format.md). Forms are left out, and the file reports nothing back.
+Buttons that lead to another demo go to the end screen instead, because the file can't reach this server.
+Recordings make it bigger, by about 4 MB per minute.
 
 ## 9. See the results
 
@@ -119,6 +155,18 @@ what is stored is in [analytics.md](analytics.md).
 
 **Leads** lists every form answer. Both can be downloaded as CSV. To send answers to another tool as
 they come in, an admin adds a [webhook](webhooks.md) in Settings.
+
+## Show several demos together
+
+**Pages**, in the top bar, has two kinds:
+
+- A **showcase** lists demos in sections. Its link is a page of its own. The code below it puts the same list,
+  with search, into your own app as a **demo hub**; the sites allowed in Settings → Embedding apply to it too.
+- A **routing page** asks one to three questions. Rules decide which demos an answer shows. Every rule that
+  fits counts, from top to bottom. If none fits, visitors see the demos you chose for that.
+
+A page is off until you switch it on. After that, saved changes show at once. Only published demos appear, with
+the title and picture of their live version. Views of the page itself aren't counted; views of the demos are.
 
 ## The look of your demos
 

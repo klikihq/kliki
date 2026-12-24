@@ -1,7 +1,21 @@
 import 'server-only';
-import type { PlayerData, PlayerImage, PlayerLabels, PlayerMode } from '@kliki/player';
-import { fontStacks, textColorOn, type DemoContent } from '@kliki/schema';
-import { signAssets, type SignedImage } from './assets';
+import type {
+  PlayerData,
+  PlayerImage,
+  PlayerLabels,
+  PlayerMode,
+  PlayerTarget,
+} from '@kliki/player';
+import {
+  fontStacks,
+  imageAssetIds,
+  languageName,
+  textColorOn,
+  voiceAssetIds,
+  type DemoContent,
+  type Target,
+} from '@kliki/schema';
+import { signAssets, signAudio, type SignedImage } from './assets';
 import { getT } from './i18n';
 import type { WorkspaceTheme } from './theme';
 
@@ -20,6 +34,13 @@ export function playerLabels(): PlayerLabels {
     imageFailed: t('player.imageFailed'),
     retry: t('player.retry'),
     untitledStep: t('player.untitledStep'),
+    chapters: t('player.chapters'),
+    soundOn: t('player.soundOn'),
+    soundOff: t('player.soundOff'),
+    captionsOn: t('player.captionsOn'),
+    captionsOff: t('player.captionsOff'),
+    spoken: t('player.spoken'),
+    language: t('player.language'),
     newTab: t('player.newTab'),
     region: t('player.region'),
     form: t('player.form'),
@@ -44,6 +65,13 @@ export function playerLabels(): PlayerLabels {
   };
 }
 
+function toTarget(target: Target | null, mode: PlayerMode): PlayerTarget | null {
+  if (target?.to !== 'demo') return target;
+  // A downloaded file can't reach other demos, and mustn't say where this server is.
+  if (mode === 'file') return { to: 'end' };
+  return { to: 'url', here: true, url: `/${mode === 'embed' ? 'embed' : 'd'}/${target.demo}` };
+}
+
 /**
  * Turns demo content into what the player shows, given resolved images.
  * Downloaded files have nowhere to send answers, so their forms are left out.
@@ -55,17 +83,29 @@ export function toPlayerData(
   logo: PlayerImage | null,
   mode: PlayerMode,
   values: Record<string, string> = {},
+  audio: Map<string, string> = new Map(),
 ): PlayerData {
   const withForms = mode !== 'file';
   return {
     title: content.title,
     steps: content.steps.flatMap((step) => {
-      const image = images.get(step.assetId);
-      if (!image) return [];
+      const image = step.assetId ? (images.get(step.assetId) ?? null) : null;
+      if (!image && step.kind !== 'chapter') return [];
       return [
         {
           id: step.id,
+          kind: step.kind,
           image,
+          heading: step.heading,
+          next: toTarget(step.next, mode),
+          choices: step.choices.map((c) => ({ ...c, target: toTarget(c.target, mode) })),
+          voice: step.voice
+            ? {
+                src: audio.get(step.voice.assetId) ?? '',
+                seconds: step.voice.seconds,
+                text: step.voice.text,
+              }
+            : null,
           caption: step.caption,
           hotspot: step.hotspot
             ? { ...step.hotspot, style: step.hotspot.style ?? theme.hotspotStyle }
@@ -80,6 +120,18 @@ export function toPlayerData(
       content.variables.map((v) => [v.name, values[v.name] || v.fallback]),
     ),
     settings: content.settings,
+    ...(content.translations.length
+      ? {
+          languages: [
+            { code: content.language, name: languageName(content.language), texts: {} },
+            ...content.translations.map((l) => ({
+              code: l.lang,
+              name: languageName(l.lang),
+              texts: Object.fromEntries(Object.entries(l.texts).map(([k, v]) => [k, v.text])),
+            })),
+          ],
+        }
+      : {}),
     theme: {
       color: theme.color,
       textOnColor: textColorOn(theme.color),
@@ -101,12 +153,20 @@ export async function signedPlayerData(
   expiresInSeconds: number,
   values: Record<string, string> = {},
 ): Promise<PlayerData> {
-  const ids = [
-    ...content.steps.map((s) => s.assetId),
-    ...(theme.logoAssetId ? [theme.logoAssetId] : []),
-  ];
-  const signed = await signAssets(workspaceId, ids, expiresInSeconds);
+  const ids = [...imageAssetIds(content), ...(theme.logoAssetId ? [theme.logoAssetId] : [])];
+  const [signed, audio] = await Promise.all([
+    signAssets(workspaceId, ids, expiresInSeconds),
+    signAudio(workspaceId, voiceAssetIds(content), expiresInSeconds),
+  ]);
   const byId = new Map<string, SignedImage>(signed.map((s) => [s.id, s]));
   const logo = theme.logoAssetId ? (byId.get(theme.logoAssetId) ?? null) : null;
-  return toPlayerData(content, theme, byId, logo, mode, values);
+  return toPlayerData(
+    content,
+    theme,
+    byId,
+    logo,
+    mode,
+    values,
+    new Map(audio.map((a) => [a.id, a.src])),
+  );
 }

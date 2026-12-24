@@ -40,7 +40,9 @@ worker to run. "Record with AI" can add a browser container.
 2. **Published version.** Publishing stores a fixed copy. Viewers only ever see that copy, never the draft.
 3. **Page.** `/d/ID` and `/embed/ID` are small pages with the content as JSON and the player script. They
    don't load the app.
-4. **File.** An export has the player, content and pictures in one HTML file. See
+4. **Several demos.** `/p/ID` and `/embed/p/ID` are showcases and routing pages. Plain HTML and ordinary
+   forms, made on the server, without any script.
+5. **File.** An export has the player, content and pictures in one HTML file. See
    [demo-format.md](demo-format.md).
 
 ## Rules the code keeps
@@ -48,7 +50,8 @@ worker to run. "Record with AI" can add a browser container.
 - **Access is checked on the server for every request**, in `src/lib`, by workspace role. Hiding a button is
   never the protection.
 - **Uploads are not trusted.** Pictures are re-encoded without metadata, under names the server picks. SVG is
-  refused.
+  refused. Recordings are turned into plain WAV by the browser; the server measures them and keeps only the
+  sound.
 - **Files are private.** Every link to one is signed and expires.
 - **Demo pages** run only the player, under a strict content security policy. Captions are shown as text.
 - **Blur is permanent.** It replaces the stored picture and deletes the original.

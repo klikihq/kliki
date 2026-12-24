@@ -107,7 +107,11 @@ export default async function VisitPage(
                         caption: event.step.caption || t('results.noCaption'),
                       })
                     : t('results.events.step_gone')
-                  : t(`results.events.${event.type}`)}
+                  : event.type === 'choice_made'
+                    ? event.choice
+                      ? t('results.events.choice_made', { choice: event.choice })
+                      : t('results.events.choice_gone')
+                    : t(`results.events.${event.type}`)}
               </span>
             </li>
           ))}

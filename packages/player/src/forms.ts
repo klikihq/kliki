@@ -9,6 +9,14 @@ export type FormHandle = {
   focus(): void;
 };
 
+/** A form that was sent before the viewer changed the language. */
+export function sentForm(labels: PlayerLabels): FormHandle {
+  const node = document.createElement('p');
+  node.className = 'kp-fields-title';
+  node.textContent = labels.sent;
+  return { node, sent: true, focus() {} };
+}
+
 export function buildForm(
   form: PlayerForm,
   labels: PlayerLabels,
@@ -46,7 +54,9 @@ export function buildForm(
     if (field.type === 'choice') {
       control = document.createElement('select');
       control.append(new Option(labels.choose, ''));
-      for (const option of field.options) control.append(new Option(option, option));
+      field.options.forEach((option, n) =>
+        (control as HTMLSelectElement).append(new Option(option, field.values?.[n] ?? option)),
+      );
     } else {
       control = document.createElement('input');
       control.type = { text: 'text', email: 'email', phone: 'tel', consent: 'checkbox' }[

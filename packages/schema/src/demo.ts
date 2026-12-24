@@ -9,15 +9,22 @@
  * DEMO_FORMAT_VERSION and a migration in ./demo-file.ts.
  */
 import { z } from 'zod';
+import { Choice, flowProblems, isAllowedLink, Target } from './flow';
 import { DemoForm, FORM_LIMITS, formProblem, Variable, variablesIn } from './forms';
+import { DemoLanguage, LanguageCode, TRANSLATION_LIMITS } from './translation';
 
-export const DEMO_FORMAT_VERSION = 2;
+export const DEMO_FORMAT_VERSION = 3;
 
 export const DEMO_LIMITS = {
   steps: 300,
   title: 120,
   caption: 1000,
   buttonText: 40,
+  heading: 120,
+  choices: 6,
+  /** Seconds of voiceover for one step. */
+  voiceSeconds: 120,
+  voiceText: 2000,
   endMessage: 500,
   url: 2000,
   autoplayMin: 2,
@@ -50,39 +57,44 @@ export const Hotspot = z
   .refine((h) => h.x + h.w <= 100.001 && h.y + h.h <= 100.001, 'demo.hotspotOutside');
 export type Hotspot = z.infer<typeof Hotspot>;
 
-/**
- * Links in demos: https only, plus http://localhost for local development.
- * The server refuses localhost links when publishing in production.
- */
-export function isAllowedLink(value: string): boolean {
-  let url: URL;
-  try {
-    url = new URL(value);
-  } catch {
-    return false;
-  }
-  if (url.username || url.password) return false;
-  if (url.protocol === 'https:') return url.hostname.length > 0;
-  return url.protocol === 'http:' && isLocalHostname(url.hostname);
-}
-
-export function isLocalHostname(hostname: string): boolean {
-  return hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '[::1]';
-}
-
 export const Link = z.string().trim().max(DEMO_LIMITS.url).refine(isAllowedLink, 'demo.badLink');
 
-export const Step = z.object({
-  id: Id,
-  kind: z.literal('image'),
+/** A recording that explains a step. Its words are always there to read as well. */
+export const Voice = z.object({
   assetId: AssetId,
-  caption: z.string().max(DEMO_LIMITS.caption, 'validation.tooLong'),
-  hotspot: Hotspot.nullable(),
-  /** Text of the "next" button. null = the default wording. */
-  buttonText: z.string().max(DEMO_LIMITS.buttonText, 'validation.tooLong').nullable(),
-  /** Questions shown with this step. The defaults also read version 1 content. */
-  form: DemoForm.nullable().default(null),
+  seconds: z
+    .number()
+    .positive()
+    .max(DEMO_LIMITS.voiceSeconds + 1),
+  text: z.string().max(DEMO_LIMITS.voiceText, 'validation.tooLong'),
 });
+export type Voice = z.infer<typeof Voice>;
+
+export const stepKinds = ['image', 'chapter'] as const;
+export type StepKind = (typeof stepKinds)[number];
+
+export const Step = z
+  .object({
+    id: Id,
+    /** A screenshot, or a title screen that opens a chapter. */
+    kind: z.enum(stepKinds),
+    /** Only a chapter may do without a picture. */
+    assetId: AssetId.nullable(),
+    /** The title of a chapter. */
+    heading: z.string().max(DEMO_LIMITS.heading, 'validation.tooLong').default(''),
+    caption: z.string().max(DEMO_LIMITS.caption, 'validation.tooLong'),
+    hotspot: Hotspot.nullable(),
+    /** Text of the "next" button. null = the default wording. */
+    buttonText: z.string().max(DEMO_LIMITS.buttonText, 'validation.tooLong').nullable(),
+    /** Questions shown with this step. The defaults also read older content. */
+    form: DemoForm.nullable().default(null),
+    /** Where the next button and the hotspot lead. null = the step below. */
+    next: Target.nullable().default(null),
+    /** Buttons shown instead of the next button, each with its own way on. */
+    choices: z.array(Choice).max(DEMO_LIMITS.choices).default([]),
+    voice: Voice.nullable().default(null),
+  })
+  .refine((s) => s.kind === 'chapter' || s.assetId !== null, 'demo.noImage');
 export type Step = z.infer<typeof Step>;
 
 export const EndScreen = z.object({
@@ -112,17 +124,34 @@ export const DemoContent = z.object({
   settings: DemoSettings,
   /** Every variable used in the demo, with what to show when it has no value. */
   variables: z.array(Variable).max(FORM_LIMITS.variables).default([]),
+  /** The language the texts above are written in. */
+  language: LanguageCode.default('en'),
+  translations: z
+    .array(DemoLanguage)
+    .max(TRANSLATION_LIMITS.languages)
+    .refine((list) => new Set(list.map((l) => l.lang)).size === list.length)
+    .default([]),
 });
 export type DemoContent = z.infer<typeof DemoContent>;
 
 /** Names used as {{name}} in the demo's texts, or filled by its forms. */
-export function usedVariables(content: Pick<DemoContent, 'steps' | 'end'>): string[] {
+export function usedVariables(
+  content: Pick<DemoContent, 'steps' | 'end'> & Partial<Pick<DemoContent, 'translations'>>,
+): string[] {
   const forms = [...content.steps.map((s) => s.form), content.end.form];
   const names = variablesIn([
-    ...content.steps.flatMap((s) => [s.caption, s.buttonText, s.form?.title]),
+    ...content.steps.flatMap((s) => [
+      s.heading,
+      s.caption,
+      s.buttonText,
+      s.form?.title,
+      s.voice?.text,
+      ...s.choices.map((c) => c.text),
+    ]),
     content.end.message,
     content.end.button?.text,
     content.end.form?.title,
+    ...(content.translations ?? []).flatMap((l) => Object.values(l.texts).map((x) => x.text)),
   ]);
   const filled = forms.flatMap(
     (f) => f?.fields.flatMap((x) => (x.variable ? [x.variable] : [])) ?? [],
@@ -141,7 +170,10 @@ export const PublishableContent = DemoContent.extend({
   .refine((c) => {
     const ready = new Set(c.variables.filter((v) => v.fallback.trim()).map((v) => v.name));
     return usedVariables(c).every((name) => ready.has(name));
-  }, 'demo.variableFallback');
+  }, 'demo.variableFallback')
+  .refine((c) => !flowProblems(c).some((p) => p.stops), 'demo.brokenPath')
+  // People who can't hear it, or keep the sound off, must be able to read it.
+  .refine((c) => c.steps.every((s) => !s.voice || s.voice.text.trim()), 'demo.voiceText');
 
 export const defaultSettings: DemoSettings = { autoplay: false, autoplaySeconds: 5 };
 export const defaultEnd: EndScreen = { message: '', button: null, form: null };
@@ -153,10 +185,18 @@ export function emptyContent(title = ''): DemoContent {
     end: { ...defaultEnd },
     settings: { ...defaultSettings },
     variables: [],
+    language: 'en',
+    translations: [],
   };
 }
 
-/** Every asset a demo refers to, in step order, without repeats. */
+/** Every file a demo refers to (pictures and recordings), in step order, without repeats. */
 export function contentAssetIds(content: Pick<DemoContent, 'steps'>): string[] {
-  return [...new Set(content.steps.map((s) => s.assetId))];
+  return [...new Set([...imageAssetIds(content), ...voiceAssetIds(content)])];
 }
+
+export const imageAssetIds = (content: Pick<DemoContent, 'steps'>): string[] =>
+  content.steps.flatMap((s) => (s.assetId ? [s.assetId] : []));
+
+export const voiceAssetIds = (content: Pick<DemoContent, 'steps'>): string[] =>
+  content.steps.flatMap((s) => (s.voice ? [s.voice.assetId] : []));

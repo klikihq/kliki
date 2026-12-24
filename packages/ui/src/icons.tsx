@@ -144,3 +144,19 @@ export const KeyboardIcon = (p: ComponentProps<'svg'>) => (
     <path d="M4 6.5h.01M6.5 6.5h.01M9 6.5h.01M11.5 6.5h.01M5 9.5h6" />
   </Icon>
 );
+
+export const MapIcon = (p: ComponentProps<'svg'>) => (
+  <Icon {...p}>
+    <rect x="2" y="6" width="4" height="4" rx="1" />
+    <rect x="10" y="2" width="4" height="4" rx="1" />
+    <rect x="10" y="10" width="4" height="4" rx="1" />
+    <path d="M6 8h1.5M10 4H8.5a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1H10" />
+  </Icon>
+);
+
+export const LanguageIcon = (p: ComponentProps<'svg'>) => (
+  <Icon {...p}>
+    <circle cx="8" cy="8" r="5.5" />
+    <path d="M2.5 8h11M8 2.5c-3.3 3.3-3.3 7.7 0 11M8 2.5c3.3 3.3 3.3 7.7 0 11" />
+  </Icon>
+);

@@ -83,3 +83,33 @@ export async function readAll(
   for await (const chunk of file.body) chunks.push(Buffer.from(chunk as Uint8Array));
   return Buffer.concat(chunks);
 }
+
+/** A short tone as a WAV file. */
+export function makeWav({ seconds = 1, rate = 16_000, channels = 1, extra = '' } = {}): Buffer {
+  const samples = Buffer.alloc(Math.round(seconds * rate) * channels * 2);
+  for (let i = 0; i < samples.length / 2; i++)
+    samples.writeInt16LE(Math.round(8000 * Math.sin(i / 12)), i * 2);
+  const chunk = (tag: string, data: Buffer) => {
+    const head = Buffer.alloc(8);
+    head.write(tag, 0, 'latin1');
+    head.writeUInt32LE(data.length, 4);
+    return Buffer.concat([head, data, Buffer.alloc(data.length % 2)]);
+  };
+  const format = Buffer.alloc(16);
+  format.writeUInt16LE(1, 0);
+  format.writeUInt16LE(channels, 2);
+  format.writeUInt32LE(rate, 4);
+  format.writeUInt32LE(rate * channels * 2, 8);
+  format.writeUInt16LE(channels * 2, 12);
+  format.writeUInt16LE(16, 14);
+  const body = Buffer.concat([
+    Buffer.from('WAVE', 'latin1'),
+    ...(extra ? [chunk('LIST', Buffer.from(extra))] : []),
+    chunk('fmt ', format),
+    chunk('data', samples),
+  ]);
+  const head = Buffer.alloc(8);
+  head.write('RIFF', 0, 'latin1');
+  head.writeUInt32LE(body.length, 4);
+  return Buffer.concat([head, body]);
+}

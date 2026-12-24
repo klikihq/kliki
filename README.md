@@ -38,6 +38,10 @@ create the administrator. To put it on the internet for others, see [self-hostin
   needs your own AI key, and is hidden without one.
 - **Upload screenshots** and [edit](docs/guide.md): hotspots, captions, blur, forms, personal details,
   themes, versions.
+- **Tell a story**: branches with a map, chapters, voiceover with captions, translations, and comments for
+  your team.
+- **Show several demos together**: a showcase page, a searchable demo hub inside your own app, or a page that
+  asks a few questions and shows the demos that fit.
 - **Share** a link, with a password, end date or approved email addresses if you like. Embed it on your
   site, or download one HTML file that works offline.
 - **See** [who watched and where they stopped](docs/analytics.md), collect leads, and send them on with
@@ -48,13 +52,12 @@ create the administrator. To put it on the internet for others, see [self-hostin
 
 Not built yet, in this order. No dates are promised.
 
-1. Storytelling: branches, chapters, showcases, translations, comments
-2. Editing the same demo together, live
-3. Desktop recorder for macOS and Windows
-4. HTML demos, where text and numbers stay editable
-5. Video steps, and export to video, GIF and PDF
-6. AI help with writing and checking demos, and an API
-7. Voiceovers in your own voice, only with proven consent
+1. Editing the same demo together, live
+2. Desktop recorder for macOS and Windows
+3. HTML demos, where text and numbers stay editable
+4. Video steps, and export to video, GIF and PDF
+5. AI help with writing and checking demos, and an API
+6. Voiceovers in your own voice, only with proven consent
 
 ## Documentation
 

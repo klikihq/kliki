@@ -3,6 +3,7 @@ import { DemoFileError } from '@kliki/schema';
 import { NextResponse } from 'next/server';
 import { ZodError } from 'zod';
 import { getEnv } from '@/env';
+import { AudioError } from './audio';
 import { DemoError } from './demos';
 import { ImageError } from './images';
 import { RecorderError } from './recorder';
@@ -75,6 +76,7 @@ export function errorResponse(error: unknown) {
   if (error instanceof DemoError)
     return jsonError(error.code, error.code === 'too_large' ? 413 : 422);
   if (error instanceof ImageError) return jsonError(`image_${error.code}`, 422);
+  if (error instanceof AudioError) return jsonError(`audio_${error.code}`, 422);
   if (error instanceof BodyTooLarge) return jsonError('too_large', 413);
   if (error instanceof BadJson) return jsonError('invalid', 400);
   if (error instanceof DemoFileError) return jsonError(`file_${error.code}`, 422);

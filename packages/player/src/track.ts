@@ -9,7 +9,7 @@
  */
 import type { FormResult, PlayerHooks, PlayerLabels, TrackSettings } from './types';
 
-type Event = { n: number; t: string; at: number; step?: string };
+type Event = { n: number; t: string; at: number; step?: string; choice?: string };
 
 const EVERY = 5000;
 const IDLE = 60_000;
@@ -168,10 +168,16 @@ export function track(
     window.addEventListener('pagehide', leave);
   }
 
-  const event = (type: string, step?: string) => {
+  const event = (type: string, step?: string, choice?: string) => {
     if (state === 'off') return;
     count += 1;
-    queue.push({ n: count, t: type, at: Date.now() - opened, ...(step ? { step } : {}) });
+    queue.push({
+      n: count,
+      t: type,
+      at: Date.now() - opened,
+      ...(step ? { step } : {}),
+      ...(choice ? { choice } : {}),
+    });
     if (type !== 'step_completed') void flush();
   };
   event('view');

@@ -103,6 +103,14 @@ export type StepResult = {
   left: number;
 };
 
+export type ChoiceResult = {
+  stepId: string;
+  number: number | null;
+  caption: string;
+  /** null: a button that is no longer there. */
+  options: { text: string | null; count: number }[];
+};
+
 export type Results = {
   views: number;
   visitors: number;
@@ -113,6 +121,8 @@ export type Results = {
   buttonClicks: number;
   formsSent: number;
   steps: StepResult[];
+  /** Steps with choices, and how often each button was used. */
+  choices: ChoiceResult[];
   devices: { device: Device; views: number }[];
   sites: { site: string | null; views: number }[];
 };
@@ -125,50 +135,56 @@ export async function getResults(
   const { demo } = await demoFor(actorId, demoId, 'results.view');
   const where = sessionsWhere(demoId, filter);
   const sentAt = range(filter);
-  const [totals, clicks, formsSent, seen, left, devices, sites, versions] = await Promise.all([
-    db.$queryRaw<{ views: number; visitors: number; finished: number; active: number | null }[]>`
+  const [totals, clicks, formsSent, seen, left, devices, sites, versions, chosen] =
+    await Promise.all([
+      db.$queryRaw<{ views: number; visitors: number; finished: number; active: number | null }[]>`
       SELECT count(*)::int AS views, count(DISTINCT s."visitorId")::int AS visitors,
         count(s."finishedAt")::int AS finished, avg(s."activeMs")::float8 AS active
       FROM "ViewSession" s WHERE ${where}`,
-    db.$queryRaw<{ n: number }[]>`
+      db.$queryRaw<{ n: number }[]>`
       SELECT count(*)::int AS n FROM "ViewEvent" e JOIN "ViewSession" s ON s.id = e."sessionId"
       WHERE e.type = 'button_clicked' AND ${where}`,
-    db.formResponse.count({
-      where: {
-        demoId,
-        ...(sentAt ? { createdAt: sentAt } : {}),
-        ...(filter.linkId ? { linkId: filter.linkId } : {}),
-      },
-    }),
-    db.$queryRaw<{ stepId: string; n: number }[]>`
+      db.formResponse.count({
+        where: {
+          demoId,
+          ...(sentAt ? { createdAt: sentAt } : {}),
+          ...(filter.linkId ? { linkId: filter.linkId } : {}),
+        },
+      }),
+      db.$queryRaw<{ stepId: string; n: number }[]>`
       SELECT e."stepId", count(DISTINCT s.id)::int AS n
       FROM "ViewEvent" e JOIN "ViewSession" s ON s.id = e."sessionId"
       WHERE e.type = 'step_seen' AND ${where} GROUP BY 1`,
-    db.$queryRaw<{ stepId: string; n: number }[]>`
+      db.$queryRaw<{ stepId: string; n: number }[]>`
       SELECT last."stepId", count(*)::int AS n FROM (
         SELECT DISTINCT ON (s.id) e."stepId"
         FROM "ViewEvent" e JOIN "ViewSession" s ON s.id = e."sessionId"
         WHERE e.type = 'step_seen' AND s."finishedAt" IS NULL AND ${where}
         ORDER BY s.id, e.seq DESC) last
       GROUP BY 1`,
-    db.$queryRaw<{ device: Device; views: number }[]>`
+      db.$queryRaw<{ device: Device; views: number }[]>`
       SELECT s.device, count(*)::int AS views FROM "ViewSession" s WHERE ${where}
       GROUP BY 1 ORDER BY 2 DESC, 1`,
-    db.$queryRaw<{ site: string | null; views: number }[]>`
+      db.$queryRaw<{ site: string | null; views: number }[]>`
       SELECT s.referrer AS site, count(*)::int AS views FROM "ViewSession" s WHERE ${where}
       GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT 10`,
-    db.demoVersion.findMany({
-      where: { demoId },
-      orderBy: { number: 'desc' },
-      select: { id: true, content: true },
-    }),
-  ]);
+      db.demoVersion.findMany({
+        where: { demoId },
+        orderBy: { number: 'desc' },
+        select: { id: true, content: true },
+      }),
+      db.$queryRaw<{ stepId: string; choiceId: string; n: number }[]>`
+      SELECT e."stepId", e."choiceId", count(*)::int AS n
+      FROM "ViewEvent" e JOIN "ViewSession" s ON s.id = e."sessionId"
+      WHERE e.type = 'choice_made' AND ${where} GROUP BY 1, 2`,
+    ]);
 
   // Steps of the live version in order, then steps people saw that are gone now.
   const current = versions.find((v) => v.id === demo.publishedVersionId) ?? versions[0];
   const seenBy = new Map(seen.map((r) => [r.stepId, r.n]));
   const leftOn = new Map(left.map((r) => [r.stepId, r.n]));
   const steps: StepResult[] = [];
+  const choices: ChoiceResult[] = [];
   const listed = new Set<string>();
   for (const version of current ? [current, ...versions] : []) {
     DemoContent.parse(version.content).steps.forEach((step, i) => {
@@ -177,9 +193,24 @@ export async function getResults(
       steps.push({
         id: step.id,
         number: version === current ? i + 1 : null,
-        caption: step.caption,
+        caption: step.heading || step.caption,
         seen: seenBy.get(step.id) ?? 0,
         left: leftOn.get(step.id) ?? 0,
+      });
+      const used = chosen.filter((c) => c.stepId === step.id);
+      if (!step.choices.length && !used.length) return;
+      const gone = used.filter((c) => !step.choices.some((x) => x.id === c.choiceId));
+      choices.push({
+        stepId: step.id,
+        number: version === current ? i + 1 : null,
+        caption: step.heading || step.caption,
+        options: [
+          ...step.choices.map((x) => ({
+            text: x.text as string | null,
+            count: used.find((c) => c.choiceId === x.id)?.n ?? 0,
+          })),
+          ...(gone.length ? [{ text: null, count: gone.reduce((sum, c) => sum + c.n, 0) }] : []),
+        ],
       });
     });
   }
@@ -194,6 +225,7 @@ export async function getResults(
     buttonClicks: clicks[0]!.n,
     formsSent,
     steps,
+    choices,
     devices,
     sites,
   };
@@ -308,7 +340,10 @@ export async function getVisit(actorId: string, demoId: string, visitId: string)
   if (!row) throw new WorkspaceError('not_found');
   const version = await db.demoVersion.findUnique({ where: { id: row.versionId } });
   const steps = version ? DemoContent.parse(version.content).steps : [];
-  const numbers = new Map(steps.map((s, i) => [s.id, { number: i + 1, caption: s.caption }]));
+  const numbers = new Map(
+    steps.map((s, i) => [s.id, { number: i + 1, caption: s.heading || s.caption }]),
+  );
+  const choiceText = new Map(steps.flatMap((s) => s.choices.map((c) => [c.id, c.text])));
   const seen = new Set(row.events.flatMap((e) => (e.type === 'step_seen' ? [e.stepId] : [])));
   const others = await db.viewSession.count({
     where: { demoId, visitorId: row.visitorId, id: { not: row.id } },
@@ -335,7 +370,9 @@ export async function getVisit(actorId: string, demoId: string, visitId: string)
         .filter((e) => e.type !== 'step_completed')
         .map((e) => ({
           id: String(e.id),
-          type: e.type as 'view' | 'step_seen' | 'button_clicked' | 'finished' | 'form_sent',
+          type: e.type as
+            'view' | 'step_seen' | 'choice_made' | 'button_clicked' | 'finished' | 'form_sent',
+          choice: e.choiceId ? (choiceText.get(e.choiceId) ?? '') : null,
           step: e.stepId ? (numbers.get(e.stepId) ?? null) : null,
           at: e.at.toISOString(),
         })),

@@ -37,6 +37,9 @@ export const demoMessages: Record<DemoErrorCode, MessageKey> = {
   not_published: 'demoErrors.notPublished',
   form_incomplete: 'demoErrors.formIncomplete',
   variable_fallback: 'demoErrors.variableFallback',
+  broken_path: 'demoErrors.brokenPath',
+  demo_target: 'demoErrors.demoTarget',
+  voice_text: 'demoErrors.voiceText',
 };
 
 /** Turns known rule violations into messages. Anything else is a real error and is rethrown. */

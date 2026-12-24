@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { placeBubble, zoomTo } from './layout';
 import { mount } from './player';
 import type { PlayerData } from './types';
@@ -16,6 +16,13 @@ const labels = {
   imageFailed: "This image couldn't load.",
   retry: 'Try again',
   untitledStep: 'Continue',
+  chapters: 'Chapters',
+  soundOn: 'Sound on',
+  soundOff: 'Sound off',
+  captionsOn: 'Show words',
+  captionsOff: 'Hide words',
+  spoken: 'Spoken words',
+  language: 'Language',
   newTab: '{text} (opens in a new tab)',
   region: 'Interactive demo: {title}',
   form: 'Questions',
@@ -281,5 +288,248 @@ describe('forms, variables and events', () => {
     skip.click();
     await wait();
     expect(q('.kp-count').textContent).toBe('3 / 3');
+  });
+});
+
+describe('branches and chapters', () => {
+  const branching = () => {
+    const base = demo();
+    const [a, b, c] = base.steps as [
+      (typeof base.steps)[0],
+      (typeof base.steps)[0],
+      (typeof base.steps)[0],
+    ];
+    return demo({
+      steps: [
+        {
+          ...a,
+          hotspot: null,
+          choices: [
+            { id: 'x', text: 'Skip ahead', target: { to: 'step', step: 's3' } },
+            { id: 'y', text: 'Finish', target: { to: 'end' } },
+            { id: 'z', text: 'Go on', target: null },
+          ],
+        },
+        b,
+        { ...c, next: { to: 'step', step: 's2' } },
+      ],
+    });
+  };
+  const button = (name: string) =>
+    [...root.querySelectorAll('button')].find((b) => b.textContent === name)!;
+
+  it('follows a choice, reports it, and goes back the way the viewer came', async () => {
+    const event = vi.fn();
+    const player = mount(root, branching(), { event });
+    expect(button('Next').hidden).toBe(true);
+    expect(q('.kp-count').hidden).toBe(true);
+    button('Skip ahead').click();
+    await settle();
+    expect(player.index).toBe(2);
+    expect(event).toHaveBeenCalledWith('choice_made', 's1', 'x');
+    player.next(); // loops to step 2
+    await settle();
+    expect(player.index).toBe(1);
+    player.back();
+    await settle();
+    expect(player.index).toBe(2);
+    player.back();
+    expect(player.index).toBe(0);
+  });
+
+  it('never chooses by itself: arrow keys and autoplay wait at a choice', () => {
+    vi.useFakeTimers();
+    const player = mount(root, {
+      ...branching(),
+      settings: { autoplay: true, autoplaySeconds: 2 },
+    });
+    vi.advanceTimersByTime(10_000);
+    expect(player.index).toBe(0);
+    root.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
+    expect(player.index).toBe(0);
+    expect(document.activeElement?.textContent).toBe('Skip ahead');
+    vi.useRealTimers();
+  });
+
+  it('goes to the end by choice, and on to the next step when a target is gone', async () => {
+    const player = mount(root, branching());
+    button('Finish').click();
+    expect(player.index).toBe(3);
+    player.restart();
+    await settle();
+    const lost = demo();
+    lost.steps[0]!.next = { to: 'step', step: 'deleted' };
+    const other = mount(root, lost);
+    other.next();
+    expect(other.index).toBe(1);
+  });
+
+  it('refuses unsafe addresses and opens others beside a preview', () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    const data = demo({ mode: 'preview' });
+    data.steps[0]!.next = { to: 'url', url: 'javascript:alert(1)' };
+    const player = mount(root, data);
+    player.next();
+    expect(open).not.toHaveBeenCalled();
+    expect(player.index).toBe(1);
+    data.steps[0]!.next = { to: 'url', url: 'https://example.com/more' };
+    mount(root, data).next();
+    expect(open).toHaveBeenCalledWith('https://example.com/more', '_blank', 'noopener');
+    open.mockRestore();
+  });
+
+  it('shows a chapter without a picture and jumps between chapters', async () => {
+    const chapter = (id: string, heading: string) => ({
+      id,
+      kind: 'chapter' as const,
+      image: null,
+      heading,
+      caption: '',
+      hotspot: null,
+      buttonText: null,
+    });
+    const steps = demo().steps;
+    const gate = {
+      title: '',
+      submitText: null,
+      required: true,
+      fields: [
+        {
+          id: 'f',
+          type: 'text' as const,
+          label: 'Name',
+          required: true,
+          options: [],
+          variable: null,
+        },
+      ],
+    };
+    const player = mount(
+      root,
+      demo({
+        steps: [
+          chapter('c1', 'Start'),
+          steps[0]!,
+          chapter('c2', 'Setup'),
+          { ...steps[1]!, form: gate },
+          chapter('c3', 'Advanced'),
+        ],
+      }),
+    );
+    expect(q('.kp-heading').textContent).toBe('Start');
+    expect(q('.kp-stage').hidden).toBe(true);
+    q('[aria-label="Chapters"]').click();
+    const items = [...root.querySelectorAll<HTMLButtonElement>('.kp-chapter')];
+    expect(items.map((i) => [i.textContent, i.disabled])).toEqual([
+      ['Start', false],
+      ['Setup', false],
+      ['Advanced', true], // behind a form that must be sent
+    ]);
+    items[1]!.click();
+    await settle();
+    expect(player.index).toBe(2);
+    expect(q('.kp-chapters').hidden).toBe(true);
+  });
+});
+
+describe('voiceover and languages', () => {
+  const play = vi.fn(() => Promise.resolve());
+  const pause = vi.fn();
+  beforeEach(() => {
+    play.mockClear();
+    HTMLMediaElement.prototype.play = play;
+    HTMLMediaElement.prototype.pause = pause;
+    // The test browser has no Option constructor.
+    vi.stubGlobal('Option', function (text: string, value: string) {
+      const option = document.createElement('option');
+      option.textContent = text;
+      option.value = value;
+      return option;
+    });
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+  const spoken = (more: Partial<PlayerData> = {}) => {
+    const data = demo(more);
+    data.steps[0]!.voice = { src: 'https://a.example/1.wav', seconds: 9, text: 'Welcome aboard.' };
+    return data;
+  };
+
+  it('never plays sound by itself, and always offers the words', async () => {
+    const player = mount(root, spoken({ settings: { autoplay: true, autoplaySeconds: 2 } }));
+    await settle();
+    expect(play).not.toHaveBeenCalled();
+    expect(q('.kp-words').hidden).toBe(true);
+    q('[aria-label="Show words"]').click();
+    expect(q('.kp-words').textContent).toBe('Welcome aboard.');
+    expect(play).not.toHaveBeenCalled();
+    q('[aria-label="Sound on"]').click();
+    expect(play).toHaveBeenCalledTimes(1);
+    pause.mockClear();
+    player.next();
+    expect(pause).toHaveBeenCalled();
+    await settle();
+    expect(play).toHaveBeenCalledTimes(1); // step 2 has no recording
+    expect(q('.kp-words').hidden).toBe(true);
+  });
+
+  it('shows no sound buttons on a demo without voiceover', () => {
+    mount(root, demo());
+    expect(q('[aria-label="Sound on"]').hidden).toBe(true);
+    expect(q('.kp-language').hidden).toBe(true);
+  });
+
+  it('switches language in place and sends answers in the original wording', async () => {
+    const data = demo({
+      languages: [
+        { code: 'en', name: 'English', texts: {} },
+        {
+          code: 'de',
+          name: 'Deutsch',
+          texts: {
+            's.s2.caption': 'Beschriftung 2',
+            's.s2.f.size': 'Teamgröße',
+            's.s2.f.size.0': 'Klein',
+            'ui.next': 'Weiter',
+          },
+        },
+      ],
+    });
+    data.steps[1]!.form = {
+      title: '',
+      submitText: null,
+      required: false,
+      fields: [
+        {
+          id: 'size',
+          type: 'choice',
+          label: 'Team size',
+          required: true,
+          options: ['Small', 'Large'],
+          variable: null,
+        },
+      ],
+    };
+    const submit = vi.fn(() => Promise.resolve({ ok: true as const }));
+    const event = vi.fn();
+    const player = mount(root, data, { submit, event });
+    player.next();
+    await settle();
+    const seen = event.mock.calls.length;
+    const picker = q('.kp-language') as HTMLSelectElement;
+    picker.value = 'de';
+    picker.dispatchEvent(new Event('change'));
+    await settle();
+    expect(player.index).toBe(1);
+    expect(root.lang).toBe('de');
+    expect(q('.kp-caption').textContent).toBe('Beschriftung 2');
+    expect(event.mock.calls.length).toBe(seen); // the same step isn't counted twice
+    const select = q('.kp-form-slot select') as HTMLSelectElement;
+    expect([...select.options].map((o) => o.textContent)).toContain('Klein');
+    select.selectedIndex = [...select.options].findIndex((o) => o.textContent === 'Klein');
+    q('.kp-form-slot form').dispatchEvent(new Event('submit', { cancelable: true }));
+    await settle();
+    expect(submit).toHaveBeenCalledWith('s2', { size: 'Small' });
   });
 });

@@ -27,6 +27,14 @@ export const FileImage = z.object({
 });
 export type FileImage = z.infer<typeof FileImage>;
 
+/** Voiceover is always 16-bit mono WAV, which plays everywhere. */
+export const FileAudio = z.object({
+  type: z.literal('audio/wav'),
+  seconds: z.number().positive().max(1000),
+  data: z.string().min(1),
+});
+export type FileAudio = z.infer<typeof FileAudio>;
+
 export const DemoFile = z.object({
   kind: z.literal(DEMO_FILE_KIND),
   version: z.literal(DEMO_FORMAT_VERSION),
@@ -34,6 +42,7 @@ export const DemoFile = z.object({
   demo: DemoContent,
   theme: Theme.extend({ logo: FileImage.nullable() }),
   images: z.record(AssetId, FileImage),
+  audio: z.record(AssetId, FileAudio).default({}),
 });
 export type DemoFile = z.infer<typeof DemoFile>;
 
@@ -48,6 +57,8 @@ export class DemoFileError extends Error {
 const migrations: Record<number, (file: Record<string, unknown>) => Record<string, unknown>> = {
   // Version 2 added forms and variables. Both have defaults, so nothing needs filling in.
   1: (file) => ({ ...file, version: 2 }),
+  // Version 3 added chapters, branches, voiceover and translations, also with defaults.
+  2: (file) => ({ ...file, version: 3 }),
 };
 
 /** Upgrades and validates parsed file data. */
@@ -69,7 +80,10 @@ export function readDemoFile(data: unknown): DemoFile {
   }
   const parsed = DemoFile.safeParse(file);
   if (!parsed.success) throw new DemoFileError('invalid');
-  const missing = parsed.data.demo.steps.some((s) => !parsed.data.images[s.assetId]);
+  const { demo, images, audio } = parsed.data;
+  const missing = demo.steps.some(
+    (s) => (s.assetId && !images[s.assetId]) || (s.voice && !audio[s.voice.assetId]),
+  );
   if (missing) throw new DemoFileError('invalid');
   return parsed.data;
 }

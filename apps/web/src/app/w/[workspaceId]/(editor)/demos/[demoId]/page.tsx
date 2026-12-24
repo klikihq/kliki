@@ -4,7 +4,7 @@ import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import { features, getEnv } from '@/env';
 import { EDITOR_LINK_SECONDS, signAssets } from '@/lib/assets';
-import { demoFor, readDocState } from '@/lib/demos';
+import { demoFor, demosToLinkTo, readDocState } from '@/lib/demos';
 import { can } from '@/lib/permissions';
 import { canRecordAgain } from '@/lib/prompt-recording';
 import { listEmbedDomains, themeFor } from '@/lib/theme';
@@ -69,6 +69,7 @@ export default async function EditorPage(props: PageProps<'/w/[workspaceId]/demo
       canDelete={can(member.role, 'demos.delete')}
       canRecordAgain={await canRecordAgain(demo.id)}
       canManageEmbed={can(member.role, 'embed.manage')}
+      linkable={await demosToLinkTo(user.id, workspaceId, demo.id)}
       embedDomains={await listEmbedDomains(workspaceId)}
     />
   );

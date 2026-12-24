@@ -2,7 +2,8 @@
  * The demo player. Builds its own DOM inside `root`; all demo text is set with
  * textContent, never parsed as HTML.
  */
-import { buildForm, type FormHandle } from './forms';
+import { buildForm, sentForm, type FormHandle } from './forms';
+import { direction, localise, pickLanguage } from './language';
 import { fill, isSafeLink, NARROW_WIDTH, placeBubble, withVariables, zoomTo } from './layout';
 import {
   HEIGHT_MESSAGE,
@@ -11,6 +12,7 @@ import {
   type PlayerHooks,
   type PlayerImage,
   type PlayerStep,
+  type PlayerTarget,
 } from './types';
 
 export type PlayerHandle = {
@@ -30,6 +32,10 @@ const ICONS = {
   exit: 'M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5',
   pause: 'M9 5v14M15 5v14',
   play: 'M8 5l11 7-11 7z',
+  chapters: 'M5 6h14M5 12h14M5 18h9',
+  sound: 'M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11',
+  mute: 'M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM16 9.5l5 5M21 9.5l-5 5',
+  words: 'M3.5 6h17v12h-17zM7 11h4M13.5 11H17M7 14.5h7',
 } as const;
 
 function el<K extends keyof HTMLElementTagNameMap>(
@@ -75,19 +81,85 @@ function setImage(img: HTMLImageElement, image: PlayerImage, sizes: string) {
   img.height = image.height;
 }
 
+/** What is kept when the viewer changes the language. */
+type Kept = {
+  index: number;
+  trail: number[];
+  variables: Record<string, string>;
+  sent: string[];
+  playing: boolean;
+  sound: boolean;
+  words: boolean;
+};
+
+/** Plays a demo, in the viewer's language if the demo has it. */
 export function mount(root: HTMLElement, data: PlayerData, hooks: PlayerHooks = {}): PlayerHandle {
+  const languages = data.languages ?? [];
+  const start = (code: string, kept?: Kept) => {
+    if (code) {
+      root.lang = code;
+      root.dir = direction(code);
+    }
+    return play(
+      root,
+      localise(
+        data,
+        languages.find((l) => l.code === code),
+      ),
+      hooks,
+      code,
+      (next, state) => {
+        player.destroy();
+        player = start(next, state);
+        root.querySelector<HTMLElement>('.kp-language')?.focus();
+      },
+      kept,
+    );
+  };
+  let player = start(
+    languages.length
+      ? pickLanguage(
+          languages.map((l) => l.code),
+          new URLSearchParams(location.search).get('lang'),
+          navigator.languages ?? [],
+        )
+      : '',
+  );
+  return {
+    get index() {
+      return player.index;
+    },
+    go: (i) => player.go(i),
+    next: () => player.next(),
+    back: () => player.back(),
+    restart: () => player.restart(),
+    destroy: () => player.destroy(),
+  };
+}
+
+function play(
+  root: HTMLElement,
+  data: PlayerData,
+  hooks: PlayerHooks,
+  code: string,
+  onLanguage: (code: string, state: Kept) => void,
+  kept?: Kept,
+): PlayerHandle {
   const { labels, steps } = data;
   const total = steps.length;
   const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
-  let index = 0;
-  let playing = data.settings.autoplay && total > 1;
+  let index = kept?.index ?? 0;
+  /** Steps already passed, so Back returns the way the viewer came. */
+  let trail: number[] = kept?.trail ?? [];
+  const branched = steps.some((s) => s.next || s.choices?.length);
+  let playing = kept?.playing ?? (data.settings.autoplay && total > 1);
   let timer: ReturnType<typeof setTimeout> | undefined;
   let hintTimer: ReturnType<typeof setTimeout> | undefined;
-  const variables = { ...data.variables };
+  const variables = { ...data.variables, ...kept?.variables };
   const text = (value: string) => withVariables(value, variables);
 
   // ---- Forms ---------------------------------------------------------------
-  const forms = new Map<string, FormHandle>();
+  const forms = new Map<string, FormHandle>(kept?.sent.map((place) => [place, sentForm(labels)]));
   function formFor(place: string, form: PlayerForm | null | undefined): FormHandle | null {
     if (!form) return null;
     let handle = forms.get(place);
@@ -102,7 +174,9 @@ export function mount(root: HTMLElement, data: PlayerData, hooks: PlayerHooks = 
           if (place === 'end') {
             showEnd();
             postHeight();
-          } else if (steps[index]?.id === place) next(true);
+          } else if (steps[index]?.id !== place) return;
+          else if (steps[index]?.choices?.length) render(true);
+          else next(true);
         },
       );
       forms.set(place, handle);
@@ -118,6 +192,7 @@ export function mount(root: HTMLElement, data: PlayerData, hooks: PlayerHooks = 
 
   // ---- Structure -----------------------------------------------------------
   root.replaceChildren();
+  root.className = root.className.replace(/\bkp(--\S+)?(?=\s|$)/g, '').trim();
   root.classList.add('kp');
   root.setAttribute('role', 'region');
   root.setAttribute('aria-label', fill(labels.region, { title: data.title }));
@@ -146,7 +221,10 @@ export function mount(root: HTMLElement, data: PlayerData, hooks: PlayerHooks = 
   stage.append(zoom, error);
 
   const bubble = el('div', 'kp-bubble');
+  const heading = el('h2', 'kp-heading');
   const caption = el('p', 'kp-caption');
+  const choices = el('div', 'kp-choices');
+  const spoken = el('p', 'kp-words');
   const actions = el('div', 'kp-actions');
   const backText = el('button', 'kp-btn kp-btn--quiet', labels.back);
   backText.type = 'button';
@@ -154,8 +232,8 @@ export function mount(root: HTMLElement, data: PlayerData, hooks: PlayerHooks = 
   nextButton.type = 'button';
   actions.append(backText, nextButton);
   const formSlot = el('div', 'kp-form-slot');
-  bubble.append(caption, formSlot, actions);
-  frame.append(stage, bubble);
+  bubble.append(heading, caption, formSlot, choices, actions);
+  frame.append(stage, bubble, spoken);
 
   const bar = el('div', 'kp-bar');
   const backIcon = iconButton('back', labels.back);
@@ -164,6 +242,7 @@ export function mount(root: HTMLElement, data: PlayerData, hooks: PlayerHooks = 
   const progressFill = el('div', 'kp-progress-fill');
   progress.append(progressFill);
   const count = el('span', 'kp-count');
+  count.hidden = branched; // "3 / 8" would promise steps that this way doesn't pass.
   const nextIcon = iconButton('next', labels.next);
   const restartIcon = iconButton('restart', labels.restart);
   const pauseButton = iconButton('pause', labels.pause);
@@ -172,7 +251,58 @@ export function mount(root: HTMLElement, data: PlayerData, hooks: PlayerHooks = 
     data.mode !== 'file' && !!root.requestFullscreen && document.fullscreenEnabled;
   const fullButton = iconButton('full', labels.fullscreen);
   fullButton.hidden = !canFullscreen;
-  bar.append(backIcon, progress, count, nextIcon, pauseButton, restartIcon, fullButton);
+  const chapterButton = iconButton('chapters', labels.chapters);
+  const chapters = steps.flatMap((s, i) => (s.kind === 'chapter' && s.heading ? [i] : []));
+  chapterButton.hidden = !chapters.length;
+  chapterButton.setAttribute('aria-expanded', 'false');
+  const chapterMenu = el('div', 'kp-chapters');
+  chapterMenu.setAttribute('role', 'group');
+  chapterMenu.setAttribute('aria-label', labels.chapters);
+  chapterMenu.hidden = true;
+  // Sound starts only when the viewer asks for it.
+  const voiced = steps.some((s) => s.voice);
+  const soundButton = iconButton('mute', labels.soundOn);
+  const wordsButton = iconButton('words', labels.captionsOn);
+  soundButton.hidden = !voiced;
+  wordsButton.hidden = !voiced;
+  spoken.setAttribute('role', 'note');
+  spoken.setAttribute('aria-label', labels.spoken);
+
+  const picker = el('select', 'kp-language');
+  picker.setAttribute('aria-label', labels.language);
+  for (const l of data.languages ?? []) {
+    const option = el('option', '', l.name);
+    option.value = l.code;
+    option.selected = l.code === code;
+    option.lang = l.code;
+    picker.append(option);
+  }
+  picker.hidden = (data.languages ?? []).length < 2;
+  picker.addEventListener('change', () =>
+    onLanguage(picker.value, {
+      index,
+      trail,
+      variables,
+      sent: [...forms].flatMap(([place, f]) => (f.sent ? [place] : [])),
+      playing,
+      sound,
+      words,
+    }),
+  );
+  bar.append(
+    backIcon,
+    progress,
+    count,
+    nextIcon,
+    pauseButton,
+    soundButton,
+    wordsButton,
+    picker,
+    chapterButton,
+    restartIcon,
+    fullButton,
+    chapterMenu,
+  );
 
   const end = el('div', 'kp-end');
   end.hidden = true;
@@ -218,9 +348,67 @@ export function mount(root: HTMLElement, data: PlayerData, hooks: PlayerHooks = 
 
   root.append(live, frame, end, bar);
 
+  // ---- Voiceover --------------------------------------------------------------
+  let sound = kept?.sound ?? false;
+  let words = kept?.words ?? false;
+  const audio = new Audio();
+  audio.preload = 'none';
+  const pressed = (
+    button: HTMLButtonElement,
+    on: boolean,
+    name: keyof typeof ICONS,
+    label: string,
+  ) => {
+    button.replaceChildren(icon(name));
+    button.classList.toggle('kp-icon--on', on);
+    button.setAttribute('aria-label', label);
+    button.title = label;
+  };
+  function showSound() {
+    pressed(soundButton, sound, sound ? 'sound' : 'mute', sound ? labels.soundOff : labels.soundOn);
+    pressed(wordsButton, words, 'words', words ? labels.captionsOff : labels.captionsOn);
+    const voice = index < total ? steps[index]!.voice : null;
+    spoken.textContent = voice ? text(voice.text) : '';
+    spoken.hidden = !words || !voice;
+  }
+  /** Reads the current step aloud, if the viewer turned the sound on. */
+  function speak() {
+    audio.pause();
+    const voice = steps[index]?.voice;
+    if (!sound || !voice?.src || index !== shown) return;
+    audio.src = voice.src;
+    void audio.play().catch(() => {
+      // Refused or unavailable. The words are there to read.
+      sound = false;
+      words = true;
+      showSound();
+      schedule();
+    });
+  }
+  audio.addEventListener('ended', () => schedule());
+  soundButton.addEventListener('click', () => {
+    sound = !sound;
+    if (sound) words = true;
+    showSound();
+    speak();
+    schedule();
+    postHeight();
+  });
+  wordsButton.addEventListener('click', () => {
+    words = !words;
+    showSound();
+    postHeight();
+  });
+
   // ---- Behaviour ------------------------------------------------------------
+  const nameOf = (step: PlayerStep) =>
+    [step.heading, step.caption]
+      .filter(Boolean)
+      .map((x) => text(x!))
+      .join('. ') || labels.untitledStep;
+
   function announce(step: PlayerStep) {
-    live.textContent = `${fill(labels.stepOf, { n: index + 1, total })}. ${text(step.caption) || labels.untitledStep}`;
+    live.textContent = `${branched ? '' : `${fill(labels.stepOf, { n: index + 1, total })}. `}${nameOf(step)}`;
   }
 
   function schedule() {
@@ -228,15 +416,24 @@ export function mount(root: HTMLElement, data: PlayerData, hooks: PlayerHooks = 
     const step = steps[index];
     // Autoplay waits while there is something to fill in.
     if (step?.form && !formFor(step.id, step.form)?.sent) return;
-    if (playing && index < total)
-      timer = setTimeout(() => next(), data.settings.autoplaySeconds * 1000);
+    // Nor does it choose for the viewer, or take them to another page.
+    if (step?.choices?.length || step?.next?.to === 'url') return;
+    if (!playing || index >= total) return;
+    // While a step is read aloud, going on waits for the end of it.
+    if (sound && step?.voice?.src && !audio.ended && !audio.paused) return;
+    // Someone reading the words needs about as long as saying them takes.
+    const reading = words && !sound ? (step?.voice?.seconds ?? 0) : 0;
+    const wait = sound && step?.voice?.src ? 1 : Math.max(data.settings.autoplaySeconds, reading);
+    timer = setTimeout(() => next(), wait * 1000);
   }
 
   type Loaded = { img: HTMLImageElement; width: number; ready: boolean; done: Promise<boolean> };
   const loaded = new Map<number, Loaded>();
 
   /** Loads and decodes a step's image off screen, so showing it later never flashes. */
-  function load(i: number): Loaded {
+  function load(i: number): Loaded | null {
+    const image = steps[i]!.image;
+    if (!image) return null;
     const width = stage.clientWidth || root.clientWidth;
     const existing = loaded.get(i);
     // Reuse it unless the player has grown a lot since, such as in full screen.
@@ -244,7 +441,7 @@ export function mount(root: HTMLElement, data: PlayerData, hooks: PlayerHooks = 
     const node = el('img', 'kp-img');
     node.alt = '';
     node.decoding = 'sync';
-    setImage(node, steps[i]!.image, sizes());
+    setImage(node, image, sizes());
     const entry: Loaded = { img: node, width, ready: false, done: Promise.resolve(false) };
     entry.done = node.decode().then(
       () => (entry.ready = true),
@@ -259,8 +456,12 @@ export function mount(root: HTMLElement, data: PlayerData, hooks: PlayerHooks = 
 
   /** Keeps only the steps next to the current one in memory. */
   function preload() {
-    for (const i of loaded.keys()) if (Math.abs(i - index) > 1) loaded.delete(i);
-    if (index + 1 < total) load(index + 1);
+    for (const i of loaded.keys())
+      if (Math.abs(i - index) > 1 && i !== trail[trail.length - 1]) loaded.delete(i);
+    const step = steps[index];
+    const target = step?.next ?? step?.choices?.[0]?.target;
+    const ahead = target?.to === 'step' ? indexOf(target.step) : index + 1;
+    if (ahead < total) load(ahead);
   }
 
   function sizes() {
@@ -270,11 +471,18 @@ export function mount(root: HTMLElement, data: PlayerData, hooks: PlayerHooks = 
   function layout() {
     const step = steps[shown];
     if (!step || index >= total) return postHeight();
-    const width = stage.clientWidth;
+    const width = stage.clientWidth || root.clientWidth;
+    const narrow = width > 0 && width < NARROW_WIDTH;
+    root.classList.toggle('kp--narrow', narrow);
+    if (step.kind === 'chapter' || !step.image) {
+      zoom.style.transform = '';
+      bubble.style.left = '';
+      bubble.style.top = '';
+      bubble.removeAttribute('data-side');
+      return postHeight();
+    }
     if (!width) return;
     const height = (width * step.image.height) / step.image.width;
-    const narrow = width < NARROW_WIDTH;
-    root.classList.toggle('kp--narrow', narrow);
     const spot = step.hotspot
       ? {
           x: (step.hotspot.x / 100) * width,
@@ -329,11 +537,13 @@ export function mount(root: HTMLElement, data: PlayerData, hooks: PlayerHooks = 
     const atEnd = index >= total;
     const ticket = ++waiting;
     clearTimeout(timer);
+    audio.pause(); // Never read a step aloud after the viewer left it.
     setBusy(false);
     progressFill.style.width = `${total ? (Math.min(index + 1, total) / total) * 100 : 100}%`;
     count.textContent = `${Math.min(index + 1, total)} / ${total}`;
-    backIcon.disabled = index === 0;
-    nextIcon.disabled = atEnd || !!waitingForm();
+    backIcon.disabled = index === 0 && !trail.length;
+    closeChapters();
+    nextIcon.disabled = atEnd || !!waitingForm() || onlyChoices();
     if (atEnd) {
       showEnd();
       hooks.event?.('finished');
@@ -346,7 +556,7 @@ export function mount(root: HTMLElement, data: PlayerData, hooks: PlayerHooks = 
     }
     const entry = load(index);
     // The first step has nothing to keep on screen, so it appears at once.
-    if (entry.ready || shown < 0) show(entry, focus);
+    if (!entry || entry.ready || shown < 0) show(entry, focus);
     else {
       setBusy(true);
       void entry.done.then(() => {
@@ -356,7 +566,7 @@ export function mount(root: HTMLElement, data: PlayerData, hooks: PlayerHooks = 
   }
 
   /** Changes the picture, hotspot and caption together. */
-  function show(entry: Loaded, focus: boolean) {
+  function show(entry: Loaded | null, focus: boolean) {
     const step = steps[index]!;
     const ticket = waiting;
     shown = index;
@@ -366,12 +576,19 @@ export function mount(root: HTMLElement, data: PlayerData, hooks: PlayerHooks = 
     frame.hidden = false;
     end.hidden = true;
     error.hidden = true;
-    void entry.done.then((ok) => {
-      if (ticket === waiting) error.hidden = ok;
-    });
-    stage.style.aspectRatio = `${step.image.width} / ${step.image.height}`;
+    const chapter = step.kind === 'chapter';
+    root.classList.toggle('kp--chapter', chapter);
     zoom.querySelector('.kp-img')?.remove();
-    zoom.prepend(entry.img);
+    stage.hidden = !entry;
+    if (entry && step.image) {
+      void entry.done.then((ok) => {
+        if (ticket === waiting) error.hidden = ok;
+      });
+      stage.style.aspectRatio = `${step.image.width} / ${step.image.height}`;
+      zoom.prepend(entry.img);
+    }
+    heading.textContent = text(step.heading ?? '');
+    heading.hidden = !step.heading;
     caption.textContent = text(step.caption);
     caption.hidden = !step.caption;
     const form = formFor(step.id, step.form);
@@ -379,9 +596,25 @@ export function mount(root: HTMLElement, data: PlayerData, hooks: PlayerHooks = 
     bubble.classList.toggle('kp-bubble--form', !!form);
     const nextText = text(step.buttonText || (form && !form.sent ? labels.skip : labels.next));
     nextButton.textContent = nextText;
-    nextButton.hidden = !!waitingForm();
+    nextButton.hidden = !!waitingForm() || !!step.choices?.length;
+    choices.replaceChildren(
+      ...(waitingForm() ? [] : (step.choices ?? [])).map((choice) => {
+        const node = el('button', 'kp-btn', text(choice.text));
+        node.type = 'button';
+        node.addEventListener(
+          'click',
+          user(() => {
+            if (root.hasAttribute('aria-busy')) return;
+            hooks.event?.('choice_made', step.id, choice.id);
+            follow(choice.target, true);
+          }),
+        );
+        return node;
+      }),
+    );
+    choices.hidden = !choices.childElementCount;
     nextButton.classList.toggle('kp-btn--quiet', !!form && !form.sent);
-    backText.hidden = index === 0;
+    backText.hidden = index === 0 && !trail.length;
     if (step.hotspot) {
       hot.hidden = false;
       hot.className = `kp-hot kp-hot--${step.hotspot.style}`;
@@ -389,34 +622,96 @@ export function mount(root: HTMLElement, data: PlayerData, hooks: PlayerHooks = 
       hot.style.top = `${step.hotspot.y}%`;
       hot.style.width = `${step.hotspot.w}%`;
       hot.style.height = `${step.hotspot.h}%`;
-      hot.setAttribute(
-        'aria-label',
-        `${nextText}: ${text(step.caption) || labels.untitledStep}`.slice(0, 160),
-      );
+      hot.setAttribute('aria-label', `${nextText}: ${nameOf(step)}`.slice(0, 160));
     } else {
       hot.hidden = true;
     }
     announce(step);
-    hooks.event?.('step_seen', step.id);
+    if (kept)
+      kept = undefined; // The same step in another language was seen already.
+    else hooks.event?.('step_seen', step.id);
+    showSound();
+    speak();
     layout();
     preload();
     schedule();
     if (!focus) return;
     if (form && !form.sent) form.focus();
-    else (step.hotspot ? hot : nextButton).focus({ preventScroll: true });
+    else
+      (step.hotspot ? hot : (choices.querySelector('button') ?? nextButton)).focus({
+        preventScroll: true,
+      });
   }
 
   function go(target: number, focus = false) {
     index = Math.max(0, Math.min(total, target));
     render(focus);
   }
-  const next = (focus = false) => {
+  /** A step that no longer exists leads on to the one below, never nowhere. */
+  const indexOf = (id: string) => {
+    const found = steps.findIndex((s) => s.id === id);
+    return found < 0 ? index + 1 : found;
+  };
+  /** Choices are the only way on: there is no hotspot beside them. */
+  const onlyChoices = () => !!steps[index]?.choices?.length && !steps[index]?.hotspot;
+
+  function jump(target: number, focus: boolean) {
+    trail = [...trail, index].slice(-500);
+    go(target, focus);
+  }
+  function follow(target: PlayerTarget | null | undefined, focus: boolean) {
     const step = steps[index];
     if (step) hooks.event?.('step_completed', step.id);
-    go(index + 1, focus);
+    if (target?.to === 'url') return leave(target);
+    jump(target ? (target.to === 'end' ? total : indexOf(target.step)) : index + 1, focus);
+  }
+  function leave(target: { url: string; here?: boolean }) {
+    // Our own demos stay in place; other sites open beside an embedded demo, not inside it.
+    const own = target.here && new URL(target.url, location.href).origin === location.origin;
+    if (!own && !isSafeLink(target.url)) return jump(index + 1, true);
+    if (data.mode === 'page' || (own && data.mode === 'embed')) location.assign(target.url);
+    else window.open(target.url, '_blank', 'noopener');
+  }
+  const next = (focus = false) => {
+    if (index < total) follow(steps[index]!.next, focus);
   };
-  const back = (focus = false) => go(index - 1, focus);
-  const restart = (focus = false) => go(0, focus);
+  const back = (focus = false) => go(trail.pop() ?? index - 1, focus);
+  const restart = (focus = false) => {
+    trail = [];
+    go(0, focus);
+  };
+
+  // ---- Chapters --------------------------------------------------------------
+  function closeChapters() {
+    chapterMenu.hidden = true;
+    chapterButton.setAttribute('aria-expanded', 'false');
+  }
+  function openChapters() {
+    // A form that must be sent can't be skipped by jumping past it.
+    const gate = steps.findIndex(
+      (s, i) => i >= index && s.form?.required && !formFor(s.id, s.form)?.sent,
+    );
+    const current = chapters.filter((c) => c <= index).pop();
+    chapterMenu.replaceChildren(
+      ...chapters.map((i) => {
+        const item = el('button', 'kp-chapter', text(steps[i]!.heading!));
+        item.type = 'button';
+        item.disabled = gate >= 0 && i > gate;
+        if (i === current) item.setAttribute('aria-current', 'step');
+        item.addEventListener(
+          'click',
+          user(() => jump(i, true)),
+        );
+        return item;
+      }),
+    );
+    chapterMenu.hidden = false;
+    chapterButton.setAttribute('aria-expanded', 'true');
+    chapterMenu.querySelector<HTMLElement>('button:not(:disabled)')?.focus();
+  }
+  chapterButton.addEventListener('click', () =>
+    chapterMenu.hidden ? openChapters() : closeChapters(),
+  );
 
   function togglePlay() {
     playing = !playing;
@@ -438,6 +733,7 @@ export function mount(root: HTMLElement, data: PlayerData, hooks: PlayerHooks = 
       if (root.hasAttribute('aria-busy')) return;
       const form = waitingForm();
       if (form) form.focus();
+      else if (onlyChoices()) choices.querySelector('button')?.focus();
       else next(focus);
     });
 
@@ -476,10 +772,13 @@ export function mount(root: HTMLElement, data: PlayerData, hooks: PlayerHooks = 
   root.addEventListener('keydown', (event) => {
     const target = event.target as HTMLElement;
     if (target.closest('input, textarea, select, [contenteditable="true"]')) return;
-    if (event.key === 'ArrowRight' && index < total) {
+    if (event.key === 'Escape' && !chapterMenu.hidden) {
+      closeChapters();
+      chapterButton.focus();
+    } else if (event.key === 'ArrowRight' && index < total) {
       event.preventDefault();
       forward(true)();
-    } else if (event.key === 'ArrowLeft' && index > 0) {
+    } else if (event.key === 'ArrowLeft' && !backIcon.disabled) {
       event.preventDefault();
       user(() => back(true))();
     }
@@ -517,6 +816,8 @@ export function mount(root: HTMLElement, data: PlayerData, hooks: PlayerHooks = 
       clearTimeout(hintTimer);
       clearTimeout(busyTimer);
       waiting += 1;
+      audio.pause();
+      audio.removeAttribute('src');
       observer?.disconnect();
       window.removeEventListener('resize', layout);
       document.removeEventListener('fullscreenchange', onFullscreen);

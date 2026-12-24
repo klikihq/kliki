@@ -15,6 +15,7 @@ export const viewEventTypes = [
   'view',
   'step_seen',
   'step_completed',
+  'choice_made',
   'button_clicked',
   'finished',
 ] as const;
@@ -44,6 +45,7 @@ export const TrackInput = z.object({
         t: ViewEventType,
         at: Milliseconds,
         step: z.string().max(64).optional(),
+        choice: z.string().max(64).optional(),
       }),
     )
     .max(TRACKING_LIMITS.batch),

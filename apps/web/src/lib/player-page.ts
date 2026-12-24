@@ -21,7 +21,7 @@ export function playerAssetPath(kind: 'js' | 'css'): string {
   return `/player/player.${playerHash}.${kind}`;
 }
 
-/** Policy for pages that show a demo. Only our own player runs; images come from file storage. */
+/** Policy for pages that show a demo. Only our own player runs; images and sound come from file storage. */
 export function playerCsp(frameAncestors: string, options = { sends: false }): string {
   const files = fileOrigin();
   const self = new URL(getEnv().APP_URL).origin;
@@ -31,6 +31,7 @@ export function playerCsp(frameAncestors: string, options = { sends: false }): s
     "script-src 'self'",
     "style-src 'self'",
     `img-src ${img}`,
+    `media-src ${img}`,
     // Only pages that report visits or send forms may contact this server.
     ...(options.sends ? ["connect-src 'self'"] : []),
     "base-uri 'none'",
@@ -39,14 +40,20 @@ export function playerCsp(frameAncestors: string, options = { sends: false }): s
   ].join('; ');
 }
 
-function shell(title: string, head: string, body: string, bodyClass = ''): string {
+export function shell(
+  title: string,
+  head: string,
+  body: string,
+  bodyClass = '',
+  css = playerAssetPath('css'),
+): string {
   return `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${escapeHtml(title)}</title>
-<link rel="stylesheet" href="${playerAssetPath('css')}">
+<link rel="stylesheet" href="${css}">
 ${head}
 </head>
 <body class="kp-page${bodyClass ? ` ${bodyClass}` : ''}">

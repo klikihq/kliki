@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  addChapter,
   addSteps,
   deleteSteps,
   duplicateSteps,
@@ -11,7 +12,7 @@ import {
   type DraftStep,
 } from '@kliki/doc';
 import type { MessageKey, Vars } from '@kliki/i18n';
-import { DEMO_LIMITS, Step, type HotspotStyle } from '@kliki/schema';
+import { DEMO_LIMITS, flowProblems, Step, waysOn, type HotspotStyle } from '@kliki/schema';
 import {
   Alert,
   ArrowLeftIcon,
@@ -21,6 +22,8 @@ import {
   DialogContent,
   HistoryIcon,
   KeyboardIcon,
+  LanguageIcon,
+  MapIcon,
   Menu,
   MenuContent,
   MenuItem,
@@ -41,10 +44,15 @@ import { SubmitButton } from '@/components/form-bits';
 import { useT } from '@/components/i18n';
 import type { ActionState } from '@/lib/action-state';
 import { Canvas, CANVAS_SIZES, type Area } from './canvas';
+import { ChapterCanvas } from './chapter';
+import { useComments } from './comments-section';
+import type { LinkableDemo } from './flow-section';
 import { Inspector } from './inspector';
+import { MapDialog } from './map-dialog';
 import { ShareDialog, type Sharing } from './share-dialog';
 import { StepList } from './step-list';
 import { imageFiles, uploadImage, UploadError } from './upload';
+import { TranslateDialog } from './translate-dialog';
 import { useDemoDoc, useImages, type SignedImage } from './use-demo-doc';
 import { recordAgainAction } from '@/actions/recordings';
 import { VersionsDialog } from './versions-dialog';
@@ -65,6 +73,8 @@ export type EditorProps = {
   /** It was recorded from a plan that can be carried out again. */
   canRecordAgain: boolean;
   embedDomains: string[];
+  /** Published demos of this workspace that steps can lead to. */
+  linkable: LinkableDemo[];
 };
 
 export type Notice = { tone: 'error' | 'success' | 'info'; key: MessageKey; vars?: Vars } | null;
@@ -90,15 +100,19 @@ export function Editor(props: EditorProps) {
   const { images, add: addImage } = useImages(
     props.workspaceId,
     props.initialImages,
-    steps.map((s) => s.assetId),
+    steps.flatMap((s) => (s.assetId ? [s.assetId] : [])),
   );
+  const comments = useComments(props.demoId);
+  const problems = useMemo(() => flowProblems({ steps }), [steps]);
 
   const [focusState, setFocus] = useState<string | 'end' | null>(() => steps[0]?.id ?? null);
   const [selectedState, setSelected] = useState<string[]>(() => (steps[0] ? [steps[0].id] : []));
   const [blurAreas, setBlurAreas] = useState<Area[] | null>(null);
   const [uploading, setUploading] = useState<{ done: number; total: number } | null>(null);
   const [notice, setNotice] = useState<Notice>(null);
-  const [dialog, setDialog] = useState<'share' | 'versions' | 'shortcuts' | 'delete' | null>(null);
+  const [dialog, setDialog] = useState<
+    'share' | 'versions' | 'shortcuts' | 'delete' | 'map' | 'translate' | null
+  >(null);
   const [changedSincePublish, setChangedSincePublish] = useState(props.sharing.changed);
 
   // Focus and selection only point at steps that still exist (after undo, delete or restore).
@@ -124,6 +138,7 @@ export function Editor(props: EditorProps) {
 
   const focusStep = useMemo(() => steps.find((s) => s.id === focus) ?? null, [steps, focus]);
   const focusIndex = focusStep ? steps.indexOf(focusStep) : -1;
+  const focusImage = focusStep?.assetId ? (images.get(focusStep.assetId) ?? null) : null;
 
   // Load the neighbouring screenshots ahead, so moving between steps doesn't flash.
   const nearby = useRef<HTMLImageElement[]>([]);
@@ -243,6 +258,12 @@ export function Editor(props: EditorProps) {
     },
     [addImage, doc, focus, props.demoId],
   );
+
+  const newChapter = useCallback(() => {
+    const id = addChapter(doc, focus && focus !== 'end' ? focus : 'end');
+    setFocus(id);
+    setSelected([id]);
+  }, [doc, focus]);
 
   // ---------------------------------------------------------------------------
   // Keyboard, copy and paste
@@ -442,6 +463,14 @@ export function Editor(props: EditorProps) {
               <MoreIcon />
             </MenuTrigger>
             <MenuContent align="end">
+              <MenuItem onSelect={() => setDialog('map')}>
+                <MapIcon />
+                {t('flow.map')}
+              </MenuItem>
+              <MenuItem onSelect={() => setDialog('translate')}>
+                <LanguageIcon />
+                {t('translate.title')}
+              </MenuItem>
               <MenuItem onSelect={() => setDialog('shortcuts')}>
                 <KeyboardIcon />
                 {t('editor.shortcuts')}
@@ -484,6 +513,10 @@ export function Editor(props: EditorProps) {
           onFiles={addFiles}
           doc={doc}
           onMove={move}
+          onAddChapter={newChapter}
+          problems={problems}
+          onOpenMap={() => setDialog('map')}
+          comments={comments}
         />
 
         <main
@@ -512,11 +545,13 @@ export function Editor(props: EditorProps) {
               </Alert>
             </div>
           ) : null}
-          {focusStep ? (
+          {focusStep?.kind === 'chapter' ? (
+            <ChapterCanvas step={focusStep} image={focusImage} />
+          ) : focusStep ? (
             <Canvas
               key={focusStep.id}
               step={focusStep}
-              image={images.get(focusStep.assetId) ?? null}
+              image={focusImage}
               doc={doc}
               index={focusIndex}
               total={steps.length}
@@ -537,7 +572,11 @@ export function Editor(props: EditorProps) {
           isEnd={focus === 'end'}
           demo={demo}
           themeStyle={props.theme.hotspotStyle}
-          image={focusStep ? (images.get(focusStep.assetId) ?? null) : null}
+          image={focusImage}
+          workspaceId={props.workspaceId}
+          demoId={props.demoId}
+          linkable={props.linkable}
+          comments={comments}
           blurAreas={blurAreas}
           onBlurAreas={setBlurAreas}
           onImageReplaced={addImage}
@@ -566,6 +605,9 @@ export function Editor(props: EditorProps) {
         embedDomains={props.embedDomains}
         flush={() => demo.saver.flush()}
         variables={demo.variables}
+        problems={problems.length}
+        leadsToDemos={steps.some((s) => waysOn(s).some((w) => w.target?.to === 'demo'))}
+        onOpenMap={() => setDialog('map')}
         hasForms={demo.endForm !== null || steps.some((s) => s.form)}
         canDeletePeople={props.canDeletePeople}
         workspaceId={props.workspaceId}
@@ -577,6 +619,20 @@ export function Editor(props: EditorProps) {
         doc={doc}
         canPublish={props.canPublish}
         onRestored={() => setNotice({ tone: 'success', key: 'versions.restored' })}
+      />
+      <MapDialog
+        open={dialog === 'map'}
+        onOpenChange={(open) => setDialog(open ? 'map' : null)}
+        steps={steps}
+        problems={problems}
+        demos={props.linkable}
+        onSelect={select}
+      />
+      <TranslateDialog
+        open={dialog === 'translate'}
+        onOpenChange={(open) => setDialog(open ? 'translate' : null)}
+        doc={doc}
+        version={demo.version}
       />
       <ShortcutsDialog
         open={dialog === 'shortcuts'}

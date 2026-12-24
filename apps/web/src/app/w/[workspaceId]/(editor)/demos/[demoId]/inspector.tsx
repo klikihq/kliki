@@ -26,13 +26,22 @@ import {
 } from '@kliki/ui';
 import { useId, useState } from 'react';
 import { useT } from '@/components/i18n';
+import { Textarea } from '@/components/textarea';
 import { apiErrorMessage } from '@/lib/api-errors';
 import type { Area } from './canvas';
+import { ChapterSection } from './chapter';
+import { CommentsSection, type Comments } from './comments-section';
+import { FlowSection, type LinkableDemo } from './flow-section';
 import { FormSection, VariablesSection } from './form-editor';
 import type { Notice } from './editor';
 import type { DemoDoc, SignedImage } from './use-demo-doc';
+import { VoiceSection } from './voice-section';
 
 type Props = {
+  workspaceId: string;
+  demoId: string;
+  linkable: LinkableDemo[];
+  comments: Comments;
   doc: Y.Doc;
   step: DraftStep | null;
   isEnd: boolean;
@@ -50,15 +59,6 @@ type Props = {
   isLast: boolean;
   selectedCount: number;
 };
-
-export function Textarea(props: React.ComponentProps<'textarea'>) {
-  return (
-    <textarea
-      {...props}
-      className="min-h-24 w-full rounded-lg border border-line bg-paper px-3 py-2 text-base text-ink placeholder:text-muted/70 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus sm:text-sm"
-    />
-  );
-}
 
 export function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -92,12 +92,22 @@ function StepPanel(props: Props & { step: DraftStep }) {
   const { doc, step } = props;
   const hotspot = step.hotspot;
   const many = props.selectedCount > 1;
+  const chapter = step.kind === 'chapter';
 
   return (
     <>
-      <Section title={t('editor.caption')}>
+      {chapter ? (
+        <ChapterSection
+          key={step.id}
+          doc={doc}
+          demoId={props.demoId}
+          step={step}
+          onImage={props.onImageReplaced}
+        />
+      ) : null}
+      <Section title={t(chapter ? 'chapter.text' : 'editor.caption')}>
         <Field
-          label={t('editor.captionLabel')}
+          label={t(chapter ? 'chapter.text' : 'editor.captionLabel')}
           hint={`${step.caption.length} / ${DEMO_LIMITS.caption}`}
         >
           {(p) => (
@@ -105,7 +115,7 @@ function StepPanel(props: Props & { step: DraftStep }) {
               {...p}
               value={step.caption}
               maxLength={DEMO_LIMITS.caption}
-              placeholder={t('editor.captionPlaceholder')}
+              placeholder={chapter ? undefined : t('editor.captionPlaceholder')}
               onChange={(e) => {
                 const text = captionText(doc, step.id);
                 if (text) updateText(text, e.target.value, DEMO_LIMITS.caption);
@@ -116,92 +126,121 @@ function StepPanel(props: Props & { step: DraftStep }) {
         <p className="text-sm text-muted">
           {t('editor.captionVariables', { example: '{{first_name}}' })}
         </p>
-        <Field label={t('editor.buttonText')} hint={t('editor.buttonTextHint')}>
-          {(p) => (
-            <Input
-              {...p}
-              value={step.buttonText ?? ''}
-              maxLength={DEMO_LIMITS.buttonText}
-              placeholder={t('player.next')}
-              onChange={(e) => setButtonText(doc, step.id, e.target.value)}
-            />
-          )}
-        </Field>
-      </Section>
-
-      <Section title={t('editor.hotspot')}>
-        {hotspot ? (
-          <>
-            <Field label={t('editor.hotspotStyle')}>
-              {(p) => (
-                <Select
-                  {...p}
-                  value={hotspot.style ?? ''}
-                  onChange={(e) =>
-                    setHotspot(doc, step.id, {
-                      ...hotspot,
-                      style: (e.target.value || null) as HotspotStyle | null,
-                    })
-                  }
-                >
-                  <option value="">
-                    {t('editor.styleTheme', { style: t(`hotspotStyles.${props.themeStyle}`) })}
-                  </option>
-                  {hotspotStyles.map((s) => (
-                    <option key={s} value={s}>
-                      {t(`hotspotStyles.${s}`)}
-                    </option>
-                  ))}
-                </Select>
-              )}
-            </Field>
-            <Field label={t('editor.captionSide')}>
-              {(p) => (
-                <Select
-                  {...p}
-                  value={hotspot.side}
-                  onChange={(e) =>
-                    setHotspot(doc, step.id, {
-                      ...hotspot,
-                      side: e.target.value as typeof hotspot.side,
-                    })
-                  }
-                >
-                  {captionSides.map((s) => (
-                    <option key={s} value={s}>
-                      {t(`captionSides.${s}`)}
-                    </option>
-                  ))}
-                </Select>
-              )}
-            </Field>
-            <div>
-              <Button variant="secondary" size="sm" onClick={() => setHotspot(doc, step.id, null)}>
-                {t('editor.removeHotspot')}
-              </Button>
-            </div>
-          </>
-        ) : (
-          <>
-            <p className="text-sm text-muted">{t('editor.noHotspot')}</p>
-            <div>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() =>
-                  setHotspot(doc, step.id, { x: 44, y: 46, w: 12, h: 8, style: null, side: 'auto' })
-                }
-              >
-                {t('editor.addHotspot')}
-              </Button>
-            </div>
-          </>
+        {step.choices.length ? null : (
+          <Field label={t('editor.buttonText')} hint={t('editor.buttonTextHint')}>
+            {(p) => (
+              <Input
+                {...p}
+                value={step.buttonText ?? ''}
+                maxLength={DEMO_LIMITS.buttonText}
+                placeholder={t('player.next')}
+                onChange={(e) => setButtonText(doc, step.id, e.target.value)}
+              />
+            )}
+          </Field>
         )}
       </Section>
 
+      {chapter ? null : (
+        <Section title={t('editor.hotspot')}>
+          {hotspot ? (
+            <>
+              <Field label={t('editor.hotspotStyle')}>
+                {(p) => (
+                  <Select
+                    {...p}
+                    value={hotspot.style ?? ''}
+                    onChange={(e) =>
+                      setHotspot(doc, step.id, {
+                        ...hotspot,
+                        style: (e.target.value || null) as HotspotStyle | null,
+                      })
+                    }
+                  >
+                    <option value="">
+                      {t('editor.styleTheme', { style: t(`hotspotStyles.${props.themeStyle}`) })}
+                    </option>
+                    {hotspotStyles.map((s) => (
+                      <option key={s} value={s}>
+                        {t(`hotspotStyles.${s}`)}
+                      </option>
+                    ))}
+                  </Select>
+                )}
+              </Field>
+              <Field label={t('editor.captionSide')}>
+                {(p) => (
+                  <Select
+                    {...p}
+                    value={hotspot.side}
+                    onChange={(e) =>
+                      setHotspot(doc, step.id, {
+                        ...hotspot,
+                        side: e.target.value as typeof hotspot.side,
+                      })
+                    }
+                  >
+                    {captionSides.map((s) => (
+                      <option key={s} value={s}>
+                        {t(`captionSides.${s}`)}
+                      </option>
+                    ))}
+                  </Select>
+                )}
+              </Field>
+              <div>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setHotspot(doc, step.id, null)}
+                >
+                  {t('editor.removeHotspot')}
+                </Button>
+              </div>
+            </>
+          ) : (
+            <>
+              <p className="text-sm text-muted">{t('editor.noHotspot')}</p>
+              <div>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() =>
+                    setHotspot(doc, step.id, {
+                      x: 44,
+                      y: 46,
+                      w: 12,
+                      h: 8,
+                      style: null,
+                      side: 'auto',
+                    })
+                  }
+                >
+                  {t('editor.addHotspot')}
+                </Button>
+              </div>
+            </>
+          )}
+        </Section>
+      )}
+
+      <FlowSection doc={doc} step={step} steps={props.demo.steps} demos={props.linkable} />
+      <VoiceSection
+        key={`voice-${step.id}`}
+        doc={doc}
+        workspaceId={props.workspaceId}
+        demoId={props.demoId}
+        step={step}
+      />
       <FormSection key={step.id} doc={doc} place={step.id} form={step.form ?? null} />
       <VariablesSection doc={doc} variables={props.demo.variables} />
-      <BlurSection {...props} />
+      {chapter ? null : <BlurSection {...props} />}
+      <CommentsSection
+        key={`comments-${step.id}`}
+        demoId={props.demoId}
+        place={step.id}
+        comments={props.comments}
+      />
 
       <Section
         title={
@@ -346,7 +385,7 @@ function BlurSection(props: Props & { step: DraftStep }) {
   );
 }
 
-function EndPanel({ doc, demo }: Props) {
+function EndPanel({ doc, demo, demoId, comments }: Props) {
   const t = useT();
   const id = useId();
   const problem = demo.endProblem;
@@ -443,6 +482,7 @@ function EndPanel({ doc, demo }: Props) {
         ) : null}
         <p className="text-sm text-muted">{t('editor.autoplayHint')}</p>
       </Section>
+      <CommentsSection demoId={demoId} place="end" comments={comments} />
     </>
   );
 }

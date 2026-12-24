@@ -14,7 +14,8 @@ import {
 import { Button, Field, Input, PlusIcon, Select, TrashIcon } from '@kliki/ui';
 import { useState } from 'react';
 import { useT } from '@/components/i18n';
-import { Section, Textarea } from './inspector';
+import { Textarea } from '@/components/textarea';
+import { Section } from './inspector';
 
 const newField = (type: FormFieldType, label: string): FormField => ({
   id: crypto.getRandomValues(new Uint32Array(2)).join('-'),

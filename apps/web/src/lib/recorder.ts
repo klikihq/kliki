@@ -4,7 +4,8 @@ import { hotspotFor } from '@kliki/capture';
 import { db, type Prisma } from '@kliki/db';
 import {
   defaultEnd,
-  defaultSettings,
+  emptyContent,
+  plainStep,
   RECORDING_LIMITS,
   RecordedStep,
   type StartRecordingInput,
@@ -205,22 +206,18 @@ export async function finishRecording(
   // Never make a demo with a step quietly missing.
   if (rows.length !== expectedSteps) throw new RecorderError('steps_missing');
   const demoId = await createDemoFromRecording(actor.userId, recording, {
-    title: recording.title,
+    ...emptyContent(recording.title),
     steps: rows.map((row) => {
       const step = RecordedStep.parse(row.data);
       return {
+        ...plainStep,
         id: row.id,
-        kind: 'image',
         assetId: row.assetId,
         caption: step.caption,
         hotspot: hotspotFor(step.click, step.box),
-        buttonText: null,
-        form: null,
       };
     }),
     end: { ...defaultEnd, message: endMessage },
-    settings: { ...defaultSettings },
-    variables: [],
   });
   return { demoId, workspaceId: recording.workspaceId };
 }

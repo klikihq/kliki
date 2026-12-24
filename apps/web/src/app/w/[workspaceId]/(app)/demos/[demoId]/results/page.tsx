@@ -167,6 +167,49 @@ export default async function ResultsPage(
             </Table>
           </section>
 
+          {results.choices.length ? (
+            <section aria-labelledby="choices-title">
+              <h2 id="choices-title" className="text-xl font-semibold">
+                {t('results.choices')}
+              </h2>
+              <p className="mt-1 text-sm text-muted">{t('results.choicesHelp')}</p>
+              {results.choices.map((step) => {
+                const total = step.options.reduce((sum, o) => sum + o.count, 0);
+                const name = `${step.number ? `${step.number}. ` : ''}${step.caption || t('results.noCaption')}`;
+                return (
+                  <div key={step.stepId} className="mt-5">
+                    <h3 className="font-medium break-words">{name}</h3>
+                    <Table label={name}>
+                      <thead className="sr-only">
+                        <tr>
+                          <th>{t('results.choice')}</th>
+                          <th>{t('results.share')}</th>
+                          <th>{t('results.chosen')}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {step.options.map((o, i) => (
+                          <tr key={i}>
+                            <th scope="row" className={`${cell} font-normal break-words`}>
+                              {o.text ?? t('results.removedChoice')}
+                            </th>
+                            <td className={`${cell} w-2/5 !align-middle`}>
+                              <Bar part={total ? o.count / total : 0} />
+                            </td>
+                            <td className={numberCell}>
+                              {o.count}
+                              {total ? ` (${percent(o.count / total)})` : ''}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </Table>
+                  </div>
+                );
+              })}
+            </section>
+          ) : null}
+
           <div className="grid gap-10 md:grid-cols-2">
             <Breakdown
               id="devices"

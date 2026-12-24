@@ -103,7 +103,7 @@ export async function recordEvents(
   const page = token ? await shown(token) : null;
   if (!token || !page) return false;
   const { demo, content } = page;
-  const stepIds = new Set(content.steps.map((s) => s.id));
+  const choicesOf = new Map(content.steps.map((s) => [s.id, new Set(s.choices.map((c) => c.id))]));
 
   return db.$transaction(async (tx) => {
     let isNew = false;
@@ -138,15 +138,19 @@ export async function recordEvents(
 
     const started = visit.startedAt.getTime();
     const time = (at: number) => new Date(Math.min(now.getTime(), started + at));
-    const events = input.events.filter((e) =>
-      e.t.startsWith('step_') ? e.step !== undefined && stepIds.has(e.step) : true,
-    );
+    const onStep = (type: string) => type.startsWith('step_') || type === 'choice_made';
+    const events = input.events.filter((e) => {
+      if (!onStep(e.t)) return true;
+      const choices = choicesOf.get(e.step ?? '');
+      return !!choices && (e.t !== 'choice_made' || choices.has(e.choice ?? ''));
+    });
     await tx.viewEvent.createMany({
       data: events.map((e) => ({
         sessionId: visit.id,
         seq: e.n,
         type: e.t,
-        stepId: e.t.startsWith('step_') ? e.step! : null,
+        stepId: onStep(e.t) ? e.step! : null,
+        choiceId: e.t === 'choice_made' ? e.choice! : null,
         at: time(e.at),
       })),
       skipDuplicates: true,

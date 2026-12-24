@@ -190,7 +190,7 @@ export async function servePublicDemo(
   const html = playerPage(data, {
     index: mode === 'page' && demo.visibility === 'public' && open,
     url,
-    ogImage: !open || !content.steps.length ? null : `${url}/og`,
+    ogImage: !open || !content.steps.some((s) => s.assetId) ? null : `${url}/og`,
   });
   const response = htmlResponse(html, {
     csp: playerCsp(ancestors, { sends: !!data.track }),

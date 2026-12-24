@@ -368,3 +368,60 @@ stand-in's plans are written by hand, so 9 of 10 says nothing about a real model
 ### Left out, on purpose
 
 - HTML recording (Phase 5) and the optional schedule for "Record again". Neither is shown in the product.
+
+## Phase 4: storytelling — done 2026-12-24
+
+- [x] Branches: the next button, the hotspot or up to six choices lead to a step, the end, another demo or a
+      web address. Loops are allowed. A map, and warnings for steps nobody reaches and dead ends.
+- [x] Chapters with a text and a picture, and a chapter list in the player.
+- [x] Voiceover per step, recorded or uploaded, with captions. Never starts by itself.
+- [x] Translations side by side, marked missing or outdated. Viewers get their own language and can switch.
+- [x] Comments on steps, with resolve.
+- [x] Showcases, a demo hub widget with search, and routing pages with rules.
+- [x] Choices in Results and in each visit.
+- [x] Demo file format 3, with a migration from 2.
+
+### Plan
+
+1. `packages/schema`: format 3, the way through a demo, translations, pages. `packages/doc`: the same in the
+   shared document, so undo and versions include all of it.
+2. `packages/player`: choices, chapters, sound with captions, languages.
+3. Server: recordings, comments, pages, choices in results, export and import.
+4. Editor, Pages screens, docs, tests.
+
+### Decisions
+
+- **No tables for branches and translations**, although the spec suggests them. They are part of the demo, so
+  versions stay fixed, undo covers them and offline files hold them.
+- **One table for showcases and routing pages** instead of four. Both are read and written whole.
+- **Voiceover is stored as plain WAV**, about 3 MB a minute. The browser converts it. That plays everywhere,
+  needs no extra program on the server, and the server can check it completely.
+- **Publishing needs the words of every recording.** It stops for buttons that lead nowhere. Unreachable steps
+  and dead ends are only advice.
+- **Showcases, hubs and routing pages have no script.** They are plain HTML and ordinary forms.
+- Changes to a live page show at once, unlike demos. Such a page can't be saved in a broken state.
+- In a downloaded file, buttons to other demos go to the end screen: the file must not contain the server's
+  address.
+- Answers to a form's choices are stored in the original wording, whatever language the viewer used.
+- With branches the player hides "3 / 8", because no viewer passes all steps.
+
+### Risks
+
+- A demo with a lot of voiceover makes a large offline file.
+- The share of people who finish says less about a demo with branches: one that leads away to another demo or
+  site never reaches the end.
+
+### Checks run on 2026-12-24
+
+Lint, formatting, types, 312 unit and integration tests, licences, audit, production build, all 45 browser
+tests and the recording suite. The player is 12 KB of its 40 KB. The new screens were also looked at, on a
+computer and at 320 pixels.
+
+### Not done or not verified in Phase 4
+
+- **Chapters can't hold a video.** The spec asks for it; video comes in Phase 8.
+- Recordings are not translated, only their words. AI voices and AI translation come in Phase 9.
+- The player's small labels ("Full screen", "Chapters" and so on) are in English only.
+- Comments appear when the page is opened or looked at again, not live. That is Phase 5.
+- Views of showcases, hubs and routing pages themselves aren't counted.
+- Tested in Chromium only, with a pretend microphone. Safari and Firefox, and a real microphone, were not tried.

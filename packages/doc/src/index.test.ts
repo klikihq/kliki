@@ -1,7 +1,9 @@
-import { DemoContent, emptyContent } from '@kliki/schema';
+import { DemoContent, emptyContent, textFields, translationState } from '@kliki/schema';
 import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
 import {
+  addChapter,
+  addLanguage,
   addSteps,
   captionText,
   createUndoManager,
@@ -9,16 +11,25 @@ import {
   docAssetIds,
   duplicateSteps,
   endButtonProblem,
+  headingText,
   initDemoDoc,
   keyBetween,
   keysBetween,
   moveSteps,
   nudgeSteps,
+  pasteSteps,
   readDemo,
   readSteps,
+  readValidDemo,
+  removeLanguage,
   replaceContent,
+  setChoices,
   setEndButton,
   setHotspot,
+  setNext,
+  setStepImage,
+  setTranslation,
+  setVoice,
   titleText,
   updateText,
 } from './index';
@@ -171,5 +182,108 @@ describe('restoring a version', () => {
     const doc = new Y.Doc();
     initDemoDoc(doc, content);
     expect(readDemo(doc)).toEqual(content);
+  });
+});
+
+describe('branches', () => {
+  const to = (step: string) => ({ to: 'step' as const, step });
+
+  it('copies lead to each other, and to steps that exist here', () => {
+    const doc = new Y.Doc();
+    initDemoDoc(doc);
+    const [a, b, c] = addSteps(doc, [{ assetId: A }, { assetId: B }, { assetId: C }]) as string[];
+    setNext(doc, a!, to(b!));
+    setChoices(doc, b!, [{ id: 'x', text: 'Back', target: to(c!) }]);
+    const [a2, b2] = duplicateSteps(doc, [a!, b!]) as string[];
+    const copies = readSteps(doc);
+    expect(copies.find((s) => s.id === a2)!.next).toEqual(to(b2!));
+    expect(copies.find((s) => s.id === b2)!.choices[0]!.target).toEqual(to(c!));
+
+    const other = new Y.Doc();
+    initDemoDoc(other);
+    pasteSteps(other, readDemo(doc).steps.slice(1, 2), 'end');
+    expect(readSteps(other)[0]!.choices[0]!.target).toBeNull();
+  });
+
+  it('restoring an earlier version keeps ways to a step whose picture changed', () => {
+    const doc = new Y.Doc();
+    initDemoDoc(doc);
+    const [a, b] = addSteps(doc, [{ assetId: A }, { assetId: B }]) as string[];
+    setNext(doc, a!, to(b!));
+    const before = readDemo(doc);
+    setStepImage(doc, b!, C);
+    replaceContent(doc, before);
+    const steps = readSteps(doc);
+    expect(steps.map((s) => s.assetId)).toEqual([A, B]);
+    expect(steps[0]!.next).toEqual(to(steps[1]!.id));
+  });
+
+  it('adds a chapter without a picture', () => {
+    const doc = new Y.Doc();
+    initDemoDoc(doc);
+    const id = addChapter(doc, 'end');
+    updateText(headingText(doc, id)!, 'Setup');
+    expect(readValidDemo(doc)!.steps[0]).toMatchObject({
+      kind: 'chapter',
+      heading: 'Setup',
+      assetId: null,
+    });
+  });
+});
+
+describe('translations and voice', () => {
+  const setup = () => {
+    const doc = newDoc();
+    const [a, b] = addSteps(doc, [
+      { assetId: A, caption: 'Open settings' },
+      { assetId: B, caption: 'Save' },
+    ]) as [string, string];
+    addLanguage(doc, 'de');
+    const field = textFields(readDemo(doc)).find((f) => f.key === `s.${a}.caption`)!;
+    setTranslation(doc, 'de', field, 'Einstellungen öffnen');
+    return { doc, a, b, field };
+  };
+  const state = (doc: Y.Doc, key: string) => {
+    const demo = readDemo(doc);
+    return translationState(
+      textFields(demo).find((f) => f.key === key)!,
+      demo.translations[0]!.texts[key],
+    );
+  };
+
+  it('marks a translation outdated when the original changes, and current again when it is put back', () => {
+    const { doc, a, b, field } = setup();
+    expect(state(doc, field.key)).toBe('done');
+    expect(state(doc, `s.${b}.caption`)).toBe('missing');
+    updateText(captionText(doc, a)!, 'Open your settings');
+    expect(state(doc, field.key)).toBe('outdated');
+    updateText(captionText(doc, a)!, 'Open settings');
+    expect(state(doc, field.key)).toBe('done');
+  });
+
+  it('drops translations of deleted steps and brings them back with undo', () => {
+    const { doc, a, field } = setup();
+    const undo = createUndoManager(doc);
+    deleteSteps(doc, [a]);
+    expect(readDemo(doc).translations).toEqual([{ lang: 'de', texts: {} }]);
+    undo.undo();
+    expect(readDemo(doc).translations[0]!.texts[field.key]!.text).toBe('Einstellungen öffnen');
+  });
+
+  it('copies translations and recordings with a step, and restores both', () => {
+    const { doc, a } = setup();
+    setVoice(doc, a, { assetId: C, seconds: 3, text: 'Hello' });
+    expect(docAssetIds(doc)).toContain(C);
+    const before = readDemo(doc);
+    const [copy] = duplicateSteps(doc, [a]) as [string];
+    expect(readDemo(doc).translations[0]!.texts[`s.${copy}.caption`]!.text).toBe(
+      'Einstellungen öffnen',
+    );
+    expect(readSteps(doc).find((s) => s.id === copy)!.voice?.assetId).toBe(C);
+    removeLanguage(doc, 'de');
+    setVoice(doc, a, null);
+    expect(readDemo(doc).translations).toEqual([]);
+    replaceContent(doc, before);
+    expect(readDemo(doc)).toEqual(before);
   });
 });

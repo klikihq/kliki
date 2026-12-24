@@ -1,9 +1,11 @@
 'use client';
 
 import { moveSteps, type DraftStep, type Y } from '@kliki/doc';
+import type { FlowProblem } from '@kliki/schema';
 import { Button, cn, PlusIcon } from '@kliki/ui';
 import { useRef, useState } from 'react';
 import { useT } from '@/components/i18n';
+import { openComments, type Comments } from './comments-section';
 import { imageFiles } from './upload';
 import type { SignedImage } from './use-demo-doc';
 
@@ -18,6 +20,11 @@ type Props = {
   onFiles: (files: File[]) => void;
   doc: Y.Doc;
   onMove: (direction: -1 | 1) => void;
+  onAddChapter: () => void;
+  /** Steps with something to check, and how many things there are in all. */
+  problems: FlowProblem[];
+  onOpenMap: () => void;
+  comments: Comments;
 };
 
 const DRAG_TYPE = 'application/x-demo-step';
@@ -135,9 +142,13 @@ export function StepList(props: Props) {
         className="flex min-h-0 flex-1 gap-2 overflow-auto p-2 max-md:flex-row md:flex-col"
       >
         {steps.map((step, index) => {
-          const image = props.images.get(step.assetId);
+          const image = step.assetId ? props.images.get(step.assetId) : undefined;
           const isSelected = selected.includes(step.id);
           const isFocus = focus === step.id;
+          const chapter = step.kind === 'chapter';
+          const name = chapter ? step.heading || t('chapter.untitled') : step.caption;
+          const trouble = props.problems.some((p) => p.stepId === step.id);
+          const notes = openComments(props.comments, step.id);
           return (
             <li
               key={step.id}
@@ -147,7 +158,7 @@ export function StepList(props: Props) {
               }}
               role="option"
               aria-selected={isSelected}
-              aria-label={`${t('player.stepOf', { n: index + 1, total: steps.length })}. ${step.caption || t('player.untitledStep')}`}
+              aria-label={`${t('player.stepOf', { n: index + 1, total: steps.length })}. ${name || t('player.untitledStep')}${trouble ? `. ${t('editor.needsAttention')}` : ''}${notes ? `. ${t('comments.open', { count: notes })}` : ''}`}
               tabIndex={isFocus || (focus === null && index === 0) ? 0 : -1}
               draggable
               onDragStart={(e) => {
@@ -218,6 +229,13 @@ export function StepList(props: Props) {
                     draggable={false}
                     className="size-full object-cover object-top"
                   />
+                ) : chapter ? (
+                  <span
+                    aria-hidden="true"
+                    className="flex size-full items-center justify-center text-xs font-medium"
+                  >
+                    {t('chapter.title')}
+                  </span>
                 ) : null}
                 {step.hotspot ? (
                   <span
@@ -232,8 +250,22 @@ export function StepList(props: Props) {
                   />
                 ) : null}
               </span>
-              <span className="line-clamp-2 min-w-0 flex-1 self-start text-xs text-muted max-md:hidden">
-                {step.caption}
+              <span className="min-w-0 flex-1 self-start text-xs max-md:hidden">
+                <span className={cn('line-clamp-2', chapter ? 'font-medium' : 'text-muted')}>
+                  {name}
+                </span>
+                {trouble || notes ? (
+                  <span aria-hidden="true" className="mt-1 flex gap-1">
+                    {trouble ? (
+                      <span className="rounded bg-danger px-1.5 font-medium text-paper">!</span>
+                    ) : null}
+                    {notes ? (
+                      <span className="rounded border border-line bg-paper px-1.5 tabular-nums">
+                        {notes}
+                      </span>
+                    ) : null}
+                  </span>
+                ) : null}
               </span>
             </li>
           );
@@ -308,6 +340,21 @@ export function StepList(props: Props) {
         <p className="mt-1 hidden text-center text-xs text-muted md:block">
           {t('editor.dropHint')}
         </p>
+        <div className="mt-1 flex gap-1">
+          <Button variant="ghost" size="sm" className="flex-1" onClick={props.onAddChapter}>
+            {t('chapter.add')}
+          </Button>
+          {props.problems.length ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="flex-1 text-danger"
+              onClick={props.onOpenMap}
+            >
+              {t('flow.checkCount', { count: props.problems.length })}
+            </Button>
+          ) : null}
+        </div>
       </div>
     </nav>
   );

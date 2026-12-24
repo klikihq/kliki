@@ -2,6 +2,7 @@
 // Phase 1: demos, versions, editor documents, images, themes, embed domains.
 // Phase 2: connected recorders and their recordings.
 // Phase 3: tracked links, visits, form answers, webhooks.
+// Phase 4: comments, pages that show several demos.
 // Later phases add their own tables (see docs/PROGRESS.md).
 //
 // Conventions
@@ -44,6 +45,7 @@ model User {
 
   recordingRuns   RecordingRun[]
   browserSessions BrowserSession[]
+  comments        Comment[]        @relation("CommentAuthor")
 }
 
 model Session {
@@ -139,6 +141,9 @@ model Workspace {
   aiUsage         AiUsage[]
   recordingRuns   RecordingRun[]
   browserSessions BrowserSession[]
+
+  comments Comment[]
+  pages    DemoPage[]
 }
 
 model Member {
@@ -241,6 +246,7 @@ model Demo {
 
   promptRuns RecordingRun[] @relation("MadeByRun")
   updateRuns RecordingRun[] @relation("UpdatedByRun")
+  comments   Comment[]
 
   @@index([workspaceId, updatedAt])
 }
@@ -276,7 +282,7 @@ model CollabDocument {
   updatedAt   DateTime @updatedAt @db.Timestamptz(3)
 }
 
-/// An uploaded image. Belongs to a workspace so steps can be copied between its demos.
+/// An uploaded image, or a recording (kind "audio", 0 by 0). Belongs to a workspace so steps can be copied between its demos.
 /// Blurring rewrites the file in place: same id, new storage key, old files deleted.
 model Asset {
   id                String         @id @default(uuid())
@@ -475,6 +481,8 @@ model ViewEvent {
   type      String
   /// Step id, or "end" for a form on the last screen.
   stepId    String?
+  /// Which button, for choice_made.
+  choiceId  String?
   at        DateTime    @db.Timestamptz(3)
 
   @@unique([sessionId, seq])
@@ -656,4 +664,49 @@ model BrowserSession {
   createdAt   DateTime  @default(now()) @db.Timestamptz(3)
 
   @@unique([workspaceId, userId, site])
+}
+
+// ---------------------------------------------------------------------------
+// Storytelling (Phase 4). Branches, chapters, voiceover and translations are
+// part of the demo itself, so versions, undo and exported files hold them too.
+// ---------------------------------------------------------------------------
+
+/// A note about one step, for the people who make the demo. Viewers never see it.
+model Comment {
+  id          String    @id @default(uuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  demoId      String
+  demo        Demo      @relation(fields: [demoId], references: [id], onDelete: Cascade)
+  /// Step id, or "end".
+  place       String
+  authorId    String?
+  author      User?     @relation("CommentAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+  body        String
+  resolvedAt  DateTime? @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+
+  @@index([demoId, createdAt])
+  @@index([workspaceId])
+}
+
+/// A page that shows several demos: a showcase (also a demo hub), or a routing
+/// page that asks questions first. See packages/schema/src/pages.ts.
+model DemoPage {
+  id          String    @id @default(uuid())
+  /// Random id used in public links.
+  publicId    String    @unique
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  /// showcase or routing.
+  kind        String
+  title       String
+  /// Read and written as a whole. Holds ids of demos in the same workspace.
+  content     Json
+  live        Boolean   @default(false)
+  createdById String?
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @db.Timestamptz(3)
+
+  @@index([workspaceId, updatedAt])
 }
