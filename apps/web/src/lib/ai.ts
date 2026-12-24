@@ -4,6 +4,7 @@ import {
   anthropicProvider,
   costMicros,
   openaiProvider,
+  serviceOf,
   type AiErrorCode,
   type AiProvider,
   type AiProviderName,
@@ -46,11 +47,12 @@ export const AiSettingsInput = z
   .superRefine((s, ctx) => {
     // One price at 0 makes the limits count far too little. Only your own server is free, and
     // then both are 0.
+    const free = !!serviceOf(s).ownAddress;
     for (const [name, other] of [
       ['inputPrice', 'outputPrice'],
       ['outputPrice', 'inputPrice'],
     ] as const)
-      if (s[name] === 0 && (s.provider === 'anthropic' || s[other] > 0))
+      if (s[name] === 0 && (!free || s[other] > 0))
         ctx.addIssue({ code: 'custom', path: [name], message: 'validation.price' });
   });
 export type AiSettingsInput = z.infer<typeof AiSettingsInput>;
@@ -89,9 +91,11 @@ export async function getAiSettings(actorId: string, workspaceId: string) {
   await requireAccess(workspaceId, actorId, 'ai.manage');
   const row = await db.aiSettings.findUnique({ where: { workspaceId } });
   const spent = await spentThisMonth(workspaceId);
-  if (!row) return { settings: null, spent };
+  const privateAllowed = getEnv().ALLOW_PRIVATE_NETWORK;
+  if (!row) return { settings: null, spent, privateAllowed };
   return {
     spent,
+    privateAllowed,
     settings: {
       provider: row.provider as AiProviderName,
       baseUrl: row.baseUrl ?? '',
@@ -105,6 +109,12 @@ export async function getAiSettings(actorId: string, workspaceId: string) {
   };
 }
 
+function recipientOf(row: { provider: string; baseUrl: string | null }) {
+  const service = serviceOf(row);
+  // An address someone typed in says more than a name.
+  return service.ownAddress ? new URL(row.baseUrl!).host : service.name;
+}
+
 /** What people who record may know: who gets the data, and the limits. */
 export async function aiSummary(workspaceId: string) {
   const row = await db.aiSettings.findUnique({ where: { workspaceId } });
@@ -112,7 +122,7 @@ export async function aiSummary(workspaceId: string) {
   return {
     model: row.model,
     /** Where pages and pictures are sent. */
-    recipient: row.provider === 'anthropic' ? 'Anthropic' : new URL(row.baseUrl!).host,
+    recipient: recipientOf(row),
     inputPrice: row.inputPrice,
     outputPrice: row.outputPrice,
     monthlyLimit: row.monthlyLimit,
@@ -152,7 +162,8 @@ export async function saveAiSettings(actorId: string, workspaceId: string, input
   // A saved key only ever goes to the place it was entered for.
   const samePlace = before?.provider === input.provider && before.baseUrl === baseUrl;
   const key = input.key || (samePlace && before.key ? unseal('ai-key', before.key) : null);
-  if (input.provider === 'anthropic' && !key) throw new RuleError('ai.errors.keyMissing');
+  if (!serviceOf({ ...input, baseUrl }).ownAddress && !key)
+    throw new RuleError('ai.errors.keyMissing');
 
   try {
     await connect({ ...input, baseUrl, key }).ask({

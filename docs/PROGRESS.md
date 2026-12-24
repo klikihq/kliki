@@ -279,6 +279,9 @@ stand-in's plans are written by hand, so 9 of 10 says nothing about a real model
 - Buttons showed nothing until the next check. The server now answers as soon as something changes, the
   question closes when answered, and the page says when the AI is deciding.
 - The same question twice in a row could leave its buttons greyed out.
+- Settings → AI has a list of providers: Anthropic, OpenAI, Google, Mistral, xAI, OpenRouter, Ollama and
+  "another". Only Anthropic has been used with a real key; for the others the addresses, models and prices
+  come from their own documentation. A provider's thinking tokens are counted even if only its total has them.
 - Costs were far too low when one price was 0 (the input price was, so $1.04 counted as $0.07). A price of 0
   or an empty one is now refused, except both at 0 for your own server. Tokens of a model that declined
   halfway are counted too.

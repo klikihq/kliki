@@ -34,10 +34,17 @@ export function openaiProvider(options: {
     const url = input instanceof Request ? input.url : String(input);
     // Also covers addresses written as numbers, which are never looked up.
     checkUrl(url, options.allowPrivate);
-    return undiciFetch(url, {
+    const response = await undiciFetch(url, {
       ...(init as Parameters<typeof undiciFetch>[1]),
       dispatcher: agent,
       redirect: 'error',
+    });
+    if (response.status !== 400) return response;
+    // Google and xAI call a wrong key a bad request, each in its own words.
+    const text = await response.text();
+    return new Response(text, {
+      status: /api key/i.test(text) ? 401 : 400,
+      headers: { 'content-type': response.headers.get('content-type') ?? 'application/json' },
     });
   };
   const client = new OpenAI({
@@ -50,6 +57,12 @@ export function openaiProvider(options: {
     timeout: 180_000,
     maxRetries: 2,
   });
+
+  // OpenRouter passes questions on. Only to servers that keep to the shape of the answer.
+  const routing =
+    new URL(options.baseURL).hostname === 'openrouter.ai'
+      ? { provider: { require_parameters: true } }
+      : {};
 
   return {
     async ask<T>(question: Question<T>): Promise<Answer<T>> {
@@ -75,15 +88,18 @@ export function openaiProvider(options: {
               },
             ],
             response_format: zodResponseFormat(question.schema, question.name),
+            ...routing,
           },
           { signal: question.signal },
         );
       } catch (error) {
         throw asAiError(error);
       }
+      const { prompt_tokens = 0, completion_tokens = 0, total_tokens = 0 } = completion.usage ?? {};
       const usage = {
-        input: completion.usage?.prompt_tokens ?? 0,
-        output: completion.usage?.completion_tokens ?? 0,
+        input: prompt_tokens,
+        // Some providers count thinking only in the total, but do charge for it.
+        output: Math.max(completion_tokens, total_tokens - prompt_tokens),
       };
       const choice = completion.choices[0];
       if (choice?.message.refusal || choice?.finish_reason === 'content_filter')

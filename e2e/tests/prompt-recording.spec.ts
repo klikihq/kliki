@@ -69,7 +69,23 @@ test('an admin sets up AI; a wrong key is found right away', async ({ browser })
   await page.getByRole('link', { name: 'Set up AI' }).click();
 
   const section = page.getByRole('region', { name: 'AI', exact: true });
-  await section.getByLabel('Provider').selectOption('openai');
+  // Each provider brings its own models and prices.
+  const model = section.getByLabel('Model', { exact: true });
+  const price = section.getByLabel('Price per million input tokens');
+  await section.getByLabel('Provider').selectOption('Google (Gemini)');
+  await expect(model).toHaveValue('gemini-helium');
+  await expect(price).toHaveValue('1.5');
+  await expect(section.getByRole('link', { name: 'Get a key' })).toBeVisible();
+  await expect(section.getByLabel('Address')).toHaveCount(0);
+  await model.selectOption('Another model');
+  await expect(section.getByLabel('Name of the model')).toHaveValue('');
+  await expect(price).toHaveValue('');
+  await section.getByLabel('Provider').selectOption('OpenAI (GPT)');
+  await model.selectOption('GPT-6 Luna');
+  await expect(price).toHaveValue('0.1');
+  await section.screenshot({ path: 'test-results/ai-settings.png' });
+
+  await section.getByLabel('Provider').selectOption('custom');
   await section.getByLabel('Address').fill(aiUrl);
   await section.getByLabel('Model').fill('stand-in');
   await section.getByLabel('Price per million input tokens').fill('4');
@@ -83,6 +99,7 @@ test('an admin sets up AI; a wrong key is found right away', async ({ browser })
   await expect(section.getByText('It works. Settings saved.')).toBeVisible();
   await expect(section.getByText('A key ending in -key is saved.')).toBeVisible();
   await page.reload();
+  await expect(section.getByLabel('Provider')).toHaveValue('custom');
   expect(await page.content()).not.toContain(FAKE_KEY);
   await context.close();
 });

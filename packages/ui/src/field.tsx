@@ -27,7 +27,7 @@ export function Select({ className, ...props }: ComponentProps<'select'>) {
 
 type FieldProps = {
   label: string;
-  hint?: string | undefined;
+  hint?: ReactNode;
   error?: string | undefined;
   className?: string;
   children: (props: {

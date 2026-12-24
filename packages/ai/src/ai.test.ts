@@ -2,7 +2,7 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { costMicros } from './catalog';
+import { AI_SERVICES, costMicros, serviceOf } from './catalog';
 import { AiError, anthropicProvider, openaiProvider, type AiErrorCode } from './index';
 
 let reply: { status: number; body: unknown } = { status: 200, body: {} };
@@ -80,6 +80,21 @@ describe('a provider that speaks the OpenAI protocol', () => {
     }
   });
 
+  it('counts thinking that is only in the total', async () => {
+    reply = says('{"yes":true}');
+    Object.assign((reply.body as { usage: object }).usage, { total_tokens: 40 });
+    expect((await ask()).usage).toEqual({ input: 10, output: 30 });
+  });
+
+  it('knows a wrong key by what Google and xAI say about it', async () => {
+    const google = [{ error: { code: 400, message: 'Please pass a valid API key' } }];
+    const xai = { code: 'invalid-argument', error: 'Incorrect API key provided.' };
+    for (const body of [google, xai]) {
+      reply = { status: 400, body };
+      expect((await failure(ask())).code).toBe('bad_key');
+    }
+  });
+
   it('does not follow redirects or go to private addresses', async () => {
     last = { body: 'untouched' };
     expect((await failure(ask({ allowPrivate: false }))).code).toBe('unreachable');
@@ -154,6 +169,21 @@ describe('Anthropic', () => {
       expect(failed.code).toBe(code);
       expect(failed.usage.input).toBe(answer.status === 200 ? 12 : 0);
     }
+  });
+});
+
+describe('the list of providers', () => {
+  it('recognises saved settings by their address', () => {
+    for (const { id, provider, baseUrl } of AI_SERVICES)
+      expect(serviceOf({ provider, baseUrl: baseUrl || null }).id).toBe(id);
+    const at = (baseUrl: string) => serviceOf({ provider: 'openai', baseUrl }).id;
+    expect(at('https://api.openai.com/v1/')).toBe('openai');
+    expect(at('https://api.openai.com.example.com/v1')).toBe('custom');
+  });
+
+  it('has a price for every model it offers', () => {
+    for (const { models } of AI_SERVICES)
+      for (const model of models) expect(Math.min(model.input, model.output)).toBeGreaterThan(0);
   });
 });
 

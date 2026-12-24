@@ -136,7 +136,24 @@ describe('AI settings', () => {
     // Your own server may be free. Anthropic never is.
     const free = { inputPrice: 0, outputPrice: 0 };
     expect(wrong(free)).toBeUndefined();
-    expect(wrong({ ...free, provider: 'anthropic' })).toEqual(['inputPrice', 'outputPrice']);
+    for (const paid of [
+      { provider: 'anthropic', baseUrl: '' },
+      { provider: 'openai', baseUrl: 'https://api.openai.com/v1' },
+    ])
+      expect(wrong({ ...free, ...paid })).toEqual(['inputPrice', 'outputPrice']);
+  });
+
+  it('names the provider pages are sent to, and wants a key for it', async () => {
+    const { owner, id } = await setup();
+    const at = (baseUrl: string) =>
+      db.aiSettings.update({ where: { workspaceId: id }, data: { baseUrl } });
+    await at('https://generativelanguage.googleapis.com/v1beta/openai');
+    expect((await aiSummary(id))?.recipient).toBe('Google (Gemini)');
+    await at('https://ai.example.com/v1');
+    expect((await aiSummary(id))?.recipient).toBe('ai.example.com');
+    await expect(
+      saveAiSettings(owner.id, id, { ...settings, key: '', baseUrl: 'https://api.mistral.ai/v1' }),
+    ).rejects.toThrow('ai.errors.keyMissing');
   });
 
   it('never sends a saved key to another address', async () => {

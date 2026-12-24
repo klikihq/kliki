@@ -11,9 +11,15 @@ server carries it out while you watch. The result is an unpublished draft you ca
   `browser` container (about 1 GB to download, 4 GB on disk).
 - Without Docker: `pnpm browser:install`, once.
 
-**2. Connect an AI.** An admin opens Settings → AI and enters a provider, a key and a model. Either
-Anthropic, or any service that speaks the OpenAI protocol, such as your own Ollama server. The model
-must be able to look at pictures. The key is stored encrypted and never shown again.
+**2. Connect an AI.** An admin opens Settings → AI and picks a provider, enters a key and picks
+a model. On the list: Anthropic, OpenAI, Google, Mistral, xAI, OpenRouter, and Ollama on your own
+computer (this needs `ALLOW_PRIVATE_NETWORK=true`). "Another provider" takes the address of any service
+that speaks the OpenAI protocol. Prices are filled in for the models on the list; they can change, so
+compare them with the provider's own. Another model must be able to look at pictures and to answer in a
+fixed format (JSON schema).
+
+A workspace uses one provider at a time. Switching replaces the saved key. The key is stored encrypted
+and never shown again.
 
 **3. Set limits.** Per month and per recording, in US dollars. They are worked out from the prices you
 enter, so a price that is too low makes them stop too late. Prices of 0 are only accepted for your own
