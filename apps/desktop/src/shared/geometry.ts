@@ -107,5 +107,8 @@ export function hiddenParts(
   return parts;
 }
 
-/** The window under the pointer. */
-export const windowAt = (windows: OpenWindow[], p: Point) => windows.find((w) => contains(w, p));
+/** The window under the pointer. The Dock's own is as big as the screen and in front of all others. */
+export const windowAt = (windows: OpenWindow[], p: Point) => {
+  const under = windows.filter((w) => contains(w, p));
+  return under.find((w) => !w.shell) ?? under[0];
+};

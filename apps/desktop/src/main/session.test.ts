@@ -234,10 +234,10 @@ describe('what is left out', () => {
 
   it('covers other programs in front of a window, but not its own menus', async () => {
     windows = [
+      win(10, 'Dock', 0, { solid: false, shell: true, w: 1000 }),
       win(7, 'Mail list', 0),
       win(8, 'Notes', 300, { pid: 5, solid: false }),
       win(9, 'Chat bubble', 550, { solid: false }),
-      win(10, 'Menu bar', 0, { solid: false, shell: true, w: 1000 }),
       win(5, 'Notes', 200),
     ];
     const session = await begin({ kind: 'window', id: 5 });

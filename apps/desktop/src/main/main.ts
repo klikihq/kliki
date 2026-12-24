@@ -280,7 +280,7 @@ async function listSources(): Promise<SourceList> {
         };
       }),
       windows: (await listener.firstWindows())
-        .filter((w) => !own.has(w.pid) && w.w > 120 && w.h > 80 && (w.solid || w.title))
+        .filter((w) => !own.has(w.pid) && !w.shell && w.w > 120 && w.h > 80 && (w.solid || w.title))
         .filter((w) => !seen.has(w.id) && seen.add(w.id))
         .map(({ id, app: name, title }) => ({ id, app: name, title })),
     };

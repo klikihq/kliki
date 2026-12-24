@@ -94,6 +94,18 @@ func describe(_ n: Int, _ point: CGPoint) {
   ])
 }
 
+/// Programs made with web technology only tell the names of their buttons when asked to.
+var asked = Set<pid_t>()
+func askForNames(_ pid: pid_t) {
+  guard AXIsProcessTrusted(), asked.insert(pid).inserted else { return }
+  reading.async { tellNames(pid, true) }
+}
+func tellNames(_ pid: pid_t, _ on: Bool) {
+  let program = AXUIElementCreateApplication(pid)
+  AXUIElementSetMessagingTimeout(program, 0.4)
+  AXUIElementSetAttributeValue(program, "AXManualAccessibility" as CFString, on as CFBoolean)
+}
+
 // MARK: Windows
 
 var last = ""
@@ -111,6 +123,7 @@ func windows() {
     let alpha = window[kCGWindowAlpha as String] as? Double ?? 1
     let layer = window[kCGWindowLayer as String] as? Int ?? 0
     if alpha == 0 { continue }
+    if layer == 0, let pid = window[kCGWindowOwnerPID as String] as? Int { askForNames(pid_t(pid)) }
     list.append([
       "id": window[kCGWindowNumber as String] as? Int ?? 0,
       "pid": window[kCGWindowOwnerPID as String] as? Int ?? 0,
@@ -158,6 +171,9 @@ windows()
 // The recorder closes this when it ends.
 DispatchQueue.global().async {
   while !FileHandle.standardInput.availableData.isEmpty {}
-  exit(0)
+  DispatchQueue.main.async {
+    for pid in asked { tellNames(pid, false) }
+    exit(0)
+  }
 }
 app.run()

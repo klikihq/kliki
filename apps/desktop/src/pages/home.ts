@@ -67,6 +67,8 @@ function receive(next: HomeState) {
 }
 
 function draw() {
+  // Something that was still being looked up when the person went on.
+  if (view === 'review' || view === 'upload') return;
   const active = document.activeElement?.id;
   root.className = 'home';
   root.replaceChildren(
