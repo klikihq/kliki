@@ -6,6 +6,8 @@ import { Button, cn, PlusIcon } from '@kliki/ui';
 import { useRef, useState } from 'react';
 import { useT } from '@/components/i18n';
 import { openComments, type Comments } from './comments-section';
+import type { Live } from './live';
+import { StepPeople, useHere } from './people';
 import { imageFiles } from './upload';
 import type { SignedImage } from './use-demo-doc';
 
@@ -25,6 +27,7 @@ type Props = {
   problems: FlowProblem[];
   onOpenMap: () => void;
   comments: Comments;
+  live: Live;
 };
 
 const DRAG_TYPE = 'application/x-demo-step';
@@ -116,6 +119,8 @@ export function StepList(props: Props) {
     setDragging(null);
   }
 
+  const here = useHere(props.live);
+
   return (
     <nav
       aria-label={t('editor.steps')}
@@ -158,7 +163,7 @@ export function StepList(props: Props) {
               }}
               role="option"
               aria-selected={isSelected}
-              aria-label={`${t('player.stepOf', { n: index + 1, total: steps.length })}. ${name || t('player.untitledStep')}${trouble ? `. ${t('editor.needsAttention')}` : ''}${notes ? `. ${t('comments.open', { count: notes })}` : ''}`}
+              aria-label={`${t('player.stepOf', { n: index + 1, total: steps.length })}. ${name || t('player.untitledStep')}${trouble ? `. ${t('editor.needsAttention')}` : ''}${notes ? `. ${t('comments.open', { count: notes })}` : ''}${here(step.id) ? `. ${here(step.id)}` : ''}`}
               tabIndex={isFocus || (focus === null && index === 0) ? 0 : -1}
               draggable
               onDragStart={(e) => {
@@ -249,6 +254,7 @@ export function StepList(props: Props) {
                     }}
                   />
                 ) : null}
+                <StepPeople live={props.live} step={step.id} />
               </span>
               <span className="min-w-0 flex-1 self-start text-xs max-md:hidden">
                 <span className={cn('line-clamp-2', chapter ? 'font-medium' : 'text-muted')}>
@@ -307,6 +313,8 @@ export function StepList(props: Props) {
           ) : null}
           <span className="w-5" />
           <span className="flex-1 font-medium">{t('editor.endScreen')}</span>
+          <StepPeople live={props.live} step="end" />
+          <span className="sr-only">{here('end')}</span>
           {props.endProblem ? (
             <span className="text-xs font-medium text-danger">{t('editor.needsAttention')}</span>
           ) : null}

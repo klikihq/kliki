@@ -18,4 +18,5 @@ if (existsSync(join(app, 'public')))
 // The packed browser recorder, for people to download from this server.
 const recorder = join(app, '../extension/.output/recorder.zip');
 if (existsSync(recorder)) cpSync(recorder, join(target, 'recorder.zip'));
-cpSync(join(app, 'client-ip.cjs'), join(target, 'client-ip.cjs'));
+for (const file of ['client-ip.cjs', 'live.cjs']) cpSync(join(app, file), join(target, file));
+cpSync(join(app, '../collab/dist/live-server.cjs'), join(target, 'live-server.cjs'));

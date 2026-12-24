@@ -7,7 +7,6 @@ import {
   setEndButton,
   setHotspot,
   setSettings,
-  updateText,
   type DraftStep,
   type Y,
 } from '@kliki/doc';
@@ -35,6 +34,7 @@ import { FlowSection, type LinkableDemo } from './flow-section';
 import { FormSection, VariablesSection } from './form-editor';
 import type { Notice } from './editor';
 import type { DemoDoc, SignedImage } from './use-demo-doc';
+import { SharedTextarea } from './shared-text';
 import { VoiceSection } from './voice-section';
 
 type Props = {
@@ -111,15 +111,14 @@ function StepPanel(props: Props & { step: DraftStep }) {
           hint={`${step.caption.length} / ${DEMO_LIMITS.caption}`}
         >
           {(p) => (
-            <Textarea
+            <SharedTextarea
+              key={step.id}
               {...p}
+              as={Textarea}
+              text={() => captionText(doc, step.id)}
               value={step.caption}
               maxLength={DEMO_LIMITS.caption}
               placeholder={chapter ? undefined : t('editor.captionPlaceholder')}
-              onChange={(e) => {
-                const text = captionText(doc, step.id);
-                if (text) updateText(text, e.target.value, DEMO_LIMITS.caption);
-              }}
             />
           )}
         </Field>
@@ -397,14 +396,13 @@ function EndPanel({ doc, demo, demoId, comments }: Props) {
           hint={`${demo.endMessage.length} / ${DEMO_LIMITS.endMessage}`}
         >
           {(p) => (
-            <Textarea
+            <SharedTextarea
               {...p}
+              as={Textarea}
+              text={() => endMessageText(doc)}
               value={demo.endMessage}
               maxLength={DEMO_LIMITS.endMessage}
               placeholder={t('editor.endMessagePlaceholder')}
-              onChange={(e) =>
-                updateText(endMessageText(doc), e.target.value, DEMO_LIMITS.endMessage)
-              }
             />
           )}
         </Field>

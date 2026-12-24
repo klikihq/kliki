@@ -8,7 +8,7 @@ Every package below was checked against a list of licences that can be combined 
 Native packages built for one kind of computer are listed once, as `<platform>`.
 fsevents is only installed on macOS.
 
-## Used by the running app (382)
+## Used by the running app (390)
 
 | Package | Version | Licence | Source |
 | --- | --- | --- | --- |
@@ -66,6 +66,9 @@ fsevents is only installed on macOS.
 | @floating-ui/dom | 1.8.1 | MIT | <https://floating-ui.com> |
 | @floating-ui/react-dom | 2.1.10 | MIT | <https://floating-ui.com/docs/react-dom> |
 | @floating-ui/utils | 0.2.13 | MIT | <https://floating-ui.com> |
+| @hocuspocus/common | 4.11.0 | MIT | <https://hocuspocus.dev> |
+| @hocuspocus/provider | 4.11.0 | MIT | <https://hocuspocus.dev> |
+| @hocuspocus/server | 4.11.0 | MIT | <https://hocuspocus.dev> |
 | @img/colour | 1.1.0 | MIT | <https://github.com/lovell/colour#readme> |
 | @img/sharp-<platform> | 0.35.6 | Apache-2.0 | <https://sharp.pixelplumbing.com> |
 | @img/sharp-libvips-<platform> | 1.3.5 | LGPL-3.0-or-later | <https://sharp.pixelplumbing.com> |
@@ -74,6 +77,7 @@ fsevents is only installed on macOS.
 | @jridgewell/resolve-uri | 3.1.3 | MIT | <https://github.com/jridgewell/resolve-uri#readme> |
 | @jridgewell/sourcemap-codec | 1.6.0 | MIT | <https://github.com/jridgewell/sourcemaps/tree/main/packages/sourcemap-codec> |
 | @jridgewell/trace-mapping | 0.3.31 | MIT | <https://github.com/jridgewell/sourcemaps/tree/main/packages/trace-mapping> |
+| @lifeomic/attempt | 3.1.0 | MIT | <https://github.com/lifeomic/attempt#readme> |
 | @next/env | 16.5.3 | MIT | <https://github.com/vercel/next.js#readme> |
 | @next/safe-image-optimization | 0.0.5 | MIT | <https://github.com/vercel-labs/next-safe-image-optimization#readme> |
 | @next/safe-image-optimization-<platform> | 0.0.5 | MIT | <https://github.com/vercel-labs/next-safe-image-optimization#readme> |
@@ -201,6 +205,7 @@ fsevents is only installed on macOS.
 | @vitest/spy | 5.1.2 | MIT | <https://vitest.dev/api/mock> |
 | ajv | 8.20.0 | MIT | <https://ajv.js.org> |
 | assertion-error | 2.0.1 | MIT | <https://github.com/chaijs/assertion-error#readme> |
+| async-mutex | 0.5.0 | MIT | <https://github.com/DirtyHairy/async-mutex#readme> |
 | aws-ssl-profiles | 1.1.2 | MIT | <https://github.com/mysqljs/aws-ssl-profiles#readme> |
 | baseline-browser-mapping | 2.11.46 | Apache-2.0 | <https://github.com/web-platform-dx/baseline-browser-mapping#readme> |
 | better-auth | 1.7.31 | MIT | <https://better-auth.com> |
@@ -221,6 +226,7 @@ fsevents is only installed on macOS.
 | convert-source-map | 2.0.0 | MIT | <https://github.com/thlorenz/convert-source-map> |
 | cron-parser | 5.11.0 | MIT | <https://github.com/harrisiirak/cron-parser#readme> |
 | cross-spawn | 7.1.2 | MIT | <https://github.com/moxystudio/node-cross-spawn> |
+| crossws | 0.4.17 | MIT | <https://crossws.h3.dev> |
 | csstype | 3.2.4 | MIT | <https://github.com/frenic/csstype#readme> |
 | d3-array | 3.2.1, 3.2.4 | ISC | <https://d3js.org/d3-array/> |
 | d3-color | 3.1.0 | ISC | <https://d3js.org/d3-color/> |
@@ -285,6 +291,7 @@ fsevents is only installed on macOS.
 | json-schema-to-ts | 3.1.1 | MIT | <https://github.com/ThomasAribart/json-schema-to-ts#readme> |
 | json-schema-traverse | 1.0.0 | MIT | <https://github.com/epoberezkin/json-schema-traverse#readme> |
 | json5 | 2.2.3 | MIT | <http://json5.org/> |
+| kleur | 4.1.5 | MIT | <https://github.com/lukeed/kleur#readme> |
 | kysely | 0.29.10 | MIT | <https://kysely.dev> |
 | lib0 | 0.2.121 | MIT | <https://github.com/dmonad/lib0#readme> |
 | lightningcss | 1.33.0 | MPL-2.0 | <https://github.com/parcel-bundler/lightningcss#readme> |
@@ -390,6 +397,7 @@ fsevents is only installed on macOS.
 | why-is-node-running | 3.2.1 | MIT | <https://github.com/mafintosh/why-is-node-running> |
 | ws | 8.23.4 | MIT | <https://github.com/websockets/ws> |
 | xtend | 4.0.2 | MIT | <https://github.com/Raynos/xtend> |
+| y-protocols | 1.0.7 | MIT | <https://github.com/yjs/y-protocols#readme> |
 | yallist | 3.1.1 | ISC | <https://github.com/isaacs/yallist#readme> |
 | yjs | 13.6.33 | MIT | <https://docs.yjs.dev> |
 | zeptomatch | 2.1.0 | MIT | <https://github.com/fabiospampinato/zeptomatch#readme> |

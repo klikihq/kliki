@@ -82,3 +82,4 @@ export * from './sharing';
 export * from './recording';
 export * from './forms';
 export * from './tracking';
+export * from './live';

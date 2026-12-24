@@ -18,7 +18,7 @@ import { Section } from './inspector';
 
 export type Comments = ReturnType<typeof useComments>;
 
-/** The demo's comments. Loaded with the editor and again when someone comes back to the tab. */
+/** The demo's comments. Loaded with the editor, when they change and when someone comes back to the tab. */
 export function useComments(demoId: string) {
   const [list, setList] = useState<CommentView[]>([]);
   const [error, setError] = useState<MessageKey | null>(null);
@@ -33,15 +33,16 @@ export function useComments(demoId: string) {
       return false;
     }
   }, []);
+  const reload = useCallback(() => {
+    if (document.visibilityState === 'visible') void run(listCommentsAction(demoId));
+  }, [demoId, run]);
   useEffect(() => {
-    const load = () => {
-      if (document.visibilityState === 'visible') void run(listCommentsAction(demoId));
-    };
+    const load = () => reload();
     load();
     document.addEventListener('visibilitychange', load);
     return () => document.removeEventListener('visibilitychange', load);
-  }, [demoId, run]);
-  return { list, error, run };
+  }, [reload]);
+  return { list, error, run, reload };
 }
 
 export const openComments = (comments: Comments, place: string) =>

@@ -17,6 +17,7 @@ worker to run. "Record with AI" can add a browser container.
 | Folder                         | What                                                                                             |
 | ------------------------------ | ------------------------------------------------------------------------------------------------ |
 | `apps/web`                     | The Next.js app. Rules live in `src/lib`; pages, actions and routes call them                    |
+| `apps/collab`                  | Live editing: passes changes and presence on between editors                                     |
 | `apps/extension`               | The recorder for Chrome and Edge                                                                 |
 | `apps/sample-app`              | Harbour, a made-up product, and a stand-in AI, for tests                                         |
 | `packages/schema`              | Shape and limits of a demo, a demo file and a recording. MIT                                     |
@@ -35,8 +36,8 @@ worker to run. "Record with AI" can add a browser container.
 ## How a demo lives
 
 1. **Draft.** The editor changes a Yjs document in the browser and sends small updates. The server merges
-   them, checks the result against `packages/schema` and saves it. This is also what live co-editing will
-   build on.
+   them, checks the result against `packages/schema` and saves it. Other people's changes come through live
+   editing, see below.
 2. **Published version.** Publishing stores a fixed copy. Viewers only ever see that copy, never the draft.
 3. **Page.** `/d/ID` and `/embed/ID` are small pages with the content as JSON and the player script. They
    don't load the app.
@@ -62,14 +63,29 @@ worker to run. "Record with AI" can add a browser container.
   [prompt-recording.md](prompt-recording.md).
 - **The product's name** stays out of the database and the demo format. See [brand.md](brand.md).
 
+## Live editing
+
+`apps/collab` is a small [Hocuspocus](https://tiptap.dev/docs/hocuspocus) server. The web app starts it as a
+process of its own when the first editor opens (`apps/web/live.cjs`) and passes connections to `/live` on to
+it, so it needs no port, container or setting. If it stops, it is started again at the next connection.
+
+- **Saving doesn't depend on it.** Every editor saves its own changes through the web app, which checks them.
+  Without live editing people can go on working; others then see the changes later.
+- **Getting in** takes a pass from the web app, signed and valid for a minute, for one person, sign-in and
+  demo. The live server checks the role in the database again and refuses changes from viewers.
+- **PostgreSQL tells it** about changed roles, removals, sign-outs, comments, blurred pictures and changes
+  saved without it (triggers and `NOTIFY live_editing`). Once a minute it checks everyone again.
+- Names come from the database, never from the page.
+
 ## Background work
 
 Runs inside the web app, using [pg-boss](https://github.com/timgit/pg-boss) in the same database (schema
 `jobs`): file clean-up every 15 minutes, deleting old visits every hour. Webhook messages wait in their own
 table and are looked for every 3 seconds, so a restart loses none.
 
-Several copies of the app can share a database and storage. One exception: a running "Record with AI" lives
-in the memory of the copy that started it.
+Several copies of the app can share a database and storage. Two exceptions: a running "Record with AI" lives
+in the memory of the copy that started it, and people editing a demo through different copies get each other's
+changes but don't see each other's names and mouse pointers.
 
 ## Starting up
 

@@ -1344,5 +1344,22 @@
       "optionText": "Write the text of every answer.",
       "noRules": "Add at least one rule that shows a demo."
     }
+  },
+  "live": {
+    "online": "Online",
+    "reconnecting": "Reconnecting…",
+    "offline": "Offline",
+    "onlineHint": "Everyone who has this demo open sees each other's changes at once.",
+    "aloneHint": "You can go on working. Changes from others appear when the connection is back.",
+    "people": "Also here",
+    "more": "+{count}",
+    "here": "Here now: {names}.",
+    "follow": "Follow {name}",
+    "followViewer": "Follow {name}, who is watching",
+    "stopFollowing": "Stop following {name}",
+    "stepDeleted": "Someone else deleted the step you were on.",
+    "bringBack": "Bring it back",
+    "watching": "You're watching. Only editors can change this demo.",
+    "noSteps": "This demo has no steps yet."
   }
 }

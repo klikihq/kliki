@@ -46,18 +46,18 @@ your settings and data. To put it on the internet for others, or to run it from 
   site, or download one HTML file that works offline.
 - **See** [who watched and where they stopped](docs/analytics.md), collect leads, and send them on with
   [webhooks](docs/webhooks.md).
-- **Work together** in workspaces with roles and invites. One person at a time per demo, for now.
+- **Work together** in workspaces with roles and invites, several people on the same demo at once: you see each
+  other's changes, steps and mouse pointers.
 
 ## Roadmap
 
 Not built yet, in this order. No dates are promised.
 
-1. Editing the same demo together, live
-2. Desktop recorder for macOS and Windows
-3. HTML demos, where text and numbers stay editable
-4. Video steps, and export to video, GIF and PDF
-5. AI help with writing and checking demos, and an API
-6. Voiceovers in your own voice, only with proven consent
+1. Desktop recorder for macOS and Windows
+2. HTML demos, where text and numbers stay editable
+3. Video steps, and export to video, GIF and PDF
+4. AI help with writing and checking demos, and an API
+5. Voiceovers in your own voice, only with proven consent
 
 ## Documentation
 

@@ -1,7 +1,7 @@
 import { db } from '@kliki/db';
 import { docAssetIds, docFromUpdate } from '@kliki/doc';
 import type { Metadata } from 'next';
-import { notFound, redirect } from 'next/navigation';
+import { notFound } from 'next/navigation';
 import { features, getEnv } from '@/env';
 import { EDITOR_LINK_SECONDS, signAssets } from '@/lib/assets';
 import { demoFor, demosToLinkTo, readDocState } from '@/lib/demos';
@@ -11,6 +11,7 @@ import { listEmbedDomains, themeFor } from '@/lib/theme';
 import { loadWorkspace } from '@/lib/workspace-context';
 import { WorkspaceError } from '@/lib/workspaces';
 import { Editor } from './editor';
+import { Watch } from './watch';
 
 export const metadata: Metadata = { title: 'Editor' };
 
@@ -19,12 +20,9 @@ export default async function EditorPage(props: PageProps<'/w/[workspaceId]/demo
   const { user, member } = await loadWorkspace(workspaceId);
   if (!member) return null; // The workspace layout shows the no-access message.
 
-  // Viewers can watch the draft but not change it.
-  if (!can(member.role, 'demos.edit')) redirect(`/w/${workspaceId}/demos/${demoId}/preview`);
-
   let demo;
   try {
-    ({ demo } = await demoFor(user.id, demoId, 'demos.edit'));
+    ({ demo } = await demoFor(user.id, demoId, 'demos.view'));
   } catch (error) {
     if (error instanceof WorkspaceError) notFound();
     throw error;
@@ -38,6 +36,18 @@ export default async function EditorPage(props: PageProps<'/w/[workspaceId]/demo
     EDITOR_LINK_SECONDS,
   );
   const theme = await themeFor(workspaceId);
+  // Viewers can watch the draft but not change it.
+  if (!can(member.role, 'demos.edit'))
+    return (
+      <Watch
+        workspaceId={workspaceId}
+        demoId={demo.id}
+        initialState={Buffer.from(state).toString('base64')}
+        initialImages={images}
+        themeColor={theme.color}
+      />
+    );
+
   const live = demo.publishedVersionId
     ? await db.demoVersion.findUnique({
         where: { id: demo.publishedVersionId },

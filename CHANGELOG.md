@@ -3,6 +3,20 @@
 Versions follow [Semantic Versioning](https://semver.org). Until 1.0, a new middle number can bring changes
 you have to act on; they are marked **Action needed**.
 
+## Unreleased
+
+**Action needed when upgrading from source:** run `pnpm db:deploy`. The Docker image does this by itself.
+**Behind nginx**, pass WebSocket connections on, or changes from others only appear after a reload; the
+self-hosting guide has the lines.
+
+- **Edit a demo together, live.** Changes, steps and mouse pointers of the others appear at once. Click
+  someone to follow them. Undo takes back only your own changes. Whoever loses the connection goes on working,
+  and everything is put together afterwards.
+- If someone deletes the step you are on, you can bring it back.
+- Comments and blurred pictures appear for the others without a reload.
+- **Viewers can watch** a demo being made instead of only its preview. The server refuses their changes.
+- A new role, a removal from the workspace or a sign-out counts at once, also in an editor that is open.
+
 ## 0.2.1 (2026-12-24)
 
 A security update. Nothing to do besides updating, also the recorder in Chrome.

@@ -1,24 +1,33 @@
 'use client';
 
-import { headingText, setStepImage, updateText, type DraftStep, type Y } from '@kliki/doc';
+import { headingText, setStepImage, type DraftStep, type Y } from '@kliki/doc';
 import type { MessageKey } from '@kliki/i18n';
 import { DEMO_LIMITS } from '@kliki/schema';
 import { Button, buttonVariants, Field, ImageIcon, Input } from '@kliki/ui';
 import { useRef, useState } from 'react';
 import { useT } from '@/components/i18n';
 import { Section } from './inspector';
+import { SharedInput } from './shared-text';
 import { uploadImage, UploadError } from './upload';
 import type { SignedImage } from './use-demo-doc';
 
 /** A chapter as viewers will see it. */
-export function ChapterCanvas({ step, image }: { step: DraftStep; image: SignedImage | null }) {
+export function ChapterCanvas({
+  step,
+  image,
+  watching = false,
+}: {
+  step: DraftStep;
+  image: SignedImage | null;
+  watching?: boolean;
+}) {
   const t = useT();
   const buttons = step.choices.length
     ? step.choices.map((c) => c.text)
     : [step.buttonText || t('player.next')];
   return (
     <div className="flex flex-1 flex-col gap-3 p-4 sm:p-8">
-      <p className="text-sm text-muted">{t('chapter.help')}</p>
+      {watching ? null : <p className="text-sm text-muted">{t('chapter.help')}</p>}
       <div className="mx-auto flex w-full max-w-2xl flex-col items-center gap-4 rounded-2xl border border-line bg-paper p-8 text-center">
         {image ? (
           // eslint-disable-next-line @next/next/no-img-element
@@ -83,15 +92,13 @@ export function ChapterSection({
     <Section title={t('chapter.title')}>
       <Field label={t('chapter.heading')}>
         {(p) => (
-          <Input
+          <SharedInput
             {...p}
+            as={Input}
+            text={() => headingText(doc, step.id)}
             value={step.heading}
             maxLength={DEMO_LIMITS.heading}
             placeholder={t('chapter.headingPlaceholder')}
-            onChange={(e) => {
-              const text = headingText(doc, step.id);
-              if (text) updateText(text, e.target.value, DEMO_LIMITS.heading);
-            }}
           />
         )}
       </Field>

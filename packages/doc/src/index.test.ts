@@ -23,11 +23,13 @@ import {
   readValidDemo,
   removeLanguage,
   replaceContent,
+  restoreStep,
   setChoices,
   setEndButton,
   setHotspot,
   setNext,
   setStepImage,
+  shiftIndex,
   setTranslation,
   setVoice,
   titleText,
@@ -285,5 +287,60 @@ describe('translations and voice', () => {
     expect(readDemo(doc).translations).toEqual([]);
     replaceContent(doc, before);
     expect(readDemo(doc)).toEqual(before);
+  });
+});
+
+describe('several people at once', () => {
+  /** Everything each of them did, sent to the others. */
+  const exchange = (...docs: Y.Doc[]) => {
+    for (const from of docs)
+      for (const to of docs) if (from !== to) Y.applyUpdate(to, Y.encodeStateAsUpdate(from));
+  };
+  const copy = (doc: Y.Doc) => {
+    const other = new Y.Doc();
+    Y.applyUpdate(other, Y.encodeStateAsUpdate(doc));
+    return other;
+  };
+
+  it('keeps the demo valid when two people together write more than fits', () => {
+    const a = newDoc();
+    const [id] = addSteps(a, [{ assetId: A, caption: '' }]) as [string];
+    const b = copy(a);
+    updateText(captionText(a, id)!, 'a'.repeat(1500));
+    updateText(captionText(b, id)!, 'b'.repeat(1500));
+    exchange(a, b);
+    expect(readDemo(a)).toEqual(readDemo(b));
+    expect(DemoContent.safeParse(readDemo(a)).success).toBe(true);
+  });
+
+  it('brings back a step someone else deleted, once and in its place', () => {
+    const a = newDoc();
+    const [, second] = addSteps(a, [
+      { assetId: A, caption: 'one' },
+      { assetId: B, caption: 'two' },
+      { assetId: C, caption: 'three' },
+    ]) as [string, string, string];
+    const before = readDemo(a);
+    const lost = readSteps(a).find((s) => s.id === second)!;
+    const b = copy(a);
+    deleteSteps(a, [second]);
+    exchange(a, b);
+    // Both who were on it bring it back at the same moment.
+    restoreStep(a, lost);
+    restoreStep(b, lost);
+    exchange(a, b);
+    expect(readDemo(a)).toEqual(before);
+    expect(readDemo(b)).toEqual(before);
+  });
+
+  it.each([
+    ['before the cursor', [{ insert: 'xy' }], 3, 5],
+    ['at the cursor', [{ retain: 3 }, { insert: 'xy' }], 3, 3],
+    ['after the cursor', [{ retain: 4 }, { insert: 'xy' }], 3, 3],
+    ['deleted before it', [{ delete: 2 }], 3, 1],
+    ['deleted around it', [{ retain: 1 }, { delete: 9 }], 3, 1],
+    ['both', [{ delete: 1 }, { insert: 'abc' }], 3, 5],
+  ])('moves the cursor with text changed %s', (_, delta, index, expected) => {
+    expect(shiftIndex(delta, index)).toBe(expected);
   });
 });

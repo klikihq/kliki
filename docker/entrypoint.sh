@@ -25,4 +25,4 @@ node /app/docker/migrate.mjs /app/migrations
 # publishes it on 127.0.0.1 of the host only.
 export HOSTNAME="${LISTEN_HOST:-0.0.0.0}"
 cd /app/apps/web
-exec node --require ./client-ip.cjs server.js
+exec node --require ./client-ip.cjs --require ./live.cjs server.js

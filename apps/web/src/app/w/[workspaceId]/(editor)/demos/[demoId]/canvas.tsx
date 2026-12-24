@@ -5,6 +5,8 @@ import type { Hotspot } from '@kliki/schema';
 import { cn } from '@kliki/ui';
 import { useRef, useState } from 'react';
 import { useT } from '@/components/i18n';
+import type { Live } from './live';
+import { Cursors } from './people';
 import type { SignedImage } from './use-demo-doc';
 
 export type Area = { x: number; y: number; w: number; h: number };
@@ -18,6 +20,7 @@ type Props = {
   themeColor: string;
   blurAreas: Area[] | null;
   onBlurAreas: (areas: Area[]) => void;
+  live: Live;
 };
 
 type Drag =
@@ -66,6 +69,7 @@ export function Canvas({
   themeColor,
   blurAreas,
   onBlurAreas,
+  live,
 }: Props) {
   const t = useT();
   const box = useRef<HTMLDivElement>(null);
@@ -105,6 +109,7 @@ export function Canvas({
   }
 
   function onPointerMove(event: React.PointerEvent) {
+    if (event.pointerType === 'mouse') live.setCursor(point(event));
     const d = drag.current;
     if (!d) return;
     const p = point(event);
@@ -215,6 +220,7 @@ export function Canvas({
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
+        onPointerLeave={() => live.setCursor(null)}
         onPointerCancel={() => {
           drag.current = null;
           setDraft(null);
@@ -239,6 +245,7 @@ export function Canvas({
             {t('editor.imageLoading')}
           </div>
         )}
+        <Cursors live={live} step={step.id} />
 
         {hotspot && !blurring ? (
           <button

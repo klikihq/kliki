@@ -89,8 +89,14 @@ class Saver {
     clearTimeout(this.timer);
   }
 
-  private onUpdate = (update: Uint8Array, origin: unknown) => {
-    if (origin === REMOTE) return;
+  private onUpdate = (
+    update: Uint8Array,
+    _origin: unknown,
+    _doc: Y.Doc,
+    transaction: Y.Transaction,
+  ) => {
+    // Everyone saves their own changes. Those of others arrive through `Live`.
+    if (!transaction.local) return;
     this.pending = this.pending ? Y.mergeUpdates([this.pending, update]) : update;
     if (this.status !== 'error' && this.status !== 'signedOut') this.set('unsaved');
     this.schedule(this.failures ? this.backoff() : 700);
@@ -318,9 +324,17 @@ export function useImages(workspaceId: string, initial: SignedImage[], ids: stri
     return () => clearInterval(timer);
   }, [key, merge, workspaceId]);
 
+  /** After someone else blurred it: the same picture has another file now. */
+  const refresh = useCallback(
+    (id: string) => {
+      if (key.split(',').includes(id)) void fetchImages(workspaceId, [id]).then(merge);
+    },
+    [key, merge, workspaceId],
+  );
+
   const add = useCallback((image: SignedImage) => {
     setImages((current) => new Map(current).set(image.id, image));
   }, []);
 
-  return { images, add };
+  return { images, add, refresh };
 }

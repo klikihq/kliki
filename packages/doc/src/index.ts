@@ -120,6 +120,10 @@ const fallbacksOf = (content?: DemoContent): Record<string, string> =>
 
 export type DraftStep = Step & { order: string };
 
+/** Two people typing at once can go past the limit together. What is over it isn't shown or saved. */
+const plain = (text: unknown, max: number) =>
+  text instanceof Y.Text ? text.toString().slice(0, max) : '';
+
 function readStep(map: StepMap): DraftStep {
   const caption = map.get('caption');
   const heading = map.get('heading');
@@ -129,8 +133,8 @@ function readStep(map: StepMap): DraftStep {
     order: String(map.get('order')),
     kind: map.get('kind') === 'chapter' ? 'chapter' : 'image',
     assetId: typeof assetId === 'string' ? assetId : null,
-    heading: heading instanceof Y.Text ? heading.toString() : '',
-    caption: caption instanceof Y.Text ? caption.toString() : '',
+    heading: plain(heading, DEMO_LIMITS.heading),
+    caption: plain(caption, DEMO_LIMITS.caption),
     hotspot: (map.get('hotspot') as Hotspot | null | undefined) ?? null,
     buttonText: (map.get('buttonText') as string | null | undefined) ?? null,
     form: (map.get('form') as DemoForm | null | undefined) ?? null,
@@ -180,10 +184,10 @@ export function readDemo(doc: Y.Doc): DemoContent {
   const message = meta.get('endMessage');
   const fallbacks = (meta.get('variables') as Record<string, string> | undefined) ?? {};
   const base = {
-    title: title instanceof Y.Text ? title.toString() : '',
+    title: plain(title, DEMO_LIMITS.title),
     steps: readSteps(doc).map(({ order: _order, ...step }) => step),
     end: {
-      message: message instanceof Y.Text ? message.toString() : '',
+      message: plain(message, DEMO_LIMITS.endMessage),
       button:
         endButtonProblem(doc) === null && button.text.trim()
           ? { text: button.text.trim(), url: button.url.trim() }
@@ -459,6 +463,16 @@ function addCopies(
   });
 }
 
+/** Brings back a step that someone else deleted, as it was, unless it is already back. */
+export function restoreStep(doc: Y.Doc, step: DraftStep): void {
+  doc.transact(() => {
+    const map = stepsMap(doc);
+    if (map.has(step.id)) return;
+    insertSteps(doc, [step], null, null, () => step.id, true);
+    map.get(step.id)?.set('order', step.order);
+  });
+}
+
 export function deleteSteps(doc: Y.Doc, ids: string[]): void {
   doc.transact(() => {
     for (const id of ids) stepsMap(doc).delete(id);
@@ -582,6 +596,23 @@ export function updateText(text: Y.Text, value: string, max = Infinity): void {
     if (endCurrent > start) text.delete(start, endCurrent - start);
     if (endNext > start) text.insert(start, next.slice(start, endNext));
   });
+}
+
+/** Where a place in a text ends up after someone else's change to it. */
+export function shiftIndex(delta: Y.YTextEvent['delta'], index: number): number {
+  let at = 0;
+  let result = index;
+  for (const op of delta) {
+    if (at > result) break;
+    if (op.retain) at += op.retain;
+    else if (op.delete) result -= Math.min(op.delete, Math.max(0, result - at));
+    else if (typeof op.insert === 'string') {
+      // Text put in exactly at the cursor goes after it, so the cursor stays with what was typed.
+      if (at < result) result += op.insert.length;
+      at += op.insert.length;
+    }
+  }
+  return result;
 }
 
 /**

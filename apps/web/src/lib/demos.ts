@@ -1,6 +1,7 @@
 import 'server-only';
-import { createHash, randomBytes } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import { docFromUpdate, encodeDoc, encodeNewDemo, endButtonProblem, readDemo, Y } from '@kliki/doc';
+import { draftFields, hashContent, MAX_DOC_BYTES, MAX_UPDATE_BYTES } from '@kliki/doc/server';
 import { db, type Prisma } from '@kliki/db';
 import {
   contentAssetIds,
@@ -42,32 +43,11 @@ export class DemoError extends Error {
   }
 }
 
-export const MAX_UPDATE_BYTES = 2 * 1024 * 1024;
-export const MAX_DOC_BYTES = 8 * 1024 * 1024;
-
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** 72 random bits, URL-safe. */
 export function newPublicId(): string {
   return randomBytes(9).toString('base64url');
-}
-
-/**
- * Tells whether two demos are the same. Parts that were added later are
- * left out when unused, so demos published before they existed don't look changed.
- */
-export function hashContent(content: DemoContent): string {
-  const text = JSON.stringify(content, (key, value: unknown) =>
-    (['form', 'next', 'voice'].includes(key) && value === null) ||
-    (key === 'heading' && value === '') ||
-    (key === 'language' && value === 'en') ||
-    (['variables', 'choices', 'translations'].includes(key) &&
-      Array.isArray(value) &&
-      !value.length)
-      ? undefined
-      : value,
-  );
-  return createHash('sha256').update(text).digest('hex');
 }
 
 /** The demo, if the actor's role allows the action. Unknown ids and other workspaces look the same. */
@@ -86,16 +66,6 @@ async function assertOwnAssets(tx: Tx | typeof db, workspaceId: string, ids: str
   if (ids.some((id) => !UUID.test(id))) throw new DemoError('foreign_asset');
   const count = await tx.asset.count({ where: { workspaceId, id: { in: ids } } });
   if (count !== ids.length) throw new DemoError('foreign_asset');
-}
-
-function draftFields(content: DemoContent) {
-  return {
-    title: content.title.trim(),
-    stepCount: content.steps.length,
-    coverAssetId: content.steps.find((s) => s.assetId)?.assetId ?? null,
-    draftAssetIds: contentAssetIds(content),
-    draftHash: hashContent(content),
-  };
 }
 
 type NewDemoAction = 'demo.create' | 'demo.import' | 'demo.record';
@@ -228,6 +198,8 @@ export async function applyDocUpdate(
   return db.$transaction(
     async (tx) => {
       // One writer at a time per document, so concurrent saves can't overwrite each other.
+      // The demo first, in the same order as deleting it does.
+      await tx.$queryRaw`SELECT 1 FROM "Demo" WHERE id = ${demoId} FOR UPDATE`;
       const rows = await tx.$queryRaw<{ state: Uint8Array }[]>`
         SELECT state FROM "CollabDocument" WHERE "demoId" = ${demoId} FOR UPDATE`;
       const doc = docFromUpdate(rows[0] ? new Uint8Array(rows[0].state) : new Uint8Array());

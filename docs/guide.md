@@ -97,6 +97,18 @@ the original language. Viewers get the language of their browser and can switch;
 choose for them. Recordings stay in the original language, with their words translated. A few small labels of
 the player, such as "Full screen", are in English only.
 
+## Edit together
+
+Open the same demo as your colleagues: everyone sees the others' changes at once. At the top right is who else is
+there. Their initials also stand on the step they are on, and their mouse pointer shows on the picture.
+
+- **Click someone's initials to follow them** from step to step. Choosing a step yourself ends it.
+- **Undo takes back your own changes only**, never someone else's.
+- **If someone deletes the step you are on**, a notice offers to bring it back.
+- **Without a connection** you can go on working. Keep the tab open: your changes are saved and put together with
+  the others' when you are back.
+- **Viewers** can open a demo and watch, but not change it.
+
 ## Comments
 
 At the bottom of each step's settings, people who can edit the demo can leave comments and resolve them.

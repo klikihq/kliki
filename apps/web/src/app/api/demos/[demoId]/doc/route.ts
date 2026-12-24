@@ -1,4 +1,5 @@
-import { applyDocUpdate, MAX_UPDATE_BYTES, readDocState } from '@/lib/demos';
+import { MAX_UPDATE_BYTES } from '@kliki/doc/server';
+import { applyDocUpdate, readDocState } from '@/lib/demos';
 import { withUser } from '@/lib/api';
 import { jsonError, readBody } from '@/lib/request';
 

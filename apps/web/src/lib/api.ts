@@ -2,7 +2,7 @@ import 'server-only';
 import { getAuth } from './auth';
 import { errorResponse, isSameOrigin, jsonError } from './request';
 
-type User = { id: string; email: string; name: string };
+type User = { id: string; email: string; name: string; sessionId: string };
 
 /**
  * Wraps a route handler for signed-in users. Requests that change data must
@@ -17,7 +17,7 @@ export function withUser<C>(
     const session = await getAuth().api.getSession({ headers: request.headers });
     if (!session) return jsonError('signed_out', 401);
     try {
-      return await handler(request, session.user, context);
+      return await handler(request, { ...session.user, sessionId: session.session.id }, context);
     } catch (error) {
       return errorResponse(error);
     }

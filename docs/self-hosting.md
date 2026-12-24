@@ -90,6 +90,19 @@ your proxy adds. Login rate limits depend on that address. Only turn it on when 
 only way to reach the app: anyone who can reach the app directly could otherwise choose their own
 address.
 
+Editing together uses a WebSocket connection to `/live` on the same address. Caddy and Traefik pass it on by
+themselves. nginx needs these lines in the `location` block:
+
+```nginx
+proxy_http_version 1.1;
+proxy_set_header Upgrade $http_upgrade;
+proxy_set_header Connection "upgrade";
+proxy_read_timeout 1h;
+```
+
+Without them people can still edit and everything is saved, but the editor says "Reconnecting…" and changes
+from others appear only later.
+
 ## Demos on other websites
 
 Published demos have a share link (`/d/…`) and an embed address (`/embed/…`) for other sites.
@@ -151,6 +164,6 @@ Coolify's own tools.
 ## Without Docker
 
 Run `pnpm build:web`, then start `apps/web/.next/standalone/apps/web/server.js` with
-`node --require ./client-ip.cjs server.js` from that folder (`pnpm --filter @kliki/web start` does this).
+`node --require ./client-ip.cjs --require ./live.cjs server.js` from that folder (`pnpm --filter @kliki/web start` does this).
 The app refuses to start in production without that preload, because login rate limits need it.
 Apply migrations first with `node docker/migrate.mjs packages/db/prisma/migrations`.

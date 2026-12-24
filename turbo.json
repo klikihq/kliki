@@ -21,7 +21,7 @@
       "dependsOn": ["^generate", "generate"]
     },
     "test": {
-      "dependsOn": ["^generate", "generate"],
+      "dependsOn": ["^generate", "generate", "^test"],
       "env": [
         "DATABASE_URL",
         "TEST_DATABASE_URL",
@@ -40,7 +40,7 @@
       ]
     },
     "dev": {
-      "dependsOn": ["^generate"],
+      "dependsOn": ["^generate", "@kliki/collab#build"],
       "cache": false,
       "persistent": true
     }

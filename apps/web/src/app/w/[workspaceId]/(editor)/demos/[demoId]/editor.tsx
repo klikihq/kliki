@@ -7,8 +7,10 @@ import {
   duplicateSteps,
   nudgeSteps,
   pasteSteps,
+  restoreStep,
+  stepsMap,
   titleText,
-  updateText,
+  type Y,
   type DraftStep,
 } from '@kliki/doc';
 import type { MessageKey, Vars } from '@kliki/i18n';
@@ -37,6 +39,7 @@ import {
   UndoIcon,
 } from '@kliki/ui';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useActionState, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { z } from 'zod';
 import { deleteDemoAction } from '@/actions/demos';
@@ -48,6 +51,9 @@ import { ChapterCanvas } from './chapter';
 import { useComments } from './comments-section';
 import type { LinkableDemo } from './flow-section';
 import { Inspector } from './inspector';
+import { useLive } from './live';
+import { People, useFollow } from './people';
+import { SharedInput } from './shared-text';
 import { MapDialog } from './map-dialog';
 import { ShareDialog, type Sharing } from './share-dialog';
 import { StepList } from './step-list';
@@ -97,7 +103,12 @@ export function Editor(props: EditorProps) {
   const t = useT();
   const demo = useDemoDoc(props.demoId, props.initialState);
   const { doc, undo, steps } = demo;
-  const { images, add: addImage } = useImages(
+  const router = useRouter();
+  const {
+    images,
+    add: addImage,
+    refresh: refreshImage,
+  } = useImages(
     props.workspaceId,
     props.initialImages,
     steps.flatMap((s) => (s.assetId ? [s.assetId] : [])),
@@ -110,6 +121,10 @@ export function Editor(props: EditorProps) {
   const [blurAreas, setBlurAreas] = useState<Area[] | null>(null);
   const [uploading, setUploading] = useState<{ done: number; total: number } | null>(null);
   const [notice, setNotice] = useState<Notice>(null);
+  /** The step this person was on when someone else deleted it. */
+  const [lost, setLost] = useState<DraftStep | null>(null);
+  const [following, setFollowing] = useState<string | null>(null);
+  const [ended, setEnded] = useState(false);
   const [dialog, setDialog] = useState<
     'share' | 'versions' | 'shortcuts' | 'delete' | 'map' | 'translate' | null
   >(null);
@@ -129,15 +144,56 @@ export function Editor(props: EditorProps) {
   }, [focusState, selectedState, ids, steps]);
 
   useEffect(() => {
-    const onLocalChange = (_: Uint8Array, origin: unknown) => {
-      if (origin !== 'remote') setChangedSincePublish(true);
-    };
-    doc.on('update', onLocalChange);
-    return () => doc.off('update', onLocalChange);
+    const onChange = () => setChangedSincePublish(true);
+    doc.on('update', onChange);
+    return () => doc.off('update', onChange);
   }, [doc]);
 
   const focusStep = useMemo(() => steps.find((s) => s.id === focus) ?? null, [steps, focus]);
   const focusIndex = focusStep ? steps.indexOf(focusStep) : -1;
+  // ---------------------------------------------------------------------------
+  // The others
+  // ---------------------------------------------------------------------------
+
+  const live = useLive(doc, props.demoId, focus, {
+    onMessage: (message) => {
+      if (message.t === 'comments') comments.reload();
+      else if (message.t === 'image') refreshImage(message.id);
+      else if (message.t === 'published') {
+        setChangedSincePublish(false);
+        router.refresh();
+      } else if (message.t === 'role' && message.role !== 'viewer') router.refresh();
+      else {
+        // They may no longer edit, or not even look. The page itself knows what to show.
+        live.close();
+        setEnded(true);
+      }
+    },
+  });
+  const { saver, status } = demo;
+  useEffect(() => {
+    // Signed out with something unsaved: it can still be saved after signing in in another tab.
+    if (!ended) return;
+    void saver.flush().then(() => {
+      if (!saver.dirty) window.location.reload();
+    });
+  }, [ended, saver, status]);
+
+  const lastFocus = useRef(focusStep);
+  useEffect(() => {
+    lastFocus.current = focusStep;
+  }, [focusStep]);
+  useEffect(() => {
+    const map = stepsMap(doc);
+    const onSteps: Parameters<typeof map.observe>[0] = (event, transaction) => {
+      const mine = lastFocus.current;
+      if (!transaction.local && mine && event.changes.keys.get(mine.id)?.action === 'delete')
+        setLost(mine);
+    };
+    map.observe(onSteps);
+    return () => map.unobserve(onSteps);
+  }, [doc]);
+
   const focusImage = focusStep?.assetId ? (images.get(focusStep.assetId) ?? null) : null;
 
   // Load the neighbouring screenshots ahead, so moving between steps doesn't flash.
@@ -157,7 +213,7 @@ export function Editor(props: EditorProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusIndex, images]);
 
-  const select = useCallback(
+  const go = useCallback(
     (id: string | 'end', how: 'only' | 'toggle' | 'range' = 'only') => {
       setBlurAreas(null);
       if (id === 'end') {
@@ -182,6 +238,15 @@ export function Editor(props: EditorProps) {
     },
     [steps],
   );
+  /** Choosing a step yourself ends following someone. */
+  const select = useCallback<typeof go>(
+    (id, how) => {
+      setFollowing(null);
+      go(id, how);
+    },
+    [go],
+  );
+  useFollow(live, following, go, () => setFollowing(null));
 
   // ---------------------------------------------------------------------------
   // Step actions
@@ -400,16 +465,14 @@ export function Editor(props: EditorProps) {
         >
           <ArrowLeftIcon />
         </Link>
-        <TitleField
-          value={demo.title}
-          onChange={(v) => updateText(titleText(doc), v, DEMO_LIMITS.title)}
-        />
+        <TitleField value={demo.title} text={() => titleText(doc)} />
         <SaveIndicator
           status={demo.status}
           error={demo.saveError}
           onRetry={() => void demo.saver.flush()}
         />
-        <div className="ml-auto flex items-center gap-1">
+        <div className="ml-auto flex flex-wrap items-center gap-1">
+          <People live={live} following={following} onFollow={setFollowing} />
           <Button
             variant="ghost"
             size="sm"
@@ -517,12 +580,37 @@ export function Editor(props: EditorProps) {
           problems={problems}
           onOpenMap={() => setDialog('map')}
           comments={comments}
+          live={live}
         />
 
         <main
           id="main"
           className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-auto bg-surface"
         >
+          {lost ? (
+            <div className="sticky top-0 z-10 p-3">
+              <Alert tone="info" className="flex items-center gap-3 shadow-sm">
+                <span className="flex-1">{t('live.stepDeleted')}</span>
+                {ids.has(lost.id) ? null : (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      restoreStep(doc, lost);
+                      setLost(null);
+                      setFocus(lost.id);
+                      setSelected([lost.id]);
+                    }}
+                  >
+                    {t('live.bringBack')}
+                  </Button>
+                )}
+                <Button variant="ghost" size="sm" onClick={() => setLost(null)}>
+                  {t('common.dismiss')}
+                </Button>
+              </Alert>
+            </div>
+          ) : null}
           {notice ? (
             <div className="sticky top-0 z-10 p-3">
               <Alert tone={notice.tone} className="flex items-center gap-3 shadow-sm">
@@ -558,6 +646,7 @@ export function Editor(props: EditorProps) {
               themeColor={props.theme.color}
               blurAreas={blurAreas}
               onBlurAreas={setBlurAreas}
+              live={live}
             />
           ) : focus === 'end' ? (
             <EndPreview message={demo.endMessage} button={demo.endButton} />
@@ -650,12 +739,15 @@ export function Editor(props: EditorProps) {
   );
 }
 
-function TitleField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+const PlainInput = (props: React.ComponentProps<'input'>) => <input {...props} />;
+
+function TitleField({ value, text }: { value: string; text: () => Y.Text }) {
   const t = useT();
   return (
-    <input
+    <SharedInput
+      as={PlainInput}
       value={value}
-      onChange={(e) => onChange(e.target.value)}
+      text={text}
       maxLength={DEMO_LIMITS.title}
       placeholder={t('editor.untitled')}
       aria-label={t('editor.titleLabel')}
@@ -751,7 +843,7 @@ function EmptyCanvas({
   );
 }
 
-function EndPreview({
+export function EndPreview({
   message,
   button,
 }: {
