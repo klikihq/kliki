@@ -77,7 +77,7 @@ Packages beyond the spec's list: `packages/brand`, `packages/i18n`. Added in Pha
 - [x] Server-side permission checks on every action; audit log of sign-ups, sign-ins, workspace, member and invite changes.
 - [x] Login rate limits (5 a minute per address). The address comes from the connection, via `apps/web/client-ip.cjs`; production refuses to start without it.
 - [x] Docker: `compose.yaml` generates secrets on first start, applies migrations (`docker/migrate.mjs`), publishes on 127.0.0.1 only.
-- [x] CI (`.github/workflows/ci.yml`): lint, format, types, unit tests, licences, audit, browser tests, Docker + browser tests against the container, gitleaks. Runs on GitHub (private repo `Codexlab-Enterprise/kliki`) since 2026-12-24.
+- [x] CI (`.github/workflows/ci.yml`): lint, format, types, unit tests, licences, audit, browser tests, Docker + browser tests against the container, gitleaks. Runs on GitHub (private repo `klikihq/kliki`) since 2026-12-24.
 - [x] Seed data (`pnpm db:seed`, development only).
 - [x] `LICENSE` (AGPL-3.0), `packages/schema/LICENSE` (MIT), `THIRD_PARTY_LICENSES.md` (checked by `pnpm run licenses`).
 
