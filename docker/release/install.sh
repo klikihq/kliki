@@ -119,7 +119,14 @@ main() {
   fi
 
   # Until this has worked, the version you have stays as it is.
-  docker compose -f .compose.new.yml pull </dev/null || fail "the Kliki images could not be downloaded. What you had is unchanged. Try again later."
+  # A dropped connection is common with large downloads; what arrived isn't fetched again.
+  tries=1
+  until docker compose -f .compose.new.yml pull </dev/null; do
+    [ "$tries" -lt 3 ] || fail "the Kliki images could not be downloaded. What you had is unchanged. Try again later."
+    tries=$((tries + 1))
+    say "The download broke off. Trying again..."
+    sleep 3
+  done
   # Backup and restore commands that fit this version.
   docker compose -f .compose.new.yml run --rm --no-deps --no-TTY --entrypoint tar web \
     -C /app/docker/release -cf - backup.sh restore.sh </dev/null 2>/dev/null | tar -xf - ||

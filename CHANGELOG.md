@@ -3,9 +3,15 @@
 Versions follow [Semantic Versioning](https://semver.org). Until 1.0, a new middle number can bring changes
 you have to act on; they are marked **Action needed**.
 
-## Unreleased
+## 0.2.1 (2026-12-24)
+
+A security update. Nothing to do besides updating, also the recorder in Chrome.
 
 - Security: a page opened by "Record with AI" could freeze the server with a very long text. It can't any more.
+- The recorder in Chrome waits until its own control and card forms are hidden before it takes a picture. On a
+  slow page or computer they could still be in it.
+- Choosing slowly from a list was recorded as two steps.
+- The installer tries again when a download breaks off.
 - Release files and images carry a signed proof of where they were built. `SECURITY.md` says how to check it.
 
 ## 0.2.0 (2026-12-24)

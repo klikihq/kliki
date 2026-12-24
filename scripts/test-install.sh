@@ -110,8 +110,16 @@ fingerprint > "$work/before"
 grep -q '^table User|1|' "$work/before" || die "no administrator"
 grep -q '^file ' "$work/before" || die "no pictures"
 
-title "Run the installer again"
-install KLIKI_PORT=3999 | tee "$work/out"
+title "Run the installer again, with a download that breaks off once"
+mkdir "$work/shaky"
+cat > "$work/shaky/docker" <<EOF
+#!/bin/sh
+case " \$* " in *" pull "*) [ -e "$work/broke" ] || { : > "$work/broke"; echo "connection reset" >&2; exit 1; } ;; esac
+exec "$(command -v docker)" "\$@"
+EOF
+chmod +x "$work/shaky/docker"
+install KLIKI_PORT=3999 PATH="$work/shaky:$PATH" | tee "$work/out"
+grep -q 'Trying again' "$work/out" || die "the download wasn't tried again"
 grep -q "stays on port $port" "$work/out" || die "nothing said about the port"
 same "account, pictures and .env are unchanged after an update"
 
