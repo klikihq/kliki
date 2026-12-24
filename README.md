@@ -74,6 +74,12 @@ Not built yet, in this order. No dates are promised.
 No telemetry. Nothing is sent anywhere unless you configure it (email, Google sign-in, S3, webhooks, AI).
 What your own server stores about viewers is in [docs/analytics.md](docs/analytics.md).
 
+## How this was built
+
+Kliki was built with Claude Code. I decide what goes in and I'm responsible for what ships. It's a young
+project, so please report anything that looks wrong, and send security issues through
+[SECURITY.md](SECURITY.md).
+
 ## Licence
 
 [AGPL-3.0](LICENSE). The player (`packages/player`) and the demo file schema (`packages/schema`) are
