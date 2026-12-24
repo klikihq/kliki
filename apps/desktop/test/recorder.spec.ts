@@ -298,8 +298,11 @@ test('a crash loses nothing, and the upload waits for the server', async () => {
   const ended = new Promise((r) => app.process().once('exit', r));
   app.process().kill('SIGKILL');
   await ended;
-  await sleep(1000);
-  await launch();
+  // Windows takes a moment to clear up after it; until then the recorder counts as open.
+  await expect(async () => {
+    await sleep(1000);
+    await launch();
+  }).toPass({ timeout: 10_000 });
   await expect(home.getByText('Unfinished recording: 2 steps', { exact: false })).toBeVisible();
   // Without a keychain the recorder has to be connected again.
   if (await home.getByLabel('Server address').isVisible()) await connect();
