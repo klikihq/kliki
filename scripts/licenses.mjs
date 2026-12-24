@@ -1,7 +1,9 @@
 // Checks every third-party package's licence and writes THIRD_PARTY_LICENSES.md.
 //
 //   node scripts/licenses.mjs           write the file
-//   node scripts/licenses.mjs --check   fail if a licence is not allowed or the file is out of date
+//   node scripts/licenses.mjs --check   fail if a licence is not allowed, or if a package or licence
+//                                       isn't in the file. Other versions are fine: Dependabot
+//                                       can't update the file
 //
 // The project is AGPL-3.0. Only licences that can be combined with it are allowed.
 import { execFileSync } from 'node:child_process';
@@ -80,9 +82,15 @@ function list(kind) {
       const entry = byName.get(name) ?? {
         name,
         license,
+        licenses: new Set([license]),
         versions: new Set(),
         homepage: pkg.homepage ?? '',
       };
+      // Two versions can have different licences; both have to be allowed.
+      if (!entry.licenses.has(license)) {
+        entry.licenses.add(license);
+        entry.license = [...entry.licenses].map((l) => (/ /.test(l) ? `(${l})` : l)).join(' AND ');
+      }
       for (const version of pkg.versions) entry.versions.add(version);
       byName.set(name, entry);
     }
@@ -155,10 +163,13 @@ if (problems.length) {
 
 if (check) {
   const current = existsSync(outFile) ? readFileSync(outFile, 'utf8') : '';
-  if (current !== markdown) {
+  const withoutVersions = (text) => text.replace(/^(\| [^|]+ \|)[^|]+\|/gm, '$1');
+  if (withoutVersions(current) !== withoutVersions(markdown)) {
     console.error('THIRD_PARTY_LICENSES.md is out of date. Run: pnpm run licenses');
     process.exit(1);
   }
+  if (current !== markdown)
+    console.log('Some versions changed. Before a release, run: pnpm run licenses');
   console.log(`Licences OK (${runtime.length} runtime, ${tooling.length} tooling).`);
 } else {
   writeFileSync(outFile, markdown);

@@ -622,7 +622,7 @@ These are not part of the built app or the Docker image.
 | math-intrinsics | 1.1.0 | MIT | <https://github.com/es-shims/math-intrinsics#readme> |
 | merge2 | 1.4.1 | MIT | <https://github.com/teambition/merge2> |
 | micromatch | 4.0.8 | MIT | <https://github.com/micromatch/micromatch> |
-| minimatch | 11.0.21, 3.1.5 | BlueOak-1.0.0 | <https://github.com/isaacs/minimatch#readme> |
+| minimatch | 11.0.21, 3.1.5 | BlueOak-1.0.0 AND ISC | <https://github.com/isaacs/minimatch#readme> |
 | minimist | 1.2.8 | MIT | <https://github.com/minimistjs/minimist> |
 | mlly | 1.8.2 | MIT | <https://github.com/unjs/mlly#readme> |
 | napi-postinstall | 0.3.8 | MIT | <https://github.com/un-ts/napi-postinstall#readme> |
