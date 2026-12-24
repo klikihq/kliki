@@ -1,16 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { adminState, asVisitor, loadStory, makeScreenshot } from './helpers';
+import { adminState, asPerson, asVisitor, loadStory, makeScreenshot, PERSON } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
+test.use({ launchOptions: { args: [asPerson] } });
 
-/** Looks like a person's browser: Playwright's own says it is automated, and isn't counted. */
 async function person(browser: Browser, options: { userAgent?: string; robot?: boolean } = {}) {
   const context = await browser.newContext(
     asVisitor({
-      userAgent:
-        options.userAgent ??
-        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/140.0.0.0 Safari/537.36',
+      userAgent: options.userAgent ?? PERSON,
     }),
   );
   if (!options.robot)

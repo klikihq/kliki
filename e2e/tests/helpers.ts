@@ -29,6 +29,15 @@ export function loadStory(): Story {
   return JSON.parse(readFileSync(statePath, 'utf8')) as Story;
 }
 
+/** Looks like a person's browser: Playwright's own says it is automated, and isn't counted. */
+export const PERSON =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/140.0.0.0 Safari/537.36';
+/**
+ * For the whole browser: what a page sends while it is being left carries the browser's
+ * own name, whatever the page's is.
+ */
+export const asPerson = `--user-agent=${PERSON}`;
+
 let lastIp = 0;
 /** A fresh visitor address, so each visitor has its own login rate limit. */
 export function visitorIp() {

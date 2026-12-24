@@ -1,11 +1,19 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { adminState, asVisitor, loadStory, makeScreenshot, newVisitor } from './helpers';
+import {
+  adminState,
+  asPerson,
+  asVisitor,
+  loadStory,
+  makeScreenshot,
+  newVisitor,
+  PERSON,
+} from './helpers';
 
 test.describe.configure({ mode: 'serial' });
 // A pretend microphone that plays a beep, and a browser that allows it.
 test.use({
   launchOptions: {
-    args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'],
+    args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', asPerson],
   },
 });
 
@@ -176,8 +184,7 @@ test('a viewer chooses, listens and reads in their own language', async ({ brows
     locale: 'de-DE',
     viewport: { width: 320, height: 640 },
     // Automated browsers aren't counted, so this one looks like a person's.
-    userAgent:
-      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/140.0.0.0 Safari/537.36',
+    userAgent: PERSON,
   });
   await context.addInitScript(() =>
     Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false }),
