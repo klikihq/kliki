@@ -79,7 +79,11 @@ static unsigned char *property(Window w, const char *name, Atom type, unsigned l
 
 static void add_window(Text *out, Window w) {
   XWindowAttributes a;
-  if (!XGetWindowAttributes(display, w, &a) || a.map_state != IsViewable) return;
+  if (!XGetWindowAttributes(display, w, &a) || a.map_state != IsViewable || a.class == InputOnly) return;
+  /* What the desktop lays over everything. */
+  if (a.override_redirect && a.depth == 32 && a.width >= DisplayWidth(display, 0) &&
+      a.height >= DisplayHeight(display, 0))
+    return;
   int x = 0, y = 0;
   Window child;
   XTranslateCoordinates(display, w, root, 0, 0, &x, &y, &child);

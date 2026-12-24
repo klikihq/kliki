@@ -236,6 +236,8 @@ describe('what is left out', () => {
     windows = [
       win(7, 'Mail list', 0),
       win(8, 'Notes', 300, { pid: 5, solid: false }),
+      win(9, 'Chat bubble', 550, { solid: false }),
+      win(10, 'Menu bar', 0, { solid: false, shell: true, w: 1000 }),
       win(5, 'Notes', 200),
     ];
     const session = await begin({ kind: 'window', id: 5 });
@@ -244,7 +246,11 @@ describe('what is left out', () => {
     await session.end();
     expect(await steps()).toHaveLength(1);
     const grab = orders.find((o) => o.t === 'grab')!;
-    expect(masks(grab)).toEqual([{ x: 0, y: 0, w: 50.25, h: 100 }]);
+    // The bubble is see-through, and still not for the picture.
+    expect(masks(grab)).toEqual([
+      { x: 0, y: 0, w: 50.25, h: 100 },
+      { x: 87.25, y: 0, w: 12.75, h: 100 },
+    ]);
   });
 
   it('hides addresses and numbers in names, and says nothing about password fields', async () => {

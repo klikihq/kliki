@@ -13,6 +13,8 @@ export type OpenWindow = Rect & {
   title: string;
   /** Hides what is behind it. */
   solid: boolean;
+  /** Belongs to the system and not to a program, such as the menu bar. */
+  shell?: boolean;
 };
 
 /** What Electron says about a monitor. */

@@ -250,7 +250,13 @@ test('one window: other programs stay out, blur and delete happen before the upl
   expect(last!.details.action).toBe('double_click');
   const dark = [23, 22, 28];
   await expectColour(first!.png, 20, 60, dark, 'covered by hand');
-  await expectColour(first!.png, 20, 40, [0, 0, 120], 'before the first click');
+  await expectColour(
+    first!.png,
+    20,
+    40,
+    [0, 0, 120],
+    `before the first click (uncertain: ${first!.details.uncertain})`,
+  );
   // The other program covers the window's right part; the picture has nothing of it.
   for (const s of server.steps()) await expectColour(s.png, 85, 60, dark, 'the other program');
 });
@@ -357,7 +363,9 @@ test('pages can only ask what they may, and the token is not readable on disk', 
   await home.getByRole('button', { name: 'Settings' }).click();
   await home.getByLabel('Save the screen without a click').focus();
   await home.keyboard.press('Control+Alt+KeyK');
-  await expect(home.getByLabel('Save the screen without a click')).toHaveValue('Ctrl + Alt + K');
+  await expect(home.getByLabel('Save the screen without a click')).toHaveValue(
+    platform === 'darwin' ? '⌃ ⌥ K' : 'Ctrl + Alt + K',
+  );
   await home.getByRole('button', { name: 'Disconnect' }).click();
   await expect(home.getByLabel('Server address')).toBeVisible();
   await expect.poll(() => server.seen).toContain('DELETE /api/recorder/session');

@@ -135,7 +135,7 @@ export class Session {
   private hide = (w: OpenWindow): boolean => {
     if (this.parts.own(w)) return false;
     if (windowExcluded(w, this.parts.excluded)) return true;
-    return this.pid !== null && w.pid !== this.pid && w.solid;
+    return this.pid !== null && w.pid !== this.pid && !w.shell;
   };
 
   private view(

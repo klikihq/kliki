@@ -41,6 +41,7 @@ const Line = z.discriminatedUnion('t', [
         w: n,
         h: n,
         solid: z.boolean(),
+        shell: z.boolean().default(false),
       }),
     ),
   }),

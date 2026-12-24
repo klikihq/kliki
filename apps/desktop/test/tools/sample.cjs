@@ -7,7 +7,14 @@ app.setName(title);
 app.setPath('userData', `${process.env.SAMPLE_FOLDER}/${title}`);
 app.disableHardwareAcceleration();
 app.whenReady().then(() => {
-  const window = new BrowserWindow({ x: +x, y: +y, width: +width, height: +height, title });
+  const window = new BrowserWindow({
+    x: +x,
+    y: +y,
+    width: +width,
+    height: +height,
+    title,
+    acceptFirstMouse: true,
+  });
   // Stays in front of the program that is recorded.
   if (title === 'Secret') window.setAlwaysOnTop(true);
   window.setMenuBarVisibility(false);

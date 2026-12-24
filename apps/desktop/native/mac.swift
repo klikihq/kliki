@@ -117,6 +117,8 @@ func windows() {
       "app": window[kCGWindowOwnerName as String] as? String ?? "",
       "title": window[kCGWindowName as String] as? String ?? "",
       "x": x, "y": y, "w": w, "h": h, "solid": layer == 0 && alpha == 1,
+      // The menu bar, the Dock and what the system lays over everything. Menus are at 101.
+      "shell": layer >= 20 && layer != 101,
     ])
   }
   guard
