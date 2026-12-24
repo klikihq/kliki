@@ -5,6 +5,7 @@ you have to act on; they are marked **Action needed**.
 
 ## Unreleased
 
+- Security: a page opened by "Record with AI" could freeze the server with a very long text. It can't any more.
 - Release files and images carry a signed proof of where they were built. `SECURITY.md` says how to check it.
 
 ## 0.2.0 (2026-12-24)

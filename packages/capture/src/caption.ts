@@ -8,7 +8,9 @@ const FIELD_ROLES = new Set(['textbox', 'searchbox', 'spinbutton']);
  */
 export function suggestCaption(action: RecordedAction, label: string, role: string): string {
   if (action === 'manual') return '';
-  const name = label.trim().replace(/\s*[:*]+$/, '');
+  let name = label.trim();
+  while (name.endsWith(':') || name.endsWith('*')) name = name.slice(0, -1);
+  name = name.trimEnd();
   if (action === 'double_click') return name ? `Double-click ${name}.` : 'Double-click here.';
   if (FIELD_ROLES.has(role)) return name ? `Click the ${name} field.` : 'Click this field.';
   if (role === 'combobox' || role === 'listbox')

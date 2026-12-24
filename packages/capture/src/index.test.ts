@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findPrivate, hotspotFor, scrub, suggestCaption } from './index';
+import { findPrivate, hotspotFor, MASK, scrub, suggestCaption } from './index';
 import { interactiveTarget, nameOf, roleOf, shorten } from './dom';
 
 const on = { contacts: true };
@@ -99,4 +99,23 @@ describe('naming elements', () => {
     const icon = el('<button id="b"><span data-t>i</span></button>');
     expect(interactiveTarget([icon, icon.parentElement!])?.id).toBe('b');
   });
+});
+
+it('very long texts from any page are read quickly, and nothing in them stays visible', () => {
+  const million = 1_000_000;
+  const started = performance.now();
+  for (const text of [
+    `${'a'.repeat(million)} @`,
+    '%@'.repeat(million / 2),
+    `a@${'a.'.repeat(million / 2)}!`,
+    '1 '.repeat(million / 2),
+  ])
+    findPrivate(text, { contacts: true });
+  suggestCaption('click', `x${'*'.repeat(million)}x`, 'button');
+  // It was minutes. Milliseconds now, with room for a slow computer.
+  expect(performance.now() - started).toBeLessThan(3000);
+  expect(scrub('a@a.b '.repeat(million / 4), { contacts: true })).not.toContain('@');
+  expect(scrub('Mail a@b.co_d@e.fr, x.é+1@ü.de.', { contacts: true })).toBe(
+    `Mail ${MASK}, ${MASK}.`,
+  );
 });

@@ -3,7 +3,8 @@
 export type Span = { start: number; end: number };
 export const MASK = '•••';
 
-const EMAIL = /[\p{L}\p{N}._%+'-]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+/gu;
+const NOT_LOCAL = /[^\p{L}\p{N}._%+'-]/gu;
+const DOMAIN = /@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+/uy;
 // A run of digits with the usual separators. Checked further in isPhone.
 const DIGITS = /(?<![\p{L}\p{N}])\+?\(?\d(?:[\s().-]{0,2}\d){6,16}(?![\p{L}\p{N}])/gu;
 const DATE = /^\d{4}[-./]\d{1,2}[-./]\d{1,2}$|^\d{1,2}[-./]\d{1,2}[-./]\d{2,4}$/;
@@ -28,6 +29,27 @@ function isCard(text: string): boolean {
     sum += d;
   }
   return sum % 10 === 0;
+}
+
+/**
+ * Email addresses, found from each @ outwards. One pattern for the whole address
+ * takes minutes on a long text without spaces, and pages from anywhere end up here.
+ */
+function emails(text: string): Span[] {
+  const spans: Span[] = [];
+  let from = 0;
+  for (let at = text.indexOf('@'); at >= 0; at = text.indexOf('@', at + 1)) {
+    DOMAIN.lastIndex = at;
+    const domain = DOMAIN.exec(text);
+    if (domain) {
+      let start = from;
+      for (const m of text.slice(from, at).matchAll(NOT_LOCAL))
+        start = from + m.index + m[0].length;
+      if (start < at) spans.push({ start, end: at + domain[0].length });
+    }
+    from = at + 1;
+  }
+  return spans;
 }
 
 function merge(spans: Span[]): Span[] {
@@ -55,7 +77,7 @@ export function findPrivate(
   };
   if (/\d{4}/.test(text)) add(CARD, isCard);
   if (options.contacts) {
-    if (text.includes('@')) add(EMAIL);
+    for (const span of emails(text)) spans.push(span);
     if (/\d/.test(text)) add(DIGITS, isPhone);
   }
   if (options.typed?.length) {

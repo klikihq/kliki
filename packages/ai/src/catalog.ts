@@ -124,7 +124,8 @@ export const AI_SERVICES: AiService[] = [
 
 /** Which of them saved settings belong to. Worked out from the address, so nothing extra is stored. */
 export function serviceOf(settings: { provider: string; baseUrl: string | null }): AiService {
-  const address = (settings.baseUrl ?? '').replace(/\/+$/, '');
+  let address = settings.baseUrl ?? '';
+  while (address.endsWith('/')) address = address.slice(0, -1);
   return (
     AI_SERVICES.find(
       (s) =>
