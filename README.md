@@ -40,6 +40,8 @@ your settings and data. To put it on the internet for others, or to run it from 
   aren't signed yet.
 - **Describe a demo in words** and [watch a browser record it](docs/prompt-recording.md). Experimental;
   needs your own AI key, and is hidden without one.
+- **Film**: record the screen, camera and microphone in the browser, or upload a video, and cut it into clips
+  and pictures. A neutral phone frame goes around upright pictures.
 - **Upload screenshots** and [edit](docs/guide.md): hotspots, captions, blur, forms, personal details,
   themes, versions.
 - **Tell a story**: branches with a map, chapters, voiceover with captions, translations, and comments for
@@ -47,7 +49,9 @@ your settings and data. To put it on the internet for others, or to run it from 
 - **Show several demos together**: a showcase page, a searchable demo hub inside your own app, or a page that
   asks a few questions and shows the demos that fit.
 - **Share** a link, with a password, end date or approved email addresses if you like. Embed it on your
-  site, or download one HTML file that works offline.
+  site.
+- **Download** it as one HTML file that works offline, a video (MP4), a GIF, a PDF, or a course package for
+  learning systems (SCORM 1.2 and 2004).
 - **See** [who watched and where they stopped](docs/analytics.md), collect leads, and send them on with
   [webhooks](docs/webhooks.md).
 - **Work together** in workspaces with roles and invites, several people on the same demo at once: you see each
@@ -57,9 +61,8 @@ your settings and data. To put it on the internet for others, or to run it from 
 
 Not built yet, in this order. No dates are promised.
 
-1. Video steps, and export to video, GIF and PDF
-2. AI help with writing and checking demos, and an API
-3. Voiceovers in your own voice, only with proven consent
+1. AI help with writing and checking demos, and an API
+2. Voiceovers in your own voice, only with proven consent
 
 ## Documentation
 

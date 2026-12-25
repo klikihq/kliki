@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { devices, expect, test, type FrameLocator, type Page } from '@playwright/test';
 import { adminState, asVisitor, authDir, loadStory, makeScreenshot } from './helpers';
@@ -187,8 +187,33 @@ test('changes a saved web page and links it', async ({ browser }) => {
   await expect(share.getByText('Published.')).toBeVisible();
   link = await share.getByRole('textbox', { name: 'Link' }).inputValue();
   const download = page.waitForEvent('download');
-  await share.getByRole('link', { name: 'Download HTML file' }).click();
+  await share.getByRole('link', { name: 'Download', exact: true }).click();
   await (await download).saveAs(join(authDir, 'pages-export.html'));
+
+  // In a document the pages are drawn, with the changes in them.
+  await share.getByLabel('Format').selectOption({ label: 'Document (PDF)' });
+  const drawn = page.waitForEvent('download');
+  await share.getByRole('button', { name: 'Download', exact: true }).click();
+  const pdf = readFileSync(await (await drawn).path());
+  if (process.env.SHOT) writeFileSync(`${process.env.SHOT}/pages.pdf`, pdf);
+  const jpeg = pdf.subarray(pdf.indexOf(Buffer.from([0xff, 0xd8, 0xff])));
+  const colors = await page.evaluate(async (data) => {
+    const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+    const picture = await createImageBitmap(new Blob([bytes], { type: 'image/jpeg' }));
+    const canvas = new OffscreenCanvas(picture.width, picture.height);
+    const ctx = canvas.getContext('2d')!;
+    ctx.drawImage(picture, 0, 0);
+    // The header of the page, and the picture that was put into it.
+    return [ctx.getImageData(1500, 20, 1, 1).data, ctx.getImageData(30, 30, 1, 1).data].map((c) => [
+      c[0]!,
+      c[1]!,
+      c[2]!,
+    ]);
+  }, jpeg.toString('base64'));
+  const near = (is: number[], want: number[]) =>
+    is.forEach((c, i) => expect(Math.abs(c - want[i]!)).toBeLessThan(8));
+  near(colors[0]!, [238, 238, 255]);
+  near(colors[1]!, [230, 247, 236]);
   await context.close();
 });
 

@@ -32,12 +32,13 @@ close the `<script>` element early. A normal JSON parser reads it unchanged.
 ```jsonc
 {
   "kind": "interactive-demo", // always this value
-  "version": 4, // format version, a whole number
+  "version": 5, // format version, a whole number
   "exportedAt": "2026-12-23T10:00:00.000Z", // ISO 8601 date and time
   "demo": {/* Demo */},
   "theme": {/* Theme */},
   "images": {/* asset id -> Image */},
   "audio": {/* asset id -> Audio */},
+  "videos": {/* asset id -> Video */},
   "pages": {/* asset id -> Page */},
   "pageFiles": {/* SHA-256 -> Page file */},
 }
@@ -55,6 +56,7 @@ close the `<script>` element early. A normal JSON parser reads it unchanged.
 | `end.button.url`           | string           | See [Links](#links). Up to 2000 characters.                      |
 | `settings.autoplay`        | boolean          | Move on to the next step by itself.                              |
 | `settings.autoplaySeconds` | whole number     | 2 to 30.                                                         |
+| `settings.frame`           | string           | `"none"` or `"phone"`: what is drawn around upright images.      |
 | `end.form`                 | Form or `null`   | Questions on the last screen.                                    |
 | `variables`                | array            | `{ "name", "fallback" }`, up to 50. See [Variables](#variables). |
 
@@ -70,6 +72,7 @@ close the `<script>` element early. A normal JSON parser reads it unchanged.
 | `next`       | Target or `null`  | Where the next button and the hotspot lead. `null`: the step below.        |
 | `choices`    | array             | Up to 6 of `{ "id", "text", "target" }`, instead of the next button.       |
 | `voice`      | object or `null`  | `{ "assetId", "seconds", "text" }`: a key into `audio`, and what is said.  |
+| `video`      | object or `null`  | A clip that plays before the image shows. See [Video](#video).             |
 | `caption`    | string            | Plain text, up to 1000 characters. Line breaks are kept.                   |
 | `hotspot`    | Hotspot or `null` | Where to click. `null`: the viewer uses the Next button.                   |
 | `buttonText` | string or `null`  | Text of the Next button, up to 40. `null`: the default wording.            |
@@ -91,7 +94,7 @@ Where a button leads. One of:
 `{ "lang", "texts" }`, one per language, up to 20. `texts` maps the name of a text to
 `{ "text", "from" }`. `from` is a fingerprint of the original it was made from, to notice changes later.
 
-Names: `title`, `s.<step>.heading`, `.caption`, `.button`, `.voice`, `s.<step>.c.<choice>`,
+Names: `title`, `s.<step>.heading`, `.caption`, `.button`, `.voice`, `.video`, `s.<step>.c.<choice>`,
 `s.<step>.f.title`, `.f.submit`, `.f.<field>`, `.f.<field>.<option number from 0>`, the same with `end.` for
 the end screen (`end.message`, `end.button`, `end.f.…`), and `ui.next`, `ui.back`, `ui.restart`, `ui.endTitle`,
 `ui.send`, `ui.skip` for the player's own buttons. A missing one is shown in the original language.
@@ -161,6 +164,15 @@ Every `assetId` used by a step must be in `images`. Exports use images at most 2
 `audio` maps an id to `{ "type": "audio/wav", "seconds", "data" }`, with `data` in base64. Always 16-bit mono
 PCM at up to 24,000 samples per second, at most 2 minutes. Every `voice.assetId` must be in it.
 
+### Video
+
+A step's `video` is `{ "assetId", "seconds", "width", "height", "sound", "text" }`: a key into `videos`, whether it has
+sound, and what is said in it. The step's image is the clip's last moment, and is required.
+
+`videos` maps an id to `{ "type": "video/mp4", "data" }`, with `data` in base64. Always MP4 with H.264, and AAC if there
+is sound, at most 5 minutes and 64 MB. An importer reads size, length and sound from the file itself, and keeps only the
+picture and sound tracks.
+
 ### Web pages
 
 A step's `page` is `{ "assetId", "edits", "links", "guide" }`:
@@ -187,7 +199,7 @@ user name or password in them are refused.
 
 ## Versions and migrations
 
-`version` changes whenever the shape above changes, even by one field. Version 4 is the
+`version` changes whenever the shape above changes, even by one field. Version 5 is the
 current one.
 
 - A reader upgrades an older file one version at a time, using the migrations in
@@ -198,6 +210,8 @@ current one.
 
 ### Changes
 
+- **5** (December 2026): added clips and frames: `video` on steps, `videos` and `settings.frame`. A version 4 file has
+  none of them.
 - **4** (December 2026): added saved web pages: `page` on steps, `k` on hotspots, `pages` and `pageFiles`. A
   version 3 file has none of them.
 - **3** (December 2026): added chapters, `heading`, `next`, `choices` and `voice` on steps, `language`,

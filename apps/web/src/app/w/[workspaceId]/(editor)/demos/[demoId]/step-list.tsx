@@ -23,6 +23,7 @@ type Props = {
   doc: Y.Doc;
   onMove: (direction: -1 | 1) => void;
   onAddChapter: () => void;
+  onAddFilm: () => void;
   /** Steps with something to check, and how many things there are in all. */
   problems: FlowProblem[];
   onOpenMap: () => void;
@@ -349,6 +350,9 @@ export function StepList(props: Props) {
           {t('editor.dropHint')}
         </p>
         <div className="mt-1 flex gap-1">
+          <Button variant="ghost" size="sm" className="flex-1" onClick={props.onAddFilm}>
+            {t('film.add')}
+          </Button>
           <Button variant="ghost" size="sm" className="flex-1" onClick={props.onAddChapter}>
             {t('chapter.add')}
           </Button>

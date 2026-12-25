@@ -8,7 +8,6 @@ import {
   buttonVariants,
   Dialog,
   DialogContent,
-  DownloadIcon,
   Field,
   Input,
   Select,
@@ -20,6 +19,7 @@ import { FormMessage, SubmitButton, useFieldError } from '@/components/form-bits
 import { CopyField } from '@/components/copy-field';
 import { useT } from '@/components/i18n';
 import type { ActionState } from '@/lib/action-state';
+import { DownloadSection } from './exports/section';
 import { TrackedLinks } from './tracked-links';
 
 export type Sharing = {
@@ -51,6 +51,8 @@ type Props = {
   embedDomains: string[];
   flush: () => Promise<boolean>;
   variables: Variable[];
+  /** The original first. */
+  languages: string[];
   hasForms: boolean;
   /** Things to check in the way through the demo. */
   problems: number;
@@ -178,27 +180,14 @@ export function ShareDialog(props: Props) {
             </>
           ) : null}
 
-          <section className="flex flex-col gap-2 border-t border-line pt-4">
-            <h3 className="font-semibold">{t('share.downloadTitle')}</h3>
-            <p className="text-sm text-muted">{t('share.downloadBody')}</p>
-            {props.hasForms ? (
-              <p className="text-sm text-muted">{t('share.downloadForms')}</p>
-            ) : null}
-            {props.leadsToDemos ? (
-              <p className="text-sm text-muted">{t('share.downloadLinks')}</p>
-            ) : null}
-            <div>
-              <a
-                href={`/api/demos/${props.demoId}/export`}
-                download
-                onClick={() => void props.flush()}
-                className={buttonVariants({ variant: 'secondary', size: 'sm' })}
-              >
-                <DownloadIcon />
-                {t('share.download')}
-              </a>
-            </div>
-          </section>
+          <DownloadSection
+            demoId={props.demoId}
+            title={props.title}
+            flush={props.flush}
+            hasForms={props.hasForms}
+            leadsToDemos={props.leadsToDemos}
+            languages={props.languages}
+          />
 
           {props.canPublish && published ? (
             <section className="flex flex-col items-start gap-2 border-t border-line pt-4">

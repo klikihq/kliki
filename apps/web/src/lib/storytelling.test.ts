@@ -15,7 +15,7 @@ import { GET as getFile } from '@/app/api/files/[...key]/route';
 import { getEnv } from '@/env';
 import { makeUser, resetDatabase } from '../../test/db';
 import { makePng, makeWav, setupTempStorage } from '../../test/files';
-import { createAudioAsset, createImageAsset, redactAsset, signAudio } from './assets';
+import { createAudioAsset, createImageAsset, redactAsset, signMedia } from './assets';
 import { AudioError, processAudio } from './audio';
 import { addComment, deleteComment, listComments, resolveComment } from './comments';
 import {
@@ -110,7 +110,7 @@ describe('recordings', () => {
     ] as const)
       await expect(createAudioAsset(who.id, workspace.id, makeWav())).rejects.toSatisfy(code(why));
     const theirs = await db.workspace.findFirstOrThrow({ where: { name: 'Theirs' } });
-    expect(await signAudio(theirs.id, [audio.id], 60)).toEqual([]);
+    expect(await signMedia(theirs.id, [audio.id], 60)).toEqual([]);
     await expect(
       redactAsset(owner.id, audio.id, [{ x: 0, y: 0, w: 10, h: 10 }], 'blur'),
     ).rejects.toThrow();
@@ -259,7 +259,7 @@ describe('a demo with everything in it', () => {
     const voice = content.steps[1]!.voice!;
     expect(voice).toMatchObject({ seconds: 1, text: 'Look here' });
     expect(voice.assetId).not.toBe(audio.id);
-    expect(await signAudio(workspace.id, [voice.assetId], 60)).toHaveLength(1);
+    expect(await signMedia(workspace.id, [voice.assetId], 60)).toHaveLength(1);
     // The other demo has another address elsewhere, so the editor asks again.
     expect(content.steps[2]!.choices.map((c) => c.target)).toEqual([
       { to: 'step', step: 'a' },

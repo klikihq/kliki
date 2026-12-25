@@ -5,7 +5,7 @@ import { getEnv } from '@/env';
 import { fileSigningSecret, getStorage } from '@/lib/storage';
 
 const TYPES =
-  /^(image\/(png|jpeg|webp|gif|avif|bmp|x-icon|svg\+xml)|font\/(woff2?|ttf|otf)|audio\/wav|application\/json)$/;
+  /^(image\/(png|jpeg|webp|gif|avif|bmp|x-icon|svg\+xml)|font\/(woff2?|ttf|otf)|audio\/wav|video\/mp4|application\/json)$/;
 
 /**
  * Serves stored files, only through links signed by this server that have not
@@ -40,21 +40,20 @@ export async function GET(request: Request, context: RouteContext<'/api/files/[.
     ...(key.split('/')[1] === 'pagefile' ? { 'Access-Control-Allow-Origin': '*' } : {}),
     'X-Content-Type-Options': 'nosniff',
   };
-  // Some browsers play sound only from servers that can send a part of a file.
-  const range = type.startsWith('audio/')
-    ? readRange(request.headers.get('range'), file.size)
-    : null;
+  // Browsers play sound and film only from servers that can send a part of a file.
+  const media = /^(audio|video)\//.test(type);
+  const range = media ? readRange(request.headers.get('range'), file.size) : null;
   if (range) {
-    const chunks: Buffer[] = [];
-    for await (const chunk of file.body) chunks.push(Buffer.from(chunk as Uint8Array));
-    const part = Buffer.concat(chunks).subarray(range.from, range.to + 1);
-    return new Response(new Uint8Array(part), {
+    file.body.destroy();
+    const part = await getStorage().get(key, range);
+    if (!part) return new Response('Not found', { status: 404 });
+    return new Response(Readable.toWeb(part.body) as ReadableStream, {
       status: 206,
       headers: {
         ...headers,
         'Accept-Ranges': 'bytes',
         'Content-Range': `bytes ${range.from}-${range.to}/${file.size}`,
-        'Content-Length': String(part.byteLength),
+        'Content-Length': String(range.to - range.from + 1),
       },
     });
   }
@@ -67,7 +66,7 @@ export async function GET(request: Request, context: RouteContext<'/api/files/[.
   return new Response(Readable.toWeb(file.body) as ReadableStream, {
     headers: {
       ...headers,
-      ...(type.startsWith('audio/') ? { 'Accept-Ranges': 'bytes' } : {}),
+      ...(media ? { 'Accept-Ranges': 'bytes' } : {}),
       'Content-Length': String(file.size),
     },
   });

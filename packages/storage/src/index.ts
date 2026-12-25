@@ -19,13 +19,16 @@ import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 export interface Storage {
   put(key: string, body: Uint8Array, options?: { contentType?: string }): Promise<void>;
   /** Returns null when the file does not exist. */
-  get(key: string): Promise<StoredFile | null>;
+  get(key: string, range?: ByteRange): Promise<StoredFile | null>;
   exists(key: string): Promise<boolean>;
   delete(key: string): Promise<void>;
   /** A short-lived link that needs no login. */
   signedUrl(key: string, options?: { expiresInSeconds?: number }): Promise<string>;
 }
 
+/** First and last byte, counted from 0. */
+export type ByteRange = { from: number; to: number };
+/** `size` is that of the whole file, also when only a part of it is read. */
 export type StoredFile = { body: Readable; size: number; contentType?: string | undefined };
 
 export class InvalidKeyError extends Error {
@@ -93,7 +96,7 @@ export class LocalStorage implements Storage {
     if (options?.contentType) await writeFile(`${target}.type`, options.contentType);
   }
 
-  async get(key: string): Promise<StoredFile | null> {
+  async get(key: string, range?: ByteRange): Promise<StoredFile | null> {
     const target = this.path(key);
     try {
       const info = await stat(target);
@@ -103,7 +106,11 @@ export class LocalStorage implements Storage {
       } catch {
         contentType = undefined;
       }
-      return { body: createReadStream(target), size: info.size, contentType };
+      return {
+        body: createReadStream(target, range && { start: range.from, end: range.to }),
+        size: info.size,
+        contentType,
+      };
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
       throw error;
@@ -210,15 +217,19 @@ export class S3Storage implements Storage {
     );
   }
 
-  async get(key: string): Promise<StoredFile | null> {
+  async get(key: string, range?: ByteRange): Promise<StoredFile | null> {
     assertValidKey(key);
     try {
       const out = await this.client.send(
-        new GetObjectCommand({ Bucket: this.options.bucket, Key: key }),
+        new GetObjectCommand({
+          Bucket: this.options.bucket,
+          Key: key,
+          ...(range && { Range: `bytes=${range.from}-${range.to}` }),
+        }),
       );
       return {
         body: out.Body as Readable,
-        size: out.ContentLength ?? 0,
+        size: Number(out.ContentRange?.split('/')[1]) || (out.ContentLength ?? 0),
         contentType: out.ContentType,
       };
     } catch (error) {

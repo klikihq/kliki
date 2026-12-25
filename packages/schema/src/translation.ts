@@ -151,6 +151,7 @@ export function textFields(content: Texts, words?: Record<PlayerWord, string>): 
     for (const choice of step.choices)
       add(`${prefix}.c.${choice.id}`, choice.text, step.id, 'choice');
     add(`${prefix}.voice`, step.voice?.text, step.id, 'voice');
+    add(`${prefix}.video`, step.video?.text, step.id, 'voice');
     addForm(prefix, step.form, step.id);
   }
   add('end.message', content.end.message, 'end', 'message');

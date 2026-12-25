@@ -7,7 +7,7 @@
  * (id "demo-file"), and the player data points at them as "ref:<id>".
  */
 import type { SavedPage } from '@kliki/page';
-import { mount } from './player';
+import { mount, type PlayerHandle } from './player';
 import { track } from './track';
 import { PLAYER_DATA_ID, PLAYER_ROOT_ID, type PlayerData, type PlayerImage } from './types';
 
@@ -20,6 +20,7 @@ function resolveRefs(data: PlayerData): PlayerData {
   const file = JSON.parse(source.textContent || '{}') as {
     images?: Files;
     audio?: Files;
+    videos?: Files;
     pages?: Record<string, SavedPage>;
     pageFiles?: Files;
     theme?: { logo?: { type: string; data: string } | null };
@@ -28,6 +29,13 @@ function resolveRefs(data: PlayerData): PlayerData {
   const sound = (src: string) => {
     const found = file.audio?.[src.slice(4)];
     return found ? `data:${found.type};base64,${found.data}` : '';
+  };
+  /** Long addresses in a page stop some browsers from playing films, so these get one of their own. */
+  const film = (src: string) => {
+    const found = file.videos?.[src.slice(4)];
+    if (!found) return '';
+    const bytes = Uint8Array.from(atob(found.data), (c) => c.charCodeAt(0));
+    return URL.createObjectURL(new Blob([bytes], { type: found.type }));
   };
   const resolve = (image: PlayerImage): PlayerImage => {
     if (!image.src.startsWith('ref:')) return image;
@@ -43,6 +51,7 @@ function resolveRefs(data: PlayerData): PlayerData {
       ...s,
       image: s.image && resolve(s.image),
       ...(s.page ? { page: { ...s.page, data: file.pages![s.page.src.slice(4)]! } } : {}),
+      video: s.video && { ...s.video, src: film(s.video.src) },
       voice: s.voice && { ...s.voice, src: sound(s.voice.src) },
     })),
     files: Object.fromEntries(
@@ -55,6 +64,9 @@ function resolveRefs(data: PlayerData): PlayerData {
   };
 }
 
+const DemoPlayer: { mount: typeof mount; current?: PlayerHandle } = { mount };
+(window as unknown as { DemoPlayer: typeof DemoPlayer }).DemoPlayer = DemoPlayer;
+
 function start() {
   const source = document.getElementById(PLAYER_DATA_ID);
   const root = document.getElementById(PLAYER_ROOT_ID);
@@ -63,13 +75,16 @@ function start() {
     const data = JSON.parse(source.textContent || '') as PlayerData;
     const hooks = data.track
       ? track(data.track, data.labels, data.settings.autoplay, root)
-      : undefined;
-    mount(root, data.mode === 'file' ? resolveRefs(data) : data, hooks);
+      : {
+          // For a learning system around a downloaded demo.
+          event: (type: string, step?: string) =>
+            document.dispatchEvent(new CustomEvent('demo:event', { detail: { type, step } })),
+        };
+    DemoPlayer.current = mount(root, data.mode === 'file' ? resolveRefs(data) : data, hooks);
   } catch {
     root.textContent = root.dataset['failed'] || 'This demo could not be shown.';
   }
 }
 
-(window as unknown as { DemoPlayer: { mount: typeof mount } }).DemoPlayer = { mount };
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
 else start();

@@ -65,6 +65,57 @@
   -webkit-user-drag: none;
 }
 
+/* A clip lies over the picture of its last moment. */
+.kp-clip {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #f2f2f5;
+  visibility: hidden;
+  pointer-events: none;
+}
+.kp--clip .kp-clip {
+  visibility: visible;
+}
+.kp--clip .kp-hot,
+.kp--clip .kp-links {
+  display: none;
+}
+
+/* A phone that is no particular one, around upright pictures. */
+.kp--phone .kp-frame {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 36px;
+  padding: 28px 24px;
+}
+.kp--phone .kp-stage {
+  flex: none;
+  width: min(320px, 78%);
+  box-sizing: content-box;
+  border: 10px solid #1c1b22;
+  border-radius: 40px;
+  box-shadow:
+    0 0 0 2px #45434f,
+    0 12px 32px rgb(0 0 0 / 0.22);
+}
+.kp--phone:not(.kp--narrow) .kp-bubble {
+  position: static;
+  flex: 0 1 340px;
+}
+.kp--phone.kp--narrow .kp-frame {
+  flex-direction: column;
+  gap: 0;
+  padding: 20px 0 0;
+}
+.kp--phone.kp--narrow .kp-bubble {
+  align-self: stretch;
+  margin-top: 20px;
+}
+
 /* A saved web page, laid out at its own size and scaled to the stage. */
 .kp-web {
   position: absolute;

@@ -8,6 +8,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./agent": "./src/agent.ts",
+    "./picture": "./src/picture.ts",
     "./capture": "./src/capture.ts",
     "./prepare": "./src/prepare.ts"
   },

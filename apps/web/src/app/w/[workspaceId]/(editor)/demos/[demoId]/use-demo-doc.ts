@@ -255,6 +255,7 @@ export function useDemoDoc(demoId: string, initialState: string) {
 
   const snapshot = useMemo(() => {
     void version;
+    const whole = readDemo(doc);
     return {
       title: titleText(doc).toString(),
       steps: readSteps(doc),
@@ -262,7 +263,9 @@ export function useDemoDoc(demoId: string, initialState: string) {
       endButton: readEndButton(doc),
       endProblem: endButtonProblem(doc),
       endForm: readEndForm(doc),
-      variables: readDemo(doc).variables,
+      variables: whole.variables,
+      /** The original first. */
+      languages: [whole.language, ...whole.translations.map((l) => l.lang)],
       settings: readSettings(doc),
       canUndo: undo.canUndo(),
       canRedo: undo.canRedo(),

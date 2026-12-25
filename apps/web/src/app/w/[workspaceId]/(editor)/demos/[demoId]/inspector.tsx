@@ -10,7 +10,13 @@ import {
   type DraftStep,
   type Y,
 } from '@kliki/doc';
-import { captionSides, DEMO_LIMITS, hotspotStyles, type HotspotStyle } from '@kliki/schema';
+import {
+  captionSides,
+  deviceFrames,
+  DEMO_LIMITS,
+  hotspotStyles,
+  type HotspotStyle,
+} from '@kliki/schema';
 import {
   Alert,
   BlurIcon,
@@ -37,6 +43,7 @@ import type { DemoDoc, SignedImage } from './use-demo-doc';
 import { SharedTextarea } from './shared-text';
 import { PageSection } from './page-section';
 import type { LoadedPage, Spot } from './web-page';
+import { ClipSection } from './clip-section';
 import { VoiceSection } from './voice-section';
 
 type Props = {
@@ -248,6 +255,16 @@ function StepPanel(props: Props & { step: DraftStep }) {
         </Section>
       )}
 
+      {step.page ? null : (
+        <ClipSection
+          key={`clip-${step.id}`}
+          doc={doc}
+          workspaceId={props.workspaceId}
+          demoId={props.demoId}
+          step={step}
+          onImage={props.onImageReplaced}
+        />
+      )}
       <FlowSection doc={doc} step={step} steps={props.demo.steps} demos={props.linkable} />
       <VoiceSection
         key={`voice-${step.id}`}
@@ -258,7 +275,13 @@ function StepPanel(props: Props & { step: DraftStep }) {
       />
       <FormSection key={step.id} doc={doc} place={step.id} form={step.form ?? null} />
       <VariablesSection doc={doc} variables={props.demo.variables} />
-      {chapter || step.page ? null : <BlurSection {...props} />}
+      {chapter || step.page ? null : step.video ? (
+        <Section title={t('editor.hide')}>
+          <p className="text-sm text-muted">{t('clip.noBlur')}</p>
+        </Section>
+      ) : (
+        <BlurSection {...props} />
+      )}
       <CommentsSection
         key={`comments-${step.id}`}
         demoId={props.demoId}
@@ -504,6 +527,25 @@ function EndPanel({ doc, demo, demoId, comments }: Props) {
           </Field>
         ) : null}
         <p className="text-sm text-muted">{t('editor.autoplayHint')}</p>
+      </Section>
+      <Section title={t('editor.frame')}>
+        <Field label={t('editor.frameLabel')} hint={t('editor.frameHint')}>
+          {(p) => (
+            <Select
+              {...p}
+              value={demo.settings.frame}
+              onChange={(e) =>
+                setSettings(doc, { frame: e.target.value as typeof demo.settings.frame })
+              }
+            >
+              {deviceFrames.map((f) => (
+                <option key={f} value={f}>
+                  {t(`frames.${f}`)}
+                </option>
+              ))}
+            </Select>
+          )}
+        </Field>
       </Section>
       <CommentsSection demoId={demoId} place="end" comments={comments} />
     </>

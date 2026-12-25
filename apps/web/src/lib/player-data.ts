@@ -13,11 +13,12 @@ import {
   languageName,
   pageAssetIds,
   textColorOn,
+  videoAssetIds,
   voiceAssetIds,
   type DemoContent,
   type Target,
 } from '@kliki/schema';
-import { signAssets, signAudio, type SignedImage } from './assets';
+import { signAssets, signMedia, type SignedImage } from './assets';
 import { getT } from './i18n';
 import { signPages, type SignedPages } from './page-assets';
 import type { WorkspaceTheme } from './theme';
@@ -38,6 +39,9 @@ export function playerLabels(): PlayerLabels {
     retry: t('player.retry'),
     untitledStep: t('player.untitledStep'),
     chapters: t('player.chapters'),
+    playClip: t('player.playClip'),
+    pauseClip: t('player.pauseClip'),
+    replayClip: t('player.replayClip'),
     soundOn: t('player.soundOn'),
     soundOff: t('player.soundOff'),
     captionsOn: t('player.captionsOn'),
@@ -86,7 +90,8 @@ export function toPlayerData(
   logo: PlayerImage | null,
   mode: PlayerMode,
   values: Record<string, string> = {},
-  audio: Map<string, string> = new Map(),
+  /** Addresses of recordings and clips. */
+  media: Map<string, string> = new Map(),
   saved: SignedPages = { pages: new Map(), files: {} },
 ): PlayerData {
   const withForms = mode !== 'file';
@@ -119,11 +124,21 @@ export function toPlayerData(
           choices: step.choices.map((c) => ({ ...c, target: toTarget(c.target, mode) })),
           voice: step.voice
             ? {
-                src: audio.get(step.voice.assetId) ?? '',
+                src: media.get(step.voice.assetId) ?? '',
                 seconds: step.voice.seconds,
                 text: step.voice.text,
               }
             : null,
+          ...(step.video && image
+            ? {
+                video: {
+                  src: media.get(step.video.assetId) ?? '',
+                  seconds: step.video.seconds,
+                  sound: step.video.sound,
+                  text: step.video.text,
+                },
+              }
+            : {}),
           caption: step.caption,
           hotspot: step.hotspot
             ? { ...step.hotspot, style: step.hotspot.style ?? theme.hotspotStyle }
@@ -174,9 +189,13 @@ export async function signedPlayerData(
   values: Record<string, string> = {},
 ): Promise<PlayerData> {
   const ids = [...imageAssetIds(content), ...(theme.logoAssetId ? [theme.logoAssetId] : [])];
-  const [signed, audio, pages] = await Promise.all([
+  const [signed, media, pages] = await Promise.all([
     signAssets(workspaceId, ids, expiresInSeconds),
-    signAudio(workspaceId, voiceAssetIds(content), expiresInSeconds),
+    signMedia(
+      workspaceId,
+      [...voiceAssetIds(content), ...videoAssetIds(content)],
+      expiresInSeconds,
+    ),
     signPages(workspaceId, pageAssetIds(content), expiresInSeconds),
   ]);
   const byId = new Map<string, SignedImage>(signed.map((s) => [s.id, s]));
@@ -188,7 +207,7 @@ export async function signedPlayerData(
     logo,
     mode,
     values,
-    new Map(audio.map((a) => [a.id, a.src])),
+    new Map(media.map((a) => [a.id, a.src])),
     {
       ...pages,
       // Pictures put in place of others, in the editor's own preview.

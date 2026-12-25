@@ -48,7 +48,7 @@ Windows needs no permission for pictures or names.
 - **One window:** the recording follows it, also to another monitor. Its own menus and dialogs are recorded; other
   programs in front of it are painted over.
 - **Video:** the recorder can film as well. Stop the film at any moment to make that picture a step. The film
-  itself stays on your computer, where you can save it.
+  itself stays on your computer, where you can save it. To use it in a demo, choose **Add video** in the editor.
 - **No control to be seen?** When the whole of your only screen is recorded on macOS 15 or later, the control would be
   in the pictures. Use the recorder's icon in the menu bar, or the shortcuts.
 - **After a crash** or a lost connection, open the recorder again. What you had is still there.

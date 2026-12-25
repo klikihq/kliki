@@ -36,6 +36,7 @@ const nextConfig: NextConfig = {
     '@kliki/ui',
   ],
   serverExternalPackages: [
+    'mediabunny',
     '@prisma/client',
     '@prisma/adapter-pg',
     'pg',
@@ -49,11 +50,11 @@ const nextConfig: NextConfig = {
     // Embeds set their own frame-ancestors policy (see app/embed); everything else refuses frames.
     return [
       { source: '/:path*', headers: securityHeaders },
-      // The editor records voiceover. Pages that visitors see never get the microphone.
+      // The editor records voiceover and film. Pages that visitors see never get a microphone or camera.
       {
         source: '/:path((?!d/|embed/|p/).*)',
         headers: [
-          { key: 'Permissions-Policy', value: 'camera=(), microphone=(self), geolocation=()' },
+          { key: 'Permissions-Policy', value: 'camera=(self), microphone=(self), geolocation=()' },
         ],
       },
       { source: '/:path((?!embed/).*)', headers: [{ key: 'X-Frame-Options', value: 'DENY' }] },

@@ -13,7 +13,12 @@ self-hosting guide has the lines.
   picture. Change texts and pictures, hide things, find and replace across the whole demo, and make anything a
   link. Viewers can be guided, or explore freely. Published demos never contain what you changed or hid. Load the
   recorder again to get it. `docs/web-pages.md` says how close the copies are on 15 well-known sites.
-- The demo file format is now version 4. Older files can still be imported.
+- **Clips.** Record the screen, a window or a tab, your camera and microphone right in the editor, or upload a video of
+  up to 5 minutes. Cut it at any moment: each part becomes a clip or a picture. Chapters can have a clip too. Your
+  browser prepares the video; the server only checks and keeps it, and drops everything but picture and sound.
+- **Download as a video, GIF, PDF or course package** (SCORM 1.2 and 2004), besides the HTML file.
+- **A phone frame** around upright pictures, for demos of apps.
+- The demo file format is now version 5. Older files can still be imported.
 - **A desktop recorder for macOS and Windows** (Linux with X11: experimental). It records any program: a whole
   screen, an area or one window, on any monitor, with film if you like. You blur and delete before anything leaves
   your computer. Its installers aren't signed yet, so systems warn about them. See `docs/desktop.md`.

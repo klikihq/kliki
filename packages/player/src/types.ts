@@ -19,6 +19,9 @@ export type PlayerImage = {
 
 export type PlayerVoice = { src: string; seconds: number; text: string };
 
+/** A clip. The step's image is its last moment. */
+export type PlayerVideo = { src: string; seconds: number; sound: boolean; text: string };
+
 /** One of the languages of a demo. The first in the list is the original. */
 export type PlayerLanguage = { code: string; name: string; texts: Record<string, string> };
 
@@ -68,6 +71,7 @@ export type PlayerStep = {
   kind?: 'image' | 'chapter';
   image: PlayerImage | null;
   page?: PlayerWebPage | null;
+  video?: PlayerVideo | null;
   heading?: string;
   /** null or absent = the step below. */
   next?: PlayerTarget | null;
@@ -113,6 +117,9 @@ export type PlayerLabels = {
   /** Screen reader name for a step without a caption. */
   untitledStep: string;
   chapters: string;
+  playClip: string;
+  pauseClip: string;
+  replayClip: string;
   soundOn: string;
   soundOff: string;
   captionsOn: string;
@@ -172,7 +179,7 @@ export type PlayerData = {
   files?: Record<string, string>;
   /** Only when there is more than one. */
   languages?: PlayerLanguage[];
-  settings: { autoplay: boolean; autoplaySeconds: number };
+  settings: { autoplay: boolean; autoplaySeconds: number; frame?: 'none' | 'phone' };
   theme: PlayerTheme;
   labels: PlayerLabels;
   mode: PlayerMode;

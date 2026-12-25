@@ -1,0 +1,158 @@
+'use client';
+
+import type { MessageKey } from '@kliki/i18n';
+import { languageName } from '@kliki/schema';
+import { Alert, Button, buttonVariants, DownloadIcon, Field, Select } from '@kliki/ui';
+import { useEffect, useRef, useState } from 'react';
+import { useT } from '@/components/i18n';
+import { FilmError } from '../film';
+import type { MadeFormat } from './make';
+
+const formats = ['html', 'mp4', 'gif', 'pdf', 'scorm12', 'scorm2004'] as const;
+type Format = (typeof formats)[number];
+/** What the address of a file from the server ends with. */
+const serverFormats: Partial<Record<Format, string>> = {
+  scorm12: '?format=scorm12',
+  scorm2004: '?format=scorm2004',
+};
+/** Made here in the browser. The others come from the server. */
+const made = new Set<Format>(['mp4', 'gif', 'pdf']);
+
+type Props = {
+  demoId: string;
+  title: string;
+  /** Saves what was typed last. */
+  flush: () => Promise<unknown>;
+  hasForms: boolean;
+  leadsToDemos: boolean;
+  /** The original first. */
+  languages: string[];
+};
+
+function save(blob: Blob, name: string) {
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+}
+
+const fileName = (title: string) =>
+  title
+    .replace(/[\\/:*?"<>|\p{Cc}]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 80) || 'demo';
+
+/** Everything a demo can be downloaded as. */
+export function DownloadSection(props: Props) {
+  const t = useT();
+  const [format, setFormat] = useState<Format>('html');
+  const [language, setLanguage] = useState('');
+  const [progress, setProgress] = useState<number | null>(null);
+  const [error, setError] = useState<MessageKey | null>(null);
+  const [done, setDone] = useState(false);
+  const work = useRef<AbortController | null>(null);
+  useEffect(() => () => work.current?.abort(), []);
+
+  async function make(kind: MadeFormat) {
+    const controller = new AbortController();
+    work.current = controller;
+    setError(null);
+    setDone(false);
+    setProgress(0);
+    try {
+      await props.flush();
+      const { makeExport } = await import('./make');
+      const blob = await makeExport(props.demoId, kind, {
+        language: language || null,
+        signal: controller.signal,
+        onProgress: (part) => setProgress(Math.round(part * 100)),
+      });
+      controller.signal.throwIfAborted();
+      save(blob, `${fileName(props.title)}.${kind}`);
+      setDone(true);
+    } catch (e) {
+      if (!controller.signal.aborted) setError(e instanceof FilmError ? e.key : 'exports.failed');
+    } finally {
+      setProgress(null);
+    }
+  }
+
+  const whole = !made.has(format);
+  return (
+    <section className="flex flex-col gap-3 border-t border-line pt-4">
+      <h3 className="font-semibold">{t('share.downloadTitle')}</h3>
+      <Field label={t('exports.as')} hint={t(`exports.about.${format}`)}>
+        {(p) => (
+          <Select
+            {...p}
+            value={format}
+            disabled={progress !== null}
+            onChange={(e) => {
+              setFormat(formats[e.target.selectedIndex] ?? 'html');
+              setError(null);
+              setDone(false);
+            }}
+          >
+            {formats.map((f) => (
+              <option key={f} value={f}>
+                {t(`exports.formats.${f}`)}
+              </option>
+            ))}
+          </Select>
+        )}
+      </Field>
+      {!whole && props.languages.length > 1 ? (
+        <Field label={t('exports.language')}>
+          {(p) => (
+            <Select
+              {...p}
+              value={language}
+              disabled={progress !== null}
+              onChange={(e) => setLanguage(e.target.value)}
+            >
+              {props.languages.map((l, i) => (
+                <option key={l} value={i ? l : ''}>
+                  {languageName(l)}
+                </option>
+              ))}
+            </Select>
+          )}
+        </Field>
+      ) : null}
+      {whole && props.hasForms ? (
+        <p className="text-sm text-muted">{t('share.downloadForms')}</p>
+      ) : null}
+      {whole && props.leadsToDemos ? (
+        <p className="text-sm text-muted">{t('share.downloadLinks')}</p>
+      ) : null}
+      {error ? <Alert tone="error">{t(error)}</Alert> : null}
+      <p role="status" className="text-sm empty:hidden">
+        {progress !== null ? t('exports.making', { n: progress }) : done ? t('exports.done') : ''}
+      </p>
+      <div className="flex gap-2">
+        {whole ? (
+          <a
+            href={`/api/demos/${props.demoId}/export${serverFormats[format] ?? ''}`}
+            download
+            onClick={() => void props.flush()}
+            className={buttonVariants({ variant: 'secondary', size: 'sm' })}
+          >
+            <DownloadIcon />
+            {t('exports.download')}
+          </a>
+        ) : progress === null ? (
+          <Button variant="secondary" size="sm" onClick={() => void make(format as MadeFormat)}>
+            <DownloadIcon />
+            {t('exports.download')}
+          </Button>
+        ) : (
+          <Button variant="secondary" size="sm" onClick={() => work.current?.abort()}>
+            {t('common.cancel')}
+          </Button>
+        )}
+      </div>
+    </section>
+  );
+}

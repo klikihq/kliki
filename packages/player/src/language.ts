@@ -39,6 +39,7 @@ export function localise(data: PlayerData, language: PlayerLanguage | undefined)
         buttonText: tr(`${key}.button`, s.buttonText),
         choices: s.choices?.map((c) => ({ ...c, text: tr(`${key}.c.${c.id}`, c.text) })),
         voice: s.voice && { ...s.voice, text: tr(`${key}.voice`, s.voice.text) },
+        video: s.video && { ...s.video, text: tr(`${key}.video`, s.video.text) },
         form: form(key, s.form),
       };
     }),

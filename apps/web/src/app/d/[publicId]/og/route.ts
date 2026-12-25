@@ -13,7 +13,11 @@ export async function GET(_request: Request, context: RouteContext<'/d/[publicId
       : undefined;
   if (found.status !== 'ok' || !first) return new Response('Not found', { status: 404 });
   const asset = await db.asset.findFirst({
-    where: { id: first, kind: { not: 'audio' }, workspaceId: found.demo.workspaceId },
+    where: {
+      id: first,
+      kind: { notIn: ['audio', 'page', 'video'] },
+      workspaceId: found.demo.workspaceId,
+    },
     include: { variants: { orderBy: { width: 'asc' } } },
   });
   if (!asset) return new Response('Not found', { status: 404 });

@@ -35,6 +35,10 @@ export const FileAudio = z.object({
 });
 export type FileAudio = z.infer<typeof FileAudio>;
 
+/** H.264 with AAC, which plays everywhere. */
+export const FileVideo = z.object({ type: z.literal('video/mp4'), data: z.string().min(1) });
+export type FileVideo = z.infer<typeof FileVideo>;
+
 export const FilePageFile = z.object({ type: z.string().max(100), data: z.string() });
 export type FilePageFile = z.infer<typeof FilePageFile>;
 
@@ -46,6 +50,7 @@ export const DemoFile = z.object({
   theme: Theme.extend({ logo: FileImage.nullable() }),
   images: z.record(AssetId, FileImage),
   audio: z.record(AssetId, FileAudio).default({}),
+  videos: z.record(AssetId, FileVideo).default({}),
   /** Saved web pages (packages/page). Cleaned again when they are imported. */
   pages: z.record(AssetId, z.unknown()).default({}),
   /** What the pages show, by name. Shared, because pages of one demo use the same files. */
@@ -68,6 +73,8 @@ const migrations: Record<number, (file: Record<string, unknown>) => Record<strin
   2: (file) => ({ ...file, version: 3 }),
   // Version 4 added saved web pages.
   3: (file) => ({ ...file, version: 4 }),
+  // Version 5 added clips and the phone frame, with defaults.
+  4: (file) => ({ ...file, version: 5 }),
 };
 
 /** Upgrades and validates parsed file data. */
@@ -89,12 +96,13 @@ export function readDemoFile(data: unknown): DemoFile {
   }
   const parsed = DemoFile.safeParse(file);
   if (!parsed.success) throw new DemoFileError('invalid');
-  const { demo, images, audio, pages } = parsed.data;
+  const { demo, images, audio, pages, videos } = parsed.data;
   const missing = demo.steps.some(
     (s) =>
       (s.assetId && !images[s.assetId]) ||
       (s.voice && !audio[s.voice.assetId]) ||
-      (s.page && !pages[s.page.assetId]),
+      (s.page && !pages[s.page.assetId]) ||
+      (s.video && !videos[s.video.assetId]),
   );
   if (missing) throw new DemoFileError('invalid');
   return parsed.data;

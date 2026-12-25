@@ -12,6 +12,7 @@ import {
   type RedactMode,
 } from './images';
 import { getStorage } from './storage';
+import { processVideo } from './video';
 import { requireAccess, WorkspaceError } from './workspaces';
 
 /** How long links to private images last. Pages ask for new ones when they load. */
@@ -97,27 +98,29 @@ export async function storeImportedImage(actorId: string, workspaceId: string, b
   return createFromProcessed(actorId, workspaceId, image, 'img');
 }
 
-export type SignedAudio = { id: string; src: string };
-
-/** Stores a voiceover. The caller has checked the actor may edit demos. */
-export async function storeAudio(actorId: string, workspaceId: string, input: Uint8Array) {
-  const { bytes, seconds } = processAudio(input);
-  const key = newKey(workspaceId, 'audio', 'wav');
-  await getStorage().put(key, bytes, { contentType: 'audio/wav' });
+/** Keeps a file that isn't a picture, as an asset of its own. */
+async function storeOther(
+  actorId: string,
+  workspaceId: string,
+  kind: 'audio' | 'video',
+  file: { bytes: Uint8Array; mime: string; ext: string; width: number; height: number },
+) {
+  const key = newKey(workspaceId, kind, file.ext);
+  await getStorage().put(key, file.bytes, { contentType: file.mime });
   try {
-    const asset = await db.asset.create({
+    const { id } = await db.asset.create({
       data: {
         workspaceId,
-        kind: 'audio',
+        kind,
         key,
-        mime: 'audio/wav',
-        width: 0,
-        height: 0,
-        bytes: bytes.byteLength,
+        mime: file.mime,
+        width: file.width,
+        height: file.height,
+        bytes: file.bytes.byteLength,
         createdById: actorId,
       },
     });
-    return { id: asset.id, seconds };
+    return id;
   } catch (error) {
     await getStorage()
       .delete(key)
@@ -126,15 +129,50 @@ export async function storeAudio(actorId: string, workspaceId: string, input: Ui
   }
 }
 
+/** Stores a clip. The caller has checked the actor may edit demos. */
+export async function storeVideo(actorId: string, workspaceId: string, input: Uint8Array) {
+  const { bytes, ...shape } = await processVideo(input);
+  const id = await storeOther(actorId, workspaceId, 'video', {
+    bytes,
+    mime: 'video/mp4',
+    ext: 'mp4',
+    width: shape.width,
+    height: shape.height,
+  });
+  return { id, ...shape };
+}
+
+export async function createVideoAsset(actorId: string, workspaceId: string, bytes: Uint8Array) {
+  await requireAccess(workspaceId, actorId, 'demos.edit');
+  const stored = await storeVideo(actorId, workspaceId, bytes);
+  const [signed] = await signMedia(workspaceId, [stored.id], EDITOR_LINK_SECONDS);
+  return { ...signed!, ...stored };
+}
+
+export type SignedAudio = { id: string; src: string };
+
+/** Stores a voiceover. The caller has checked the actor may edit demos. */
+export async function storeAudio(actorId: string, workspaceId: string, input: Uint8Array) {
+  const { bytes, seconds } = processAudio(input);
+  const id = await storeOther(actorId, workspaceId, 'audio', {
+    bytes,
+    mime: 'audio/wav',
+    ext: 'wav',
+    width: 0,
+    height: 0,
+  });
+  return { id, seconds };
+}
+
 export async function createAudioAsset(actorId: string, workspaceId: string, bytes: Uint8Array) {
   await requireAccess(workspaceId, actorId, 'demos.edit');
   const { id, seconds } = await storeAudio(actorId, workspaceId, bytes);
-  const [signed] = await signAudio(workspaceId, [id], EDITOR_LINK_SECONDS);
+  const [signed] = await signMedia(workspaceId, [id], EDITOR_LINK_SECONDS);
   return { ...signed!, seconds };
 }
 
-/** Short-lived links to a workspace's recordings. Other ids are left out. */
-export async function signAudio(
+/** Short-lived links to a workspace's recordings and clips. Other ids are left out. */
+export async function signMedia(
   workspaceId: string,
   ids: string[],
   expiresInSeconds: number,
@@ -142,7 +180,7 @@ export async function signAudio(
   const wanted = ids.filter((id) => /^[0-9a-f-]{36}$/i.test(id));
   if (!wanted.length) return [];
   const assets = await db.asset.findMany({
-    where: { workspaceId, kind: 'audio', id: { in: wanted } },
+    where: { workspaceId, kind: { in: ['audio', 'video'] }, id: { in: wanted } },
     select: { id: true, key: true },
   });
   return Promise.all(
@@ -172,7 +210,7 @@ export async function signAssets(
   const unique = [...new Set(ids)].filter((id) => /^[0-9a-f-]{36}$/i.test(id));
   if (!unique.length) return [];
   const assets = await db.asset.findMany({
-    where: { workspaceId, kind: { notIn: ['audio', 'page'] }, id: { in: unique } },
+    where: { workspaceId, kind: { notIn: ['audio', 'page', 'video'] }, id: { in: unique } },
     include: { variants: { orderBy: { width: 'asc' } } },
   });
   const storage = getStorage();
@@ -257,7 +295,8 @@ export async function redactAsset(
     where: { id: assetId },
     select: { workspaceId: true, kind: true },
   });
-  if (!found || found.kind === 'audio') throw new WorkspaceError('not_found');
+  if (!found || ['audio', 'page', 'video'].includes(found.kind))
+    throw new WorkspaceError('not_found');
   await requireAccess(found.workspaceId, actorId, 'demos.edit');
 
   let newKeys: string[] = [];

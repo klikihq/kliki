@@ -60,6 +60,7 @@ import { MapDialog } from './map-dialog';
 import { ReplaceDialog } from './replace-dialog';
 import { ShareDialog, type Sharing } from './share-dialog';
 import { StepList } from './step-list';
+import { FilmDialog, type FilmPart } from './film-dialog';
 import { imageFiles, uploadImage, UploadError } from './upload';
 import { TranslateDialog } from './translate-dialog';
 import { useDemoDoc, useImages, type SignedImage } from './use-demo-doc';
@@ -134,7 +135,7 @@ export function Editor(props: EditorProps) {
   const [following, setFollowing] = useState<string | null>(null);
   const [ended, setEnded] = useState(false);
   const [dialog, setDialog] = useState<
-    'share' | 'versions' | 'shortcuts' | 'delete' | 'map' | 'translate' | 'replace' | null
+    'share' | 'film' | 'versions' | 'shortcuts' | 'delete' | 'map' | 'translate' | 'replace' | null
   >(null);
   /** The chosen element of the page on screen. */
   const [chosen, setChosen] = useState<{ step: string; k: number } | null>(null);
@@ -339,6 +340,27 @@ export function Editor(props: EditorProps) {
       if (failed) setNotice({ tone: 'error', key: failed });
     },
     [addImage, doc, focus, props.demoId],
+  );
+
+  /** Every part of a film becomes a step after the one before it. */
+  const filmPlace = useRef<string | 'end' | null>(null);
+  const openFilm = useCallback(() => {
+    filmPlace.current = null;
+    setDialog('film');
+  }, []);
+  const addFilmPart = useCallback(
+    ({ image, video }: FilmPart) => {
+      addImage(image);
+      const after = filmPlace.current ?? (focus && focus !== 'end' ? focus : 'end');
+      const [id] = addSteps(doc, [{ assetId: image.id, video }], after);
+      if (!id) return;
+      if (!filmPlace.current) {
+        setFocus(id);
+        setSelected([id]);
+      }
+      filmPlace.current = id;
+    },
+    [addImage, doc, focus],
   );
 
   const newChapter = useCallback(() => {
@@ -598,6 +620,7 @@ export function Editor(props: EditorProps) {
           doc={doc}
           onMove={move}
           onAddChapter={newChapter}
+          onAddFilm={openFilm}
           problems={problems}
           onOpenMap={() => setDialog('map')}
           comments={comments}
@@ -689,7 +712,7 @@ export function Editor(props: EditorProps) {
           ) : focus === 'end' ? (
             <EndPreview message={demo.endMessage} button={demo.endButton} />
           ) : (
-            <EmptyCanvas onFiles={addFiles} uploading={uploading} />
+            <EmptyCanvas onFiles={addFiles} onFilm={openFilm} uploading={uploading} />
           )}
         </main>
 
@@ -736,12 +759,19 @@ export function Editor(props: EditorProps) {
         embedDomains={props.embedDomains}
         flush={() => demo.saver.flush()}
         variables={demo.variables}
+        languages={demo.languages}
         problems={problems.length}
         leadsToDemos={steps.some((s) => waysOn(s).some((w) => w.target?.to === 'demo'))}
         onOpenMap={() => setDialog('map')}
         hasForms={demo.endForm !== null || steps.some((s) => s.form)}
         canDeletePeople={props.canDeletePeople}
         workspaceId={props.workspaceId}
+      />
+      <FilmDialog
+        open={dialog === 'film'}
+        onOpenChange={(open) => setDialog(open ? 'film' : null)}
+        demoId={props.demoId}
+        onPart={addFilmPart}
       />
       <VersionsDialog
         open={dialog === 'versions'}
@@ -846,9 +876,11 @@ function SaveIndicator({
 
 function EmptyCanvas({
   onFiles,
+  onFilm,
   uploading,
 }: {
   onFiles: (files: File[]) => void;
+  onFilm: () => void;
   uploading: { done: number; total: number } | null;
 }) {
   const t = useT();
@@ -888,6 +920,9 @@ function EmptyCanvas({
       />
       <Button className="mt-6" onClick={() => input.current?.click()} disabled={!!uploading}>
         {uploading ? t('editor.uploading', uploading) : t('editor.chooseScreenshots')}
+      </Button>
+      <Button variant="secondary" className="mt-3" onClick={onFilm}>
+        {t('film.add')}
       </Button>
     </div>
   );

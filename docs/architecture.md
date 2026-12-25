@@ -54,7 +54,8 @@ worker to run. "Record with AI" can add a browser container.
   never the protection.
 - **Uploads are not trusted.** Pictures are re-encoded without metadata, under names the server picks. SVG is
   refused. Recordings are turned into plain WAV by the browser; the server measures them and keeps only the
-  sound.
+  sound. Films are turned into MP4 by the browser too. The server never decodes them: it copies the picture and sound
+  tracks into a new file and leaves everything else out. Videos, GIFs and PDFs are made by the browser as well.
 - **Files are private.** Every link to one is signed and expires.
 - **Demo pages** run only the player, under a strict content security policy. Captions are shown as text.
 - **Saved web pages are not trusted.** The server keeps only known elements, attributes and styles; scripts, forms

@@ -14,7 +14,7 @@ import { DemoForm, FORM_LIMITS, formProblem, Variable, variablesIn } from './for
 import { StepPage } from './page';
 import { DemoLanguage, LanguageCode, TRANSLATION_LIMITS } from './translation';
 
-export const DEMO_FORMAT_VERSION = 4;
+export const DEMO_FORMAT_VERSION = 5;
 
 export const DEMO_LIMITS = {
   steps: 300,
@@ -26,6 +26,9 @@ export const DEMO_LIMITS = {
   /** Seconds of voiceover for one step. */
   voiceSeconds: 120,
   voiceText: 2000,
+  /** Seconds of film in one step. */
+  videoSeconds: 300,
+  videoBytes: 64 * 1024 * 1024,
   endMessage: 500,
   url: 2000,
   autoplayMin: 2,
@@ -73,6 +76,24 @@ export const Voice = z.object({
 });
 export type Voice = z.infer<typeof Voice>;
 
+/**
+ * A clip that plays in a step. The step's picture is its last moment: it stands in for the
+ * clip in lists and wherever nothing moves.
+ */
+export const Video = z.object({
+  assetId: AssetId,
+  seconds: z
+    .number()
+    .positive()
+    .max(DEMO_LIMITS.videoSeconds + 1),
+  width: z.number().int().min(16).max(4096),
+  height: z.number().int().min(16).max(4096),
+  sound: z.boolean(),
+  /** What is said in it, to read. */
+  text: z.string().max(DEMO_LIMITS.voiceText, 'validation.tooLong').default(''),
+});
+export type Video = z.infer<typeof Video>;
+
 export const stepKinds = ['image', 'chapter'] as const;
 export type StepKind = (typeof stepKinds)[number];
 
@@ -98,7 +119,9 @@ export const Step = z
     voice: Voice.nullable().default(null),
     /** A saved web page, shown instead of the picture. The picture stays for lists and previews. */
     page: StepPage.nullable().default(null),
+    video: Video.nullable().default(null),
   })
+  .refine((s) => !s.video || s.assetId !== null, 'demo.noImage')
   .refine((s) => s.kind === 'chapter' || s.assetId !== null || s.page !== null, 'demo.noImage');
 export type Step = z.infer<typeof Step>;
 
@@ -115,9 +138,14 @@ export const EndScreen = z.object({
 });
 export type EndScreen = z.infer<typeof EndScreen>;
 
+/** Drawn around every picture. A phone that is no particular one. */
+export const deviceFrames = ['none', 'phone'] as const;
+export type DeviceFrame = (typeof deviceFrames)[number];
+
 export const DemoSettings = z.object({
   autoplay: z.boolean(),
   autoplaySeconds: z.number().int().min(DEMO_LIMITS.autoplayMin).max(DEMO_LIMITS.autoplayMax),
+  frame: z.enum(deviceFrames).default('none'),
 });
 export type DemoSettings = z.infer<typeof DemoSettings>;
 
@@ -151,6 +179,7 @@ export function usedVariables(
       s.buttonText,
       s.form?.title,
       s.voice?.text,
+      s.video?.text,
       ...s.choices.map((c) => c.text),
     ]),
     content.end.message,
@@ -178,9 +207,13 @@ export const PublishableContent = DemoContent.extend({
   }, 'demo.variableFallback')
   .refine((c) => !flowProblems(c).some((p) => p.stops), 'demo.brokenPath')
   // People who can't hear it, or keep the sound off, must be able to read it.
-  .refine((c) => c.steps.every((s) => !s.voice || s.voice.text.trim()), 'demo.voiceText');
+  .refine((c) => c.steps.every((s) => !s.voice || s.voice.text.trim()), 'demo.voiceText')
+  .refine(
+    (c) => c.steps.every((s) => !s.video?.sound || s.voice || s.video.text.trim()),
+    'demo.voiceText',
+  );
 
-export const defaultSettings: DemoSettings = { autoplay: false, autoplaySeconds: 5 };
+export const defaultSettings: DemoSettings = { autoplay: false, autoplaySeconds: 5, frame: 'none' };
 export const defaultEnd: EndScreen = { message: '', button: null, form: null };
 
 export function emptyContent(title = ''): DemoContent {
@@ -198,7 +231,12 @@ export function emptyContent(title = ''): DemoContent {
 /** Every file a demo refers to (pictures and recordings), in step order, without repeats. */
 export function contentAssetIds(content: Pick<DemoContent, 'steps'>): string[] {
   return [
-    ...new Set([...imageAssetIds(content), ...voiceAssetIds(content), ...pageAssetIds(content)]),
+    ...new Set([
+      ...imageAssetIds(content),
+      ...voiceAssetIds(content),
+      ...pageAssetIds(content),
+      ...videoAssetIds(content),
+    ]),
   ];
 }
 
@@ -213,3 +251,6 @@ export const pageAssetIds = (content: Pick<DemoContent, 'steps'>): string[] =>
 
 export const voiceAssetIds = (content: Pick<DemoContent, 'steps'>): string[] =>
   content.steps.flatMap((s) => (s.voice ? [s.voice.assetId] : []));
+
+export const videoAssetIds = (content: Pick<DemoContent, 'steps'>): string[] =>
+  content.steps.flatMap((s) => (s.video ? [s.video.assetId] : []));

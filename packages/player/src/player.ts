@@ -35,6 +35,7 @@ const ICONS = {
   play: 'M8 5l11 7-11 7z',
   chapters: 'M5 6h14M5 12h14M5 18h9',
   sound: 'M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11',
+  again: 'M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4v4.5H15M10.5 9.5v5l4-2.5z',
   mute: 'M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM16 9.5l5 5M21 9.5l-5 5',
   words: 'M3.5 6h17v12h-17zM7 11h4M13.5 11H17M7 14.5h7',
 } as const;
@@ -261,7 +262,9 @@ function play(
   chapterMenu.setAttribute('aria-label', labels.chapters);
   chapterMenu.hidden = true;
   // Sound starts only when the viewer asks for it.
-  const voiced = steps.some((s) => s.voice);
+  const voiced = steps.some((s) => s.voice || s.video?.sound);
+  const clipButton = iconButton('pause', labels.pauseClip);
+  clipButton.hidden = true;
   const soundButton = iconButton('mute', labels.soundOn);
   const wordsButton = iconButton('words', labels.captionsOn);
   soundButton.hidden = !voiced;
@@ -296,6 +299,7 @@ function play(
     count,
     nextIcon,
     pauseButton,
+    clipButton,
     soundButton,
     wordsButton,
     picker,
@@ -368,9 +372,10 @@ function play(
   function showSound() {
     pressed(soundButton, sound, sound ? 'sound' : 'mute', sound ? labels.soundOff : labels.soundOn);
     pressed(wordsButton, words, 'words', words ? labels.captionsOff : labels.captionsOn);
-    const voice = index < total ? steps[index]!.voice : null;
-    spoken.textContent = voice ? text(voice.text) : '';
-    spoken.hidden = !words || !voice;
+    const step = steps[index];
+    const said = step?.voice?.text ?? (step?.video?.sound ? step.video.text : '');
+    spoken.textContent = text(said);
+    spoken.hidden = !words || !said;
   }
   /** Reads the current step aloud, if the viewer turned the sound on. */
   function speak() {
@@ -387,11 +392,101 @@ function play(
     });
   }
   audio.addEventListener('ended', () => schedule());
+
+  // ---- Clips --------------------------------------------------------------------
+  // The step's picture is the last moment of its clip. It is shown when the clip ends,
+  // and instead of it wherever the clip can't be played.
+  const clips = new Map<number, HTMLVideoElement>();
+  let clip: HTMLVideoElement | null = null;
+  /** Fetches a clip ahead of time. */
+  function loadClip(i: number): HTMLVideoElement | null {
+    const video = steps[i]?.video;
+    if (!video?.src) return null;
+    let node = clips.get(i);
+    if (!node) {
+      node = el('video', 'kp-clip');
+      node.playsInline = true;
+      node.preload = 'auto';
+      node.muted = true;
+      node.src = video.src;
+      node.tabIndex = -1;
+      clips.set(i, node);
+    }
+    return node;
+  }
+  function forgetClip(i: number) {
+    const node = clips.get(i);
+    node?.pause();
+    node?.removeAttribute('src');
+    node?.load();
+    clips.delete(i);
+  }
+  const running = () => !!clip && !clip.ended && !clip.paused;
+  function showClipButton() {
+    clipButton.hidden = !clip;
+    const [name, label] = running()
+      ? (['pause', labels.pauseClip] as const)
+      : root.classList.contains('kp--clip')
+        ? (['play', labels.playClip] as const)
+        : (['again', labels.replayClip] as const);
+    clipButton.replaceChildren(icon(name));
+    clipButton.setAttribute('aria-label', label);
+    clipButton.title = label;
+  }
+  function endClip() {
+    root.classList.remove('kp--clip');
+    showClipButton();
+    layout();
+    schedule();
+  }
+  function playClip() {
+    const node = clip;
+    if (!node) return;
+    if (node.ended) node.currentTime = 0;
+    root.classList.add('kp--clip');
+    const step = steps[index];
+    node.muted = !sound || !step?.video?.sound || !!step.voice;
+    layout();
+    node.play().then(showClipButton, () => {
+      // Paused again before it began, by the viewer going on.
+      if (node !== clip || node.paused === false) return;
+      endClip();
+    });
+  }
+  /** Puts the current step's clip over its picture. */
+  function startClip() {
+    clip?.pause();
+    clip?.remove();
+    root.classList.remove('kp--clip');
+    clip = loadClip(index);
+    if (clip) {
+      const node = clip;
+      node.onended = () => node === clip && endClip();
+      node.onerror = () => {
+        if (node !== clip) return;
+        clip = null;
+        node.remove();
+        endClip();
+      };
+      node.onpause = node.onplay = () => node === clip && showClipButton();
+      if (node.readyState) node.currentTime = 0;
+      hot.before(node);
+      // Nothing moves by itself for people who asked for that.
+      if (!reducedMotion) playClip();
+    }
+    showClipButton();
+  }
+  clipButton.addEventListener('click', () => {
+    if (running()) clip?.pause();
+    else playClip();
+    schedule();
+  });
   soundButton.addEventListener('click', () => {
     sound = !sound;
     if (sound) words = true;
     showSound();
     speak();
+    if (clip) clip.muted = !sound || !steps[index]?.video?.sound || !!steps[index]?.voice;
     schedule();
     postHeight();
   });
@@ -420,6 +515,7 @@ function play(
     // Nor does it choose for the viewer, or take them to another page.
     if (step?.choices?.length || step?.next?.to === 'url') return;
     if (!playing || index >= total) return;
+    if (running()) return;
     // While a step is read aloud, going on waits for the end of it.
     if (sound && step?.voice?.src && !audio.ended && !audio.paused) return;
     // Someone reading the words needs about as long as saying them takes.
@@ -504,8 +600,12 @@ function play(
       if (Math.abs(i - index) > 1 && i !== trail[trail.length - 1]) forget(i);
     const step = steps[index];
     const target = step?.next ?? step?.choices?.[0]?.target;
+    for (const i of clips.keys()) if (Math.abs(i - index) > 1) forgetClip(i);
     const ahead = target?.to === 'step' ? indexOf(target.step) : index + 1;
-    if (ahead < total) load(ahead);
+    if (ahead < total) {
+      load(ahead);
+      loadClip(ahead);
+    }
   }
 
   function sizes() {
@@ -517,7 +617,9 @@ function play(
     const size = step && sizeOf(step);
     if (!step || index >= total) return postHeight();
     const width = stage.clientWidth || root.clientWidth;
-    const narrow = width > 0 && width < NARROW_WIDTH;
+    const phone = root.classList.contains('kp--phone');
+    const room = phone ? root.clientWidth : width;
+    const narrow = room > 0 && room < NARROW_WIDTH;
     root.classList.toggle('kp--narrow', narrow);
     if (step.kind === 'chapter' || !size) {
       zoom.style.transform = '';
@@ -535,16 +637,20 @@ function play(
       w: (place.w / 100) * width,
       h: (place.h / 100) * height,
     };
-    const z = zoomTo({ w: width, h: height }, { w: size.width, h: size.height }, spot);
+    const z = zoomTo(
+      { w: width, h: height },
+      { w: size.width, h: size.height },
+      phone || root.classList.contains('kp--clip') ? null : spot,
+    );
     zoom.style.transform = z.scale === 1 ? '' : `translate(${z.x}px, ${z.y}px) scale(${z.scale})`;
-    if (narrow) {
+    if (narrow || phone) {
       bubble.style.left = '';
       bubble.style.top = '';
       bubble.removeAttribute('data-side');
     } else {
       const placed = placeBubble(
         { w: width, h: height },
-        spot,
+        root.classList.contains('kp--clip') ? null : spot,
         { w: bubble.offsetWidth, h: bubble.offsetHeight },
         step.hotspot?.side ?? 'auto',
       );
@@ -611,6 +717,7 @@ function play(
     const atEnd = index >= total;
     const ticket = ++waiting;
     clearTimeout(timer);
+    clip?.pause();
     audio.pause(); // Never read a step aloud after the viewer left it.
     setBusy(false);
     progressFill.style.width = `${total ? (Math.min(index + 1, total) / total) * 100 : 100}%`;
@@ -656,6 +763,11 @@ function play(
     zoom.querySelector('.kp-web--on')?.classList.remove('kp-web--on');
     stage.hidden = !entry;
     const size = sizeOf(step);
+    // Only around what comes from a phone. Other pictures of the demo stay as they are.
+    root.classList.toggle(
+      'kp--phone',
+      data.settings.frame === 'phone' && !chapter && !!size && size.height > size.width,
+    );
     if (entry && size) {
       void entry.done.then((ok) => {
         if (ticket === waiting) error.hidden = ok;
@@ -721,6 +833,7 @@ function play(
     if (kept)
       kept = undefined; // The same step in another language was seen already.
     else hooks.event?.('step_seen', step.id);
+    startClip();
     showSound();
     speak();
     layout();
@@ -818,6 +931,8 @@ function play(
     pauseButton.replaceChildren(icon(playing ? 'pause' : 'play'));
     pauseButton.setAttribute('aria-label', label);
     pauseButton.title = label;
+    if (!playing && running()) clip?.pause();
+    else if (playing && root.classList.contains('kp--clip')) playClip();
     schedule();
   }
 
@@ -976,6 +1091,8 @@ function play(
       waiting += 1;
       audio.pause();
       audio.removeAttribute('src');
+      clip = null;
+      for (const i of [...clips.keys()]) forgetClip(i);
       observer?.disconnect();
       window.removeEventListener('resize', layout);
       document.removeEventListener('fullscreenchange', onFullscreen);

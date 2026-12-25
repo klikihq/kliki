@@ -169,6 +169,7 @@ export const plainStep = {
   heading: '',
   caption: '',
   hotspot: null,
+  video: null,
   buttonText: null,
   form: null,
   next: null,

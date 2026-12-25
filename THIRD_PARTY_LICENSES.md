@@ -8,7 +8,7 @@ Every package below was checked against a list of licences that can be combined 
 Native packages built for one kind of computer are listed once, as `<platform>`.
 fsevents is only installed on macOS.
 
-## Used by the running app (405)
+## Used by the running app (411)
 
 | Package | Version | Licence | Source |
 | --- | --- | --- | --- |
@@ -78,6 +78,7 @@ fsevents is only installed on macOS.
 | @jridgewell/sourcemap-codec | 1.6.0 | MIT | <https://github.com/jridgewell/sourcemaps/tree/main/packages/sourcemap-codec> |
 | @jridgewell/trace-mapping | 0.3.31 | MIT | <https://github.com/jridgewell/sourcemaps/tree/main/packages/trace-mapping> |
 | @lifeomic/attempt | 3.1.0 | MIT | <https://github.com/lifeomic/attempt#readme> |
+| @mediabunny/aac-encoder | 1.66.8 | MPL-2.0 | <https://mediabunny.dev/guide/extensions/aac-encoder> |
 | @next/env | 16.5.3 | MIT | <https://github.com/vercel/next.js#readme> |
 | @next/safe-image-optimization | 0.0.5 | MIT | <https://github.com/vercel-labs/next-safe-image-optimization#readme> |
 | @next/safe-image-optimization-<platform> | 0.0.5 | MIT | <https://github.com/vercel-labs/next-safe-image-optimization#readme> |
@@ -183,6 +184,8 @@ fsevents is only installed on macOS.
 | @types/d3-time | 3.0.0 | MIT | <https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/d3-time> |
 | @types/d3-time-format | 2.1.0 | MIT | <https://github.com/DefinitelyTyped/DefinitelyTyped#readme> |
 | @types/deep-eql | 4.0.2 | MIT | <https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/deep-eql> |
+| @types/dom-mediacapture-transform | 0.1.12 | MIT | <https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/dom-mediacapture-transform> |
+| @types/dom-webcodecs | 0.1.13 | MIT | <https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/dom-webcodecs> |
 | @types/estree | 1.0.11 | MIT | <https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/estree> |
 | @types/geojson | 7946.0.16 | MIT | <https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/geojson> |
 | @types/lodash | 4.17.28 | MIT | <https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/lodash> |
@@ -269,6 +272,7 @@ fsevents is only installed on macOS.
 | fast-sha256 | 1.3.0 | Unlicense | <https://github.com/dchest/fast-sha256-js#readme> |
 | fast-uri | 3.1.9 | BSD-3-Clause | <https://github.com/fastify/fast-uri> |
 | fdir | 6.5.0 | MIT | <https://github.com/thecodrr/fdir#readme> |
+| fflate | 0.8.4 | MIT | <https://101arrowz.github.io/fflate> |
 | find-my-way | 9.7.0 | MIT | <https://github.com/delvedor/find-my-way#readme> |
 | foreground-child | 3.3.1 | ISC | <https://github.com/tapjs/foreground-child#readme> |
 | fs-extra | 10.1.0 | MIT | <https://github.com/jprichardson/node-fs-extra> |
@@ -277,6 +281,7 @@ fsevents is only installed on macOS.
 | gensync | 1.0.0-beta.2 | MIT | <https://github.com/loganfsmyth/gensync> |
 | get-nonce | 1.0.1 | MIT | <https://github.com/theKashey/get-nonce> |
 | get-port-please | 3.2.0 | MIT | <https://github.com/unjs/get-port-please#readme> |
+| gifenc | 1.0.3 | MIT | <https://github.com/mattdesl/gifenc> |
 | giget | 3.3.2 | MIT | <https://github.com/unjs/giget#readme> |
 | graceful-fs | 4.2.12 | BlueOak-1.0.0 | <https://github.com/isaacs/node-graceful-fs#readme> |
 | grammex | 3.1.13 | MIT | <https://github.com/fabiospampinato/grammex#readme> |
@@ -313,6 +318,7 @@ fsevents is only installed on macOS.
 | luxon | 3.7.2 | MIT | <https://github.com/moment/luxon#readme> |
 | magic-string | 1.5.2 | MIT | <https://github.com/made-in-common/magic-string#readme> |
 | magicast | 0.5.5 | MIT | <https://github.com/unjs/magicast#readme> |
+| mediabunny | 1.66.8 | MPL-2.0 | <https://mediabunny.dev/> |
 | ms | 2.1.3 | MIT | <https://github.com/vercel/ms#readme> |
 | mysql2 | 3.27.0 | MIT | <https://sidorares.github.io/node-mysql2/docs> |
 | nanoid | 3.3.20 | MIT | <https://github.com/ai/nanoid#readme> |
@@ -418,7 +424,7 @@ fsevents is only installed on macOS.
 | zeptomatch | 2.1.0 | MIT | <https://github.com/fabiospampinato/zeptomatch#readme> |
 | zod | 4.6.7 | MIT | <https://zod.dev> |
 
-## Used only to build, test and develop (454)
+## Used only to build, test and develop (453)
 
 These are not part of the built app or the Docker image.
 
@@ -624,7 +630,6 @@ These are not part of the built app or the Docker image.
 | fast-json-stable-stringify | 2.1.0 | MIT | <https://github.com/epoberezkin/fast-json-stable-stringify> |
 | fast-levenshtein | 2.0.6 | MIT | <https://github.com/hiddentao/fast-levenshtein#readme> |
 | fastq | 1.20.5 | ISC | <https://github.com/mcollina/fastq#readme> |
-| fflate | 0.8.4 | MIT | <https://101arrowz.github.io/fflate> |
 | file-entry-cache | 11.1.7 | MIT | <https://github.com/jaredwray/cacheable#readme> |
 | filelist | 1.0.6 | Apache-2.0 | <https://github.com/mde/filelist> |
 | filesize | 11.0.40 | BSD-3-Clause | <https://filesizejs.com> |

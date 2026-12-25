@@ -106,8 +106,30 @@ nowhere; the rest is only advice.
 
 ## Chapters
 
-**Add chapter**, below the step list, adds a title screen with a text and, if you like, a picture. Viewers get
+**Add chapter**, below the step list, adds a title screen with a text and, if you like, a picture or a clip. Viewers get
 a chapter list to jump to each one, except past a form that must be sent.
+
+## Video and clips
+
+**Add video**, below the step list, records your screen, a window or a tab, with your camera in a corner and your
+microphone if you like. Or choose an MP4, WebM or MOV file. Up to 5 minutes either way.
+
+Play it and choose **Cut here** wherever something new begins. Each part becomes a step: a **clip that plays**, only a
+**picture of its last moment**, or nothing. **Clip**, in a step's settings, adds one to a step or chapter that is
+already there, or takes it out and leaves the picture.
+
+For viewers a clip starts by itself, without sound. When it ends, its last moment stays, with the hotspot on it. They
+can pause it, play it again or go on at any time. If their computer is set to less motion, it waits for them to press
+play. Write down what is said: publishing needs it. If the step has a voiceover, that is heard instead.
+
+- **Clips can't be blurred.** Watch the video once before you use it, and leave out what is private.
+- **Your browser does the work**, so it takes a while on a slow computer. It has to be a current one. Tested in Chrome;
+  Firefox and Safari should work but haven't been tried.
+- Recording needs an `https://` address (or localhost). Phones can't record their screen this way: record with the
+  phone itself and upload the file.
+
+**Demos of phone apps:** on the end screen's settings, **Frame → Phone** puts a neutral phone around upright pictures
+and clips.
 
 ## Voiceover
 
@@ -177,13 +199,23 @@ forms: in the page, a pop-up from your own button, or a floating button.
 By default any website can show your demos. To allow only your own sites, an admin adds them in
 **Settings → Embedding**.
 
-## 8. Download a file
+## 8. Download it
 
-**Share → Download HTML file** gives you one file that plays offline in any browser, without this
-server. It holds your latest saved draft, and anyone can import it again. The file format is
-described in [demo-format.md](demo-format.md). Forms are left out, and the file reports nothing back.
-Buttons that lead to another demo go to the end screen instead, because the file can't reach this server.
-Recordings make it bigger, by about 4 MB per minute.
+**Share → Download** makes a file of your latest saved draft. Choose a format:
+
+- **Web page (HTML):** one file that plays offline in any browser, without this server, and can be imported again. The
+  file format is described in [demo-format.md](demo-format.md).
+- **Video (MP4)** and **GIF:** all steps in their order, each long enough to read. A GIF is small and silent.
+- **Document (PDF):** a page for each step, as pictures. The words in it can't be selected.
+- **Course package (SCORM 1.2 or 2004):** for learning systems (LMS). It reports "completed" when somebody reaches the
+  end, and continues where they stopped. Tested with a stand-in for a learning system, not yet with a real one.
+
+Your browser makes the videos, GIFs and documents: keep the window open until it is done. They show every step once, so
+branches appear one after the other, and what viewers would fill in shows its fallback. Saved web pages are drawn anew
+for them. Most look right; those built from web components may not, so have a look before you send one.
+
+In the HTML file and course packages, forms are left out and visits aren't counted. Buttons that lead to another demo go
+to the end screen, because the file can't reach this server. Recordings make a file bigger, by about 4 MB per minute.
 
 ## 9. See the results
 

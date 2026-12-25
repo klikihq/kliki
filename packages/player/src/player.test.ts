@@ -17,6 +17,9 @@ const labels = {
   retry: 'Try again',
   untitledStep: 'Continue',
   chapters: 'Chapters',
+  playClip: 'Play the clip',
+  pauseClip: 'Pause the clip',
+  replayClip: 'Play the clip again',
   soundOn: 'Sound on',
   soundOff: 'Sound off',
   captionsOn: 'Show words',
@@ -429,6 +432,59 @@ describe('branches and chapters', () => {
     await settle();
     expect(player.index).toBe(2);
     expect(q('.kp-chapters').hidden).toBe(true);
+  });
+});
+
+describe('clips', () => {
+  const play = vi.fn(() => Promise.resolve());
+  beforeEach(() => {
+    play.mockClear();
+    HTMLMediaElement.prototype.play = play;
+    HTMLMediaElement.prototype.pause = vi.fn();
+    HTMLMediaElement.prototype.load = vi.fn();
+  });
+  const film = (sound = true) => {
+    const data = demo();
+    data.steps[0]!.video = {
+      src: 'https://a.example/1.mp4',
+      seconds: 3,
+      sound,
+      text: 'Look at this.',
+    };
+    return data;
+  };
+  const clip = () => root.querySelector<HTMLVideoElement>('.kp-clip');
+
+  it('plays without sound, and points at the hotspot when it ends', async () => {
+    mount(root, film());
+    await settle();
+    expect(play).toHaveBeenCalledTimes(1);
+    expect(clip()!.muted).toBe(true);
+    expect(root.classList.contains('kp--clip')).toBe(true);
+    clip()!.dispatchEvent(new Event('ended'));
+    expect(root.classList.contains('kp--clip')).toBe(false);
+    expect(q('[aria-label="Play the clip again"]').hidden).toBe(false);
+  });
+
+  it('shows the picture when the clip fails, and goes away with its step', async () => {
+    const player = mount(root, film());
+    await settle();
+    clip()!.dispatchEvent(new Event('error'));
+    expect(clip()).toBeNull();
+    expect(root.classList.contains('kp--clip')).toBe(false);
+    player.restart();
+    player.next();
+    await settle();
+    expect(clip()).toBeNull();
+    expect(
+      root.querySelector<HTMLElement>('[aria-label$="clip"], [aria-label$="again"]')!.hidden,
+    ).toBe(true);
+  });
+
+  it('offers words and sound only for clips that have sound', async () => {
+    mount(root, film(false));
+    await settle();
+    expect(q('[aria-label="Sound on"]').hidden).toBe(true);
   });
 });
 

@@ -32,6 +32,7 @@ const step = (id: string) => ({
   choices: [],
   voice: null,
   page: null,
+  video: null,
 });
 
 describe('demo content', () => {

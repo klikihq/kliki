@@ -3,11 +3,11 @@
  *
  * Layout (version 1)
  *   meta:  Y.Map   title (Y.Text), endMessage (Y.Text), endButtonText, endButtonUrl,
- *                  autoplay, autoplaySeconds, version,
+ *                  autoplay, autoplaySeconds, frame, version,
  *                  endForm (plain object or null), variables (plain object: name -> fallback)
  *   steps: Y.Map   step id -> Y.Map { id, order, kind, assetId, caption (Y.Text),
  *                                     hotspot, form (plain objects or null), buttonText,
- *                                     heading (Y.Text), next, choices, voice (plain objects),
+ *                                     heading (Y.Text), next, choices, voice, video (plain objects),
  *                                     page { assetId, guide } or null, and with it
  *                                     pageEdits: Y.Map  see editKey and linkKey -> edit or link }
  *   translations: Y.Map "<lang>" -> true, "<lang>|<text key>" -> { text, from }
@@ -23,6 +23,7 @@ import {
   DEMO_LIMITS,
   DemoContent,
   defaultSettings,
+  deviceFrames,
   FORM_LIMITS,
   isAllowedLink,
   editKey,
@@ -39,6 +40,7 @@ import {
   type Target,
   type TextField,
   type Translation,
+  type Video,
   type Voice,
   type DemoForm,
   type DemoSettings,
@@ -115,6 +117,7 @@ export function initDemoDoc(
       'autoplaySeconds',
       content?.settings.autoplaySeconds ?? defaultSettings.autoplaySeconds,
     );
+    meta.set('frame', content?.settings.frame ?? defaultSettings.frame);
     meta.set('endForm', content?.end.form ?? null);
     meta.set('variables', fallbacksOf(content));
     meta.set('language', content?.language ?? 'en');
@@ -176,6 +179,7 @@ function readStep(map: StepMap): DraftStep {
     choices: (map.get('choices') as Choice[] | undefined) ?? [],
     voice: (map.get('voice') as Voice | null | undefined) ?? null,
     page: readPage(map),
+    video: (map.get('video') as Video | null | undefined) ?? null,
   };
 }
 
@@ -208,6 +212,7 @@ export function readSettings(doc: Y.Doc): DemoSettings {
   return {
     autoplay: meta.get('autoplay') === true,
     autoplaySeconds: Number.isInteger(seconds) ? seconds : defaultSettings.autoplaySeconds,
+    frame: deviceFrames.find((f) => f === meta.get('frame')) ?? defaultSettings.frame,
   };
 }
 
@@ -331,6 +336,8 @@ export function docAssetIds(doc: Y.Doc): string[] {
     if (typeof id === 'string') ids.add(id);
     const voice = map.get('voice') as Voice | null | undefined;
     if (voice) ids.add(voice.assetId);
+    const video = map.get('video') as Video | null | undefined;
+    if (video) ids.add(video.assetId);
     const page = readPage(map);
     if (page) ids.add(page.assetId);
     for (const e of page?.edits ?? []) if (e.type === 'image') ids.add(e.assetId);
@@ -385,6 +392,7 @@ function insertSteps(
         ['next', step.next ?? null],
         ['choices', step.choices ?? []],
         ['voice', step.voice ?? null],
+        ['video', step.video ?? null],
         ['page', pageFields(step.page)],
         ...(step.page ? [['pageEdits', pageEntries(step.page)] as [string, unknown]] : []),
       ]),
@@ -569,6 +577,15 @@ export function setVoice(doc: Y.Doc, stepId: string, voice: Voice | null): void 
   doc.transact(() => stepsMap(doc).get(stepId)?.set('voice', voice));
 }
 
+/** The picture belongs to the clip, so both change together. */
+export function setVideo(doc: Y.Doc, stepId: string, video: Video | null, assetId?: string): void {
+  doc.transact(() => {
+    const map = stepsMap(doc).get(stepId);
+    map?.set('video', video);
+    if (assetId) map?.set('assetId', assetId);
+  });
+}
+
 /** Adds a title screen that opens a chapter. */
 export function addChapter(
   doc: Y.Doc,
@@ -671,6 +688,7 @@ export function setEndButton(doc: Y.Doc, button: { text?: string; url?: string }
 export function setSettings(doc: Y.Doc, settings: Partial<DemoSettings>): void {
   doc.transact(() => {
     const meta = metaMap(doc);
+    if (settings.frame !== undefined) meta.set('frame', settings.frame);
     if (settings.autoplay !== undefined) meta.set('autoplay', settings.autoplay);
     if (settings.autoplaySeconds !== undefined) {
       const s = Math.round(settings.autoplaySeconds);
@@ -776,6 +794,7 @@ export function replaceContent(
         existing.set('next', step.next);
         existing.set('choices', step.choices);
         existing.set('voice', step.voice);
+        existing.set('video', step.video);
         existing.set('page', pageFields(step.page));
         if (step.page) existing.set('pageEdits', pageEntries(step.page));
       } else {

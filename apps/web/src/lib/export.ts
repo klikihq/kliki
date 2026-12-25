@@ -15,6 +15,7 @@ import {
   DEMO_FILE_KIND,
   DEMO_FILE_SCRIPT_ID,
   DEMO_FORMAT_VERSION,
+  DEMO_LIMITS,
   DemoContent,
   DemoFileError,
   extractDemoFileJson,
@@ -22,13 +23,15 @@ import {
   readDemoFile,
   imageAssetIds,
   pageAssetIds,
+  videoAssetIds,
   voiceAssetIds,
   type DemoFile,
   type FileAudio,
   type FileImage,
+  type FileVideo,
   type Target,
 } from '@kliki/schema';
-import { readAssetBytes, storeAudio, storeImportedImage } from './assets';
+import { readAssetBytes, storeAudio, storeImportedImage, storeVideo } from './assets';
 import { audit } from './audit';
 import { createDemoFromContent, getDraft } from './demos';
 import { escapeHtml } from './html';
@@ -89,10 +92,28 @@ async function fileAudio(
   return out;
 }
 
+async function fileVideos(
+  workspaceId: string,
+  content: DemoContent,
+): Promise<Record<string, FileVideo>> {
+  const out: Record<string, FileVideo> = {};
+  for (const asset of await db.asset.findMany({
+    where: { workspaceId, kind: 'video', id: { in: videoAssetIds(content) } },
+  }))
+    out[asset.id] = {
+      type: 'video/mp4',
+      data: (await readAssetBytes(asset.key)).toString('base64'),
+    };
+  return out;
+}
+
 const sha256 = (text: string) => `'sha256-${createHash('sha256').update(text).digest('base64')}'`;
 
-/** Builds the exported page: plays with no network access and can be imported again. */
-export function standaloneHtml(file: DemoFile): string {
+/**
+ * Builds the exported page: plays with no network access and can be imported again.
+ * `script` runs in it too, before the player starts.
+ */
+export function standaloneHtml(file: DemoFile, script = ''): string {
   const t = getT();
   const images = new Map<string, PlayerImage>(
     Object.entries(file.images).map(([id, image]) => [
@@ -111,7 +132,9 @@ export function standaloneHtml(file: DemoFile): string {
     logo,
     'file',
     {},
-    new Map(Object.keys(file.audio).map((id) => [id, `ref:${id}`])),
+    new Map(
+      [...Object.keys(file.audio), ...Object.keys(file.videos)].map((id) => [id, `ref:${id}`]),
+    ),
     {
       pages: new Map(
         Object.entries(file.pages as Record<string, SavedPage>).map(([id, p]) => [
@@ -126,10 +149,12 @@ export function standaloneHtml(file: DemoFile): string {
   const csp = [
     "default-src 'none'",
     'img-src data:',
-    ...(Object.keys(file.audio).length ? ['media-src data:'] : []),
+    ...(Object.keys(file.audio).length || Object.keys(file.videos).length
+      ? ['media-src data: blob:']
+      : []),
     ...(hasPages ? ['font-src data:', 'frame-src data:'] : []),
     `style-src ${sha256(playerCss)}`,
-    `script-src '${playerScriptHash}'${hasPages ? ` '${pageScriptHash}'` : ''}`,
+    `script-src '${playerScriptHash}'${hasPages ? ` '${pageScriptHash}'` : ''}${script ? ` ${sha256(script)}` : ''}`,
     "base-uri 'none'",
     "form-action 'none'",
   ].join('; ');
@@ -151,14 +176,14 @@ export function standaloneHtml(file: DemoFile): string {
 </main>
 <script type="application/json" id="${DEMO_FILE_SCRIPT_ID}">${jsonForScript(file)}</script>
 <script type="application/json" id="${PLAYER_DATA_ID}">${jsonForScript(data)}</script>
-<script>${playerJs}</script>
+<script>${playerJs}</script>${script ? `\n<script>${script}</script>` : ''}
 </body>
 </html>
 `;
 }
 
 /** The draft as a single offline HTML file. Anyone who can view the demo may export it. */
-export async function exportDemo(actorId: string, demoId: string) {
+export async function exportDemo(actorId: string, demoId: string, script = '') {
   const { demo, content: draft } = await getDraft(actorId, demoId);
   // Whoever gets the file must not find what was changed or hidden in it.
   const content = await bakePages(actorId, demo.workspaceId, draft);
@@ -169,6 +194,9 @@ export async function exportDemo(actorId: string, demoId: string) {
   const audio = await fileAudio(demo.workspaceId, content);
   if (voiceAssetIds(content).some((id) => !audio[id]))
     throw new Error('A recording of this demo is missing.');
+  const videos = await fileVideos(demo.workspaceId, content);
+  if (videoAssetIds(content).some((id) => !videos[id]))
+    throw new Error('A clip of this demo is missing.');
   const logo = theme.logoAssetId
     ? ((await fileImages(demo.workspaceId, [theme.logoAssetId]))[theme.logoAssetId] ?? null)
     : null;
@@ -181,6 +209,7 @@ export async function exportDemo(actorId: string, demoId: string) {
     theme: { ...themeValues, logo },
     images,
     audio,
+    videos,
     ...(await pagesForFile(demo.workspaceId, pageAssetIds(content))),
   };
   await audit(db, {
@@ -190,10 +219,10 @@ export async function exportDemo(actorId: string, demoId: string) {
     targetType: 'demo',
     targetId: demo.id,
   });
-  return { html: standaloneHtml(file), title: content.title };
+  return { html: standaloneHtml(file, script), title: content.title };
 }
 
-export function exportFileName(title: string): string {
+export function exportFileName(title: string, ending = 'html'): string {
   const slug = title
     .normalize('NFKD')
     .replace(/[^\w\s-]/g, '')
@@ -201,7 +230,7 @@ export function exportFileName(title: string): string {
     .replace(/[\s_]+/g, '-')
     .toLowerCase()
     .slice(0, 60);
-  return `${slug || 'demo'}.html`;
+  return `${slug || 'demo'}.${ending}`;
 }
 
 /**
@@ -227,6 +256,17 @@ export async function importDemo(actorId: string, workspaceId: string, html: str
     if (!audio) throw new DemoFileError('invalid');
     const stored = await storeAudio(actorId, workspaceId, Buffer.from(audio.data, 'base64'));
     recordings.set(id, { assetId: stored.id, seconds: stored.seconds });
+  }
+  const clips = new Map<string, Omit<Awaited<ReturnType<typeof storeVideo>>, 'id'>>();
+  const clipIds = new Map<string, string>();
+  for (const id of new Set(videoAssetIds(file.demo))) {
+    const video = file.videos[id];
+    if (!video) throw new DemoFileError('invalid');
+    const bytes = Buffer.from(video.data, 'base64');
+    if (bytes.byteLength > DEMO_LIMITS.videoBytes) throw new DemoFileError('invalid');
+    const { id: stored, ...shape } = await storeVideo(actorId, workspaceId, bytes);
+    clips.set(id, shape);
+    clipIds.set(id, stored);
   }
   const pages = new Map<string, string>();
   if (pageAssetIds(file.demo).length) {
@@ -255,6 +295,13 @@ export async function importDemo(actorId: string, workspaceId: string, html: str
       ...s,
       assetId: s.assetId ? ids.get(s.assetId)! : null,
       voice: s.voice ? { ...s.voice, ...recordings.get(s.voice.assetId)! } : null,
+      video: s.video
+        ? {
+            ...s.video,
+            ...clips.get(s.video.assetId)!,
+            assetId: clipIds.get(s.video.assetId)!,
+          }
+        : null,
       page: s.page
         ? {
             ...s.page,

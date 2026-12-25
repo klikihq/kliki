@@ -60,6 +60,10 @@ describe('LocalStorage', () => {
     await storage.delete(key);
     expect(await storage.exists(key)).toBe(false);
     expect(await storage.get(key)).toBeNull();
+    await storage.put(key, Buffer.from('0123456789'), { contentType: 'image/png' });
+    const part = await storage.get(key, { from: 2, to: 4 });
+    expect(part!.size).toBe(10);
+    expect(await text(part!.body)).toBe('234');
   });
 
   it('leaves no temporary files behind', async () => {
