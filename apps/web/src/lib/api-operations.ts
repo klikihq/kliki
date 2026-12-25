@@ -37,13 +37,13 @@ import { createImageAsset } from './assets';
 import {
   applyDocUpdate,
   createDemoFromContent,
-  deleteDemo,
   demoFor,
   publishDemo,
   readDocState,
   statusOf,
   unpublishDemo,
 } from './demos';
+import { trashDemo } from './organise';
 import { listLeads, LEADS_PER_PAGE } from './leads';
 import { pageOf } from './page-assets';
 import { getResults } from './results';
@@ -278,6 +278,7 @@ export const operations: Operation[] = [
       const rows = await db.demo.findMany({
         where: {
           workspaceId: caller.workspaceId,
+          deletedAt: null,
           ...(search ? { title: { contains: search, mode: 'insensitive' } } : {}),
         },
         include: { publishedVersion: { select: { contentHash: true } } },
@@ -533,13 +534,14 @@ export const operations: Operation[] = [
     path: '/demos/{demoId}',
     scope: 'demos:delete',
     summary: 'Delete a demo',
-    description: 'With all its versions and results. This cannot be undone.',
+    description:
+      'It goes to the trash, where nobody can open it. A person can restore it in the app for 30 days; then it is gone, with its versions and results.',
     destructive: true,
     input: z.object({ demoId: DemoId }),
     output: Done,
     async run(caller, { demoId }) {
       await own(caller, demoId, 'demos.delete');
-      await deleteDemo(caller.userId, demoId);
+      await trashDemo(caller.userId, demoId);
       return { done: true as const };
     },
   }),

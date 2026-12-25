@@ -2,6 +2,7 @@ import 'server-only';
 import { PgBoss } from 'pg-boss';
 import { getEnv } from '@/env';
 import { runFileCleanup } from './cleanup';
+import { emptyOldTrash } from './organise';
 import { runRetention } from './people';
 import { cleanRuns } from './prompt-recording';
 import { tendVoices } from './voices';
@@ -32,6 +33,7 @@ export function startJobs(): Promise<PgBoss> {
     await boss.schedule(RETENTION, '20 * * * *');
     await boss.work(RETENTION, async () => {
       await runRetention();
+      await emptyOldTrash();
     });
     await boss.createQueue(VOICES);
     await boss.schedule(VOICES, '* * * * *');

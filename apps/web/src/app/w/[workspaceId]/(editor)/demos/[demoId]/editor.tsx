@@ -207,11 +207,14 @@ export function Editor(props: EditorProps) {
   });
   const { saver, status } = demo;
   useEffect(() => {
-    // Signed out with something unsaved: it can still be saved after signing in in another tab.
+    if (ended) void saver.flush();
+  }, [ended, saver]);
+  useEffect(() => {
+    // Signed out with something unsaved: the saver goes on trying, and it can still be saved
+    // after signing in in another tab. Without the right to edit it never can.
     if (!ended) return;
-    void saver.flush().then(() => {
-      if (!saver.dirty) window.location.reload();
-    });
+    if (saver.refused) saver.discard();
+    if (!saver.dirty) window.location.reload();
   }, [ended, saver, status]);
 
   const lastFocus = useRef(focusStep);

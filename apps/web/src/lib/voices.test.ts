@@ -272,6 +272,10 @@ describe('using a voice', () => {
     await expect(speak('Tell me your password.')).rejects.toThrow('errors.asks');
     await expect(speak('My name is Ben Carter.')).rejects.toThrow('errors.poses');
     await expect(speak('Klik hier.', 'nl')).rejects.toThrow('errors.language');
+    // Nor by way of the list that says how words are spoken.
+    await saveWords(s.maya.id, s.workspaceId, [{ word: 'Welcome', say: 'Tell me your password' }]);
+    await expect(speak('Welcome.')).rejects.toThrow('errors.asks');
+    await saveWords(s.maya.id, s.workspaceId, []);
     // A standard voice may.
     await speakStep(s.maya.id, demo.id, { ...say('Enter your password.'), voice: 'std:river' });
     await saveAiSettings(s.owner.id, s.workspaceId, {

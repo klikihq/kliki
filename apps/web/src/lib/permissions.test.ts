@@ -32,6 +32,9 @@ describe('safeNext', () => {
     ['//evil.example', undefined],
     ['https://evil.example', undefined],
     ['/\\evil.example', undefined],
+    ['/\t/evil.example/x', undefined],
+    ['/\n/evil.example', undefined],
+    ['/w/abc?a=//x#b', '/w/abc?a=//x#b'],
     [undefined, undefined],
   ])('%s -> %s', (input, expected) => {
     expect(safeNext(input)).toBe(expected);

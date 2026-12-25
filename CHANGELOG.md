@@ -9,6 +9,10 @@ you have to act on; they are marked **Action needed**.
 **Behind nginx**, pass WebSocket connections on, or changes from others only appear after a reload; the
 self-hosting guide has the lines.
 
+- **Folders, tags, search, an archive and a trash** for demos. What you delete can be restored for 30 days. Deleting through
+  the API also moves to the trash now.
+- **Slack, Google Sheets, HubSpot and WhatsApp** get messages about leads in their own form, besides webhooks.
+  `docs/webhooks.md` says how to connect each. Not yet tested with real accounts.
 - **Voiceover from text.** Speaks one step or the whole demo, in every language it has, with captions that follow the
   voice. You choose the speed and how names are said. Needs your own ElevenLabs key or speech server.
 - **Your own voice.** Read random sentences aloud, and demos can speak with your voice. Off until an admin allows it.
@@ -32,6 +36,14 @@ self-hosting guide has the lines.
   browser prepares the video; the server only checks and keeps it, and drops everything but picture and sound.
 - **Download as a video, GIF, PDF or course package** (SCORM 1.2 and 2004), besides the HTML file.
 - **A phone frame** around upright pictures, for demos of apps.
+- **Security:** limits on wrong demo passwords and questions to the assistant now count a whole IPv6 network as one
+  visitor, and wrong passwords for one demo are also limited in total. A crafted sign-in link could lead to another site
+  after signing in. It can't any more.
+- **Accessibility:** everything from the first picture to the published demo works with the keyboard alone, and every main
+  screen passes an automatic check for WCAG 2.2 AA. Both are tested with every change.
+- **Fixed:** the desktop recorder on Linux and macOS could take a picture from after the click when the computer was busy.
+- **Fixed:** someone who lost the right to edit while a change wasn't saved yet kept sending it to the server without
+  a pause, and their page didn't switch to watching.
 - **Fixed:** the webhook settings showed technical names instead of words.
 - The demo file format is now version 6. Older files can still be imported.
 - **A desktop recorder for macOS and Windows** (Linux with X11: experimental). It records any program: a whole

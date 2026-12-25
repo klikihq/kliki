@@ -53,6 +53,7 @@ export type AssistantInput = z.infer<typeof AssistantInput>;
 
 const openDemo = (now = new Date()): Prisma.DemoWhereInput => ({
   publishedVersionId: { not: null },
+  deletedAt: null,
   passwordHash: null,
   allowedEmails: { isEmpty: true },
   OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
@@ -63,7 +64,7 @@ export async function getAssistant(actorId: string, workspaceId: string) {
   const [row, demos, open, ai] = await Promise.all([
     db.assistant.findUnique({ where: { workspaceId } }),
     db.demo.findMany({
-      where: { workspaceId, publishedVersionId: { not: null } },
+      where: { workspaceId, publishedVersionId: { not: null }, deletedAt: null },
       select: { id: true, title: true },
       orderBy: { title: 'asc' },
       take: 500,

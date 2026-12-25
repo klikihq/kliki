@@ -7,7 +7,6 @@ import { redirect } from 'next/navigation';
 import { text, toActionError, type ActionState } from '@/lib/action-state';
 import {
   createDemo,
-  deleteDemo,
   getVersionContent,
   listVersions,
   makeVersionLive,
@@ -15,6 +14,7 @@ import {
   unpublishDemo,
   updateSharing,
 } from '@/lib/demos';
+import { trashDemo } from '@/lib/organise';
 import { requireUser } from '@/lib/session';
 
 export type Result<T = undefined> = { ok: true; value: T } | { ok: false; error: MessageKey };
@@ -90,7 +90,7 @@ export async function deleteDemoAction(_prev: ActionState, form: FormData): Prom
   const user = await requireUser();
   let workspaceId: string;
   try {
-    workspaceId = await deleteDemo(user.id, text(form, 'demoId'));
+    workspaceId = await trashDemo(user.id, text(form, 'demoId'));
   } catch (error) {
     return toActionError(error);
   }

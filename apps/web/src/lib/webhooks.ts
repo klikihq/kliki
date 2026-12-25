@@ -1,18 +1,28 @@
 import 'server-only';
 import { createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { db, type Prisma } from '@kliki/db';
-import { BlockedAddress, checkUrl, guardedPost, type BlockReason } from '@kliki/netguard';
-import type { WebhookEvent } from '@kliki/schema';
+import { BlockedAddress, checkUrl, guardedRequest, type BlockReason } from '@kliki/netguard';
+import type { ConnectionInput, ConnectionKind, WebhookEvent, WhatsappConfig } from '@kliki/schema';
 import { getEnv } from '@/env';
 import { audit } from './audit';
+import {
+  HUBSPOT,
+  outcome,
+  requestFor,
+  scriptAnswerAt,
+  wants,
+  WHATSAPP,
+  type Message,
+} from './connections';
 import { rateLimit } from './rate-limit';
 import { RuleError } from './rule-error';
 import { seal, unseal } from './secrets';
 import { requireAccess, WorkspaceError } from './workspaces';
 
 /**
- * Webhooks. Messages are stored together with the thing they report, then
- * sent in the background. Signed the "Standard Webhooks" way:
+ * Webhooks, and the tools that get their messages in another form (see
+ * connections.ts). Messages are stored together with the thing they report,
+ * then sent in the background. Webhooks are signed the "Standard Webhooks" way:
  * https://www.standardwebhooks.com
  */
 
@@ -22,7 +32,7 @@ export const RETRY_AFTER = [30, 120, 600, 3600, 6 * 3600, 24 * 3600];
 export const DELIVERY_DAYS = 30;
 const MAX_WEBHOOKS = 10;
 /** A try that hasn't reported back by now belongs to a server that stopped. */
-const CLAIM_SECONDS = 60;
+const CLAIM_SECONDS = 90;
 
 type Tx = Prisma.TransactionClient;
 
@@ -33,10 +43,11 @@ export async function queueWebhooks(
   data: Prisma.InputJsonObject,
   about: { sessionId?: string | null; responseId?: string | null; questionId?: string | null },
 ) {
-  const hooks = await tx.webhook.findMany({
+  const found = await tx.webhook.findMany({
     where: { workspaceId, enabled: true, events: { has: event } },
-    select: { id: true },
+    select: { id: true, kind: true },
   });
+  const hooks = found.filter((h) => wants(h.kind, data));
   if (!hooks.length) return;
   const payload = { type: event, timestamp: new Date().toISOString(), data };
   await tx.webhookDelivery.createMany({
@@ -57,7 +68,7 @@ export function signWebhook(secret: string, id: string, timestamp: number, body:
   return `v1,${createHmac('sha256', key).update(`${id}.${timestamp}.${body}`).digest('base64')}`;
 }
 
-export type DeliveryError = BlockReason | 'timeout' | 'failed' | 'status';
+export type DeliveryError = BlockReason | 'timeout' | 'failed' | 'status' | 'refused';
 
 function errorName(error: unknown): DeliveryError {
   if (error instanceof BlockedAddress) return error.reason;
@@ -72,15 +83,44 @@ type Claimed = {
   attempts: number;
   url: string;
   secret: string;
+  kind: string;
+  config: unknown;
 };
+type Tried = { httpStatus: number | null; error: DeliveryError | null; detail: string | null };
 
-async function send(row: Claimed): Promise<void> {
+async function sendToTool(row: Claimed, kind: Exclude<ConnectionKind, 'webhook'>): Promise<Tried> {
+  const allowPrivate = getEnv().ALLOW_PRIVATE_NETWORK;
+  try {
+    const secret = unseal('webhook-secret', row.secret);
+    const { url, ...rest } = requestFor(
+      kind,
+      { url: row.url, secret, config: row.config },
+      row.id,
+      row.payload as Message,
+    );
+    let answer = await guardedRequest(url, { ...rest, allowPrivate });
+    const next = kind === 'sheets' ? scriptAnswerAt(answer.status, answer.location) : null;
+    if (next)
+      answer = await guardedRequest(next, {
+        method: 'GET',
+        body: '',
+        headers: { 'User-Agent': 'demo-webhooks/1' },
+        allowPrivate,
+        timeoutMs: 20_000,
+      });
+    return { httpStatus: answer.status, ...outcome(kind, answer.status, answer.text) };
+  } catch (reason) {
+    return { httpStatus: null, error: errorName(reason), detail: null };
+  }
+}
+
+async function sendSigned(row: Claimed): Promise<Tried> {
   const body = JSON.stringify(row.payload);
   const timestamp = Math.floor(Date.now() / 1000);
   let httpStatus: number | null = null;
   let error: DeliveryError | null = null;
   try {
-    const answer = await guardedPost(row.url, {
+    const answer = await guardedRequest(row.url, {
       body,
       allowPrivate: getEnv().ALLOW_PRIVATE_NETWORK,
       headers: {
@@ -101,15 +141,23 @@ async function send(row: Claimed): Promise<void> {
   } catch (reason) {
     error = errorName(reason);
   }
+  return { httpStatus, error, detail: null };
+}
+
+async function send(row: Claimed): Promise<void> {
+  const { httpStatus, error, detail } =
+    row.kind === 'webhook'
+      ? await sendSigned(row)
+      : await sendToTool(row, row.kind as Exclude<ConnectionKind, 'webhook'>);
   const wait = RETRY_AFTER[row.attempts - 1];
   // updateMany: the message may have been deleted meanwhile, with the person it is about.
   await db.webhookDelivery.updateMany({
     where: { id: row.id },
     data: !error
-      ? { status: 'sent', sentAt: new Date(), httpStatus, error: null }
+      ? { status: 'sent', sentAt: new Date(), httpStatus, error: null, detail: null }
       : wait === undefined
-        ? { status: 'failed', httpStatus, error }
-        : { httpStatus, error, nextAt: new Date(Date.now() + wait * 1000) },
+        ? { status: 'failed', httpStatus, error, detail }
+        : { httpStatus, error, detail, nextAt: new Date(Date.now() + wait * 1000) },
   });
 }
 
@@ -123,7 +171,7 @@ export async function deliverDue(now = new Date()): Promise<number> {
       SELECT x.id FROM "WebhookDelivery" x JOIN "Webhook" y ON y.id = x."webhookId"
       WHERE x.status = 'waiting' AND x."nextAt" <= ${now} AND y.enabled
       ORDER BY x."nextAt" LIMIT 20 FOR UPDATE OF x SKIP LOCKED)
-    RETURNING d.id, d.payload, d.attempts, w.url, w.secret`;
+    RETURNING d.id, d.payload, d.attempts, w.url, w.secret, w.kind, w.config`;
   await Promise.all(rows.map(send));
   return rows.length;
 }
@@ -148,7 +196,8 @@ export async function listWebhooks(actorId: string, workspaceId: string) {
   });
   return hooks.map((h) => ({
     id: h.id,
-    url: h.url,
+    kind: h.kind as ConnectionKind,
+    label: labelOf(h),
     events: h.events as WebhookEvent[],
     enabled: h.enabled,
     deliveries: h.deliveries.map((d) => ({
@@ -158,10 +207,21 @@ export async function listWebhooks(actorId: string, workspaceId: string) {
       attempts: d.attempts,
       httpStatus: d.httpStatus,
       error: d.error as DeliveryError | null,
+      detail: d.detail,
       createdAt: d.createdAt.toISOString(),
       nextAt: d.status === 'waiting' && d.attempts ? d.nextAt.toISOString() : null,
     })),
   }));
+}
+
+/** Tells one connection from another without giving a secret away. */
+function labelOf(hook: { kind: string; url: string; config: unknown; secret: string }): string {
+  if (hook.kind === 'whatsapp') {
+    const { template, to } = hook.config as WhatsappConfig;
+    return `${template} → ${to}`;
+  }
+  if (hook.kind === 'webhook' || hook.kind === 'sheets') return hook.url;
+  return `…${unseal('webhook-secret', hook.secret).slice(-4)}`;
 }
 
 const urlProblems = {
@@ -177,7 +237,6 @@ export async function addWebhook(
   workspaceId: string,
   input: { url: string; events: WebhookEvent[] },
 ): Promise<string> {
-  await requireAccess(workspaceId, actorId, 'webhooks.manage');
   let url: URL;
   try {
     url = checkUrl(input.url, getEnv().ALLOW_PRIVATE_NETWORK);
@@ -185,16 +244,61 @@ export async function addWebhook(
     if (error instanceof BlockedAddress) throw new RuleError(urlProblems[error.reason]);
     throw error;
   }
+  const secret = `whsec_${randomBytes(24).toString('base64')}`;
+  await add(actorId, workspaceId, { kind: 'webhook', url, events: input.events, secret });
+  return secret;
+}
+
+/** Connects a tool that gets its messages in its own form. */
+export async function addConnection(actorId: string, workspaceId: string, input: ConnectionInput) {
+  const base = { kind: input.kind, events: input.events };
+  switch (input.kind) {
+    case 'slack':
+      // The whole address is a secret, so only where it leads is stored openly.
+      return add(actorId, workspaceId, {
+        ...base,
+        url: new URL(new URL(input.url).origin),
+        secret: input.url,
+      });
+    case 'sheets':
+      return add(actorId, workspaceId, { ...base, url: new URL(input.url), secret: input.key });
+    case 'hubspot':
+      return add(actorId, workspaceId, { ...base, url: new URL(HUBSPOT), secret: input.token });
+    case 'whatsapp': {
+      const { phoneId, to, template, language } = input;
+      return add(actorId, workspaceId, {
+        ...base,
+        url: new URL(WHATSAPP),
+        secret: input.token,
+        config: { phoneId, to, template, language },
+      });
+    }
+  }
+}
+
+async function add(
+  actorId: string,
+  workspaceId: string,
+  input: {
+    kind: ConnectionKind;
+    url: URL;
+    events: WebhookEvent[];
+    secret: string;
+    config?: Prisma.InputJsonObject;
+  },
+) {
+  await requireAccess(workspaceId, actorId, 'webhooks.manage');
   if ((await db.webhook.count({ where: { workspaceId } })) >= MAX_WEBHOOKS)
     throw new RuleError('webhooks.tooMany');
-  const secret = `whsec_${randomBytes(24).toString('base64')}`;
   await db.$transaction(async (tx) => {
     const hook = await tx.webhook.create({
       data: {
         workspaceId,
-        url: url.href,
+        kind: input.kind,
+        url: input.url.href,
         events: input.events,
-        secret: seal('webhook-secret', secret),
+        secret: seal('webhook-secret', input.secret),
+        config: input.config ?? {},
       },
     });
     await audit(tx, {
@@ -203,10 +307,9 @@ export async function addWebhook(
       workspaceId,
       targetType: 'webhook',
       targetId: hook.id,
-      metadata: { host: url.host },
+      metadata: { kind: input.kind, host: input.url.host },
     });
   });
-  return secret;
 }
 
 export async function setWebhookEnabled(actorId: string, webhookId: string, enabled: boolean) {
@@ -254,7 +357,13 @@ export async function testWebhook(actorId: string, webhookId: string) {
       nextAt: new Date(Date.now() + CLAIM_SECONDS * 1000),
     },
   });
-  await send({ ...row, url: hook.url, secret: hook.secret });
+  await send({
+    ...row,
+    url: hook.url,
+    secret: hook.secret,
+    kind: hook.kind,
+    config: hook.config,
+  });
   const after = await db.webhookDelivery.update({ where: { id: row.id }, data: { attempts: 1 } });
   return {
     ok: after.status === 'sent',

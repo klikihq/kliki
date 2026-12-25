@@ -9,7 +9,8 @@ import { GET as getFile } from '@/app/api/files/[...key]/route';
 import { makeUser, resetDatabase } from '../../test/db';
 import { makePng, setupTempStorage } from '../../test/files';
 import { runFileCleanup, UNUSED_GRACE_HOURS } from './cleanup';
-import { applyDocUpdate, deleteDemo, getDraft, publishDemo, readDocState } from './demos';
+import { applyDocUpdate, getDraft, publishDemo, readDocState } from './demos';
+import { deleteForGood, trashDemo } from './organise';
 import { exportDemo, importDemo } from './export';
 import {
   createPageAsset,
@@ -245,7 +246,8 @@ describe('saved web pages', () => {
     const later = (hours: number) => new Date(now + hours * 3600_000);
     await runFileCleanup(later(UNUSED_GRACE_HOURS * 2));
     expect(await db.pageFile.count()).toBe(1);
-    await deleteDemo(user.id, demoId);
+    await trashDemo(user.id, demoId);
+    await deleteForGood(user.id, demoId);
     for (const days of [3, 5, 7]) await runFileCleanup(later(days * 24));
     expect(await db.asset.count({ where: { kind: 'page' } })).toBe(0);
     expect(await db.pageFile.count()).toBe(0);

@@ -25,7 +25,14 @@ import {
 } from './results';
 import { deviceOf, isBot, referringSite } from './visitor';
 import { recordEvents, submitForm, visitToken } from './visits';
-import { addWebhook, deliverDue, listWebhooks, RETRY_AFTER, testWebhook } from './webhooks';
+import {
+  addConnection,
+  addWebhook,
+  deliverDue,
+  listWebhooks,
+  RETRY_AFTER,
+  testWebhook,
+} from './webhooks';
 import { createWorkspace, WorkspaceError } from './workspaces';
 
 setupTempStorage();
@@ -552,6 +559,35 @@ describe('webhooks', () => {
     await db.webhook.updateMany({ data: { url: url.replace('http:', 'https:') } });
     expect(await testWebhook(s.owner.id, hook!.id)).toMatchObject({ error: 'private_address' });
     expect(got).toHaveLength(0);
+  });
+
+  it('keeps the secrets of other tools and only tells them about people it can', async () => {
+    const s = await setup();
+    const url = 'https://hooks.slack.com/services/T0/B0/verysecret';
+    await addConnection(s.owner.id, s.workspace.id, {
+      kind: 'slack',
+      url,
+      events: ['form.submitted'],
+    });
+    await addConnection(s.owner.id, s.workspace.id, {
+      kind: 'hubspot',
+      token: 'pat-verysecret',
+      events: ['form.submitted'],
+    });
+    const { token } = await visit(s, { who: 'ann', steps: ['a', 'b'] });
+    await submitForm(fill(token, 'ann@example.com'));
+    expect(await db.webhookDelivery.count()).toBe(2);
+    const seen = [
+      await listWebhooks(s.owner.id, s.workspace.id),
+      await db.webhook.findMany(),
+      await db.auditLog.findMany(),
+    ];
+    expect(JSON.stringify(seen)).not.toContain('verysecret');
+    expect(seen[0]!.map((h) => 'label' in h && h.label)).toEqual(['…cret', '…cret']);
+    const other = await makeUser('Other');
+    await expect(
+      addConnection(other.id, s.workspace.id, { kind: 'slack', url, events: ['form.submitted'] }),
+    ).rejects.toThrow(WorkspaceError);
   });
 
   describe('with private addresses allowed', () => {

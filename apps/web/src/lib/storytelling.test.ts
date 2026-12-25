@@ -18,14 +18,8 @@ import { makePng, makeWav, setupTempStorage } from '../../test/files';
 import { createAudioAsset, createImageAsset, redactAsset, signMedia } from './assets';
 import { AudioError, processAudio } from './audio';
 import { addComment, deleteComment, listComments, resolveComment } from './comments';
-import {
-  createDemoFromContent,
-  DemoError,
-  deleteDemo,
-  getDraft,
-  publishDemo,
-  updateSharing,
-} from './demos';
+import { createDemoFromContent, DemoError, getDraft, publishDemo, updateSharing } from './demos';
+import { deleteForGood, trashDemo } from './organise';
 import { exportDemo, importDemo } from './export';
 import { createPage, deletePage, getPage, listPages, savePage, setPageLive } from './pages';
 import { signedPlayerData } from './player-data';
@@ -404,7 +398,8 @@ describe('comments', () => {
     expect(await listComments(owner.id, demo.id)).toHaveLength(1);
     // Never part of the demo that others get.
     expect((await exportDemo(owner.id, demo.id)).html).not.toContain('Mine');
-    await deleteDemo(owner.id, demo.id);
+    await trashDemo(owner.id, demo.id);
+    await deleteForGood(owner.id, demo.id);
     expect(await db.comment.count()).toBe(0);
   });
 });

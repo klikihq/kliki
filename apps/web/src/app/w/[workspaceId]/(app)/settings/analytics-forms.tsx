@@ -4,12 +4,15 @@ import type { MessageKey } from '@kliki/i18n';
 import {
   keepLeadsDays,
   keepVisitsDays,
+  connectionKinds,
+  personEvents,
   webhookEvents,
+  type ConnectionKind,
   type PrivacyInput,
   type WebhookEvent,
 } from '@kliki/schema';
 import { Alert, Button, Field, Input, Select } from '@kliki/ui';
-import { useActionState, useState } from 'react';
+import { useActionState, useState, type ComponentProps } from 'react';
 import {
   addWebhookAction,
   removeWebhookAction,
@@ -24,7 +27,9 @@ import {
   SubmitButton,
   useFieldError,
 } from '@/components/form-bits';
+import { CopyField } from '@/components/copy-field';
 import { useT } from '@/components/i18n';
+import { sheetScript } from '@/lib/sheet-script';
 import type { ActionState } from '@/lib/action-state';
 import type { listWebhooks } from '@/lib/webhooks';
 
@@ -99,9 +104,9 @@ type Hook = Awaited<ReturnType<typeof listWebhooks>>[number];
 
 export function Webhooks({ workspaceId, hooks }: { workspaceId: string; hooks: Hook[] }) {
   const t = useT();
-  const [state, action] = useActionState(addWebhookAction, {} as ActionState);
-  const error = useFieldError(state);
-  const secret = state.data?.['secret'];
+  const [kind, setKind] = useState<ConnectionKind>('webhook');
+  const [added, setAdded] = useState<{ n: number; state: ActionState }>({ n: 0, state: {} });
+  const secret = added.state.data?.['secret'];
   return (
     <div className="mt-4 flex flex-col gap-6">
       {hooks.length ? (
@@ -128,46 +133,153 @@ export function Webhooks({ workspaceId, hooks }: { workspaceId: string; hooks: H
           )}
         </Field>
       ) : null}
-      {/* A new key empties the form after each webhook. */}
-      <form key={secret ?? ''} action={action} className="flex max-w-md flex-col gap-4">
-        <input type="hidden" name="workspaceId" value={workspaceId} />
-        <Field label={t('webhooks.url')} hint={t('webhooks.urlHint')} error={error('url')}>
+      <div className="flex max-w-xl flex-col gap-4">
+        <Field label={t('connections.tool')} hint={t(`connections.hints.${kind}`)}>
           {(p) => (
-            <Input
+            <Select
               {...p}
-              name="url"
-              type="url"
-              placeholder="https://"
-              defaultValue={state.fields ? state.values?.['url'] : ''}
-              maxLength={2000}
-              required
-            />
+              value={kind}
+              onChange={(e) => {
+                setKind(e.target.value as ConnectionKind);
+                setAdded({ n: added.n + 1, state: {} });
+              }}
+            >
+              {connectionKinds.map((k) => (
+                <option key={k} value={k}>
+                  {t(`connections.kinds.${k}`)}
+                </option>
+              ))}
+            </Select>
           )}
         </Field>
-        <fieldset className="flex flex-col gap-2 text-sm">
-          <legend className="mb-1 font-medium">{t('webhooks.events')}</legend>
-          {webhookEvents.map((event) => (
-            <label key={event} className="flex items-center gap-2">
-              <input
-                type="checkbox"
-                name="events"
-                value={event}
-                defaultChecked={event === 'form.submitted'}
-                className="size-4"
-              />
-              {t(`webhooks.eventNames.${event}`)}
-            </label>
-          ))}
-          {error('events') ? <p className="text-danger">{error('events')}</p> : null}
-        </fieldset>
-        <FormMessage state={state} />
-        <div>
-          <SubmitButton variant="secondary">{t('webhooks.add')}</SubmitButton>
-        </div>
-      </form>
+        {/* A new key empties the form after each one added, and when another tool is chosen. */}
+        <AddConnection
+          key={added.n}
+          kind={kind}
+          workspaceId={workspaceId}
+          onAdded={(state) => setAdded({ n: added.n + 1, state })}
+        />
+        <FormMessage state={added.state} />
+      </div>
     </div>
   );
 }
+
+function AddConnection({
+  kind,
+  workspaceId,
+  onAdded,
+}: {
+  kind: ConnectionKind;
+  workspaceId: string;
+  onAdded: (state: ActionState) => void;
+}) {
+  const t = useT();
+  const [state, action] = useActionState(async (before: ActionState, form: FormData) => {
+    const next = await addWebhookAction(before, form);
+    if (next.ok) onAdded(next);
+    return next;
+  }, {});
+  const error = useFieldError(state);
+  const [key, setKey] = useState('');
+  const failed = !!(state.fields ?? state.error);
+  const events = kind === 'hubspot' ? personEvents : webhookEvents;
+  const input = (
+    name: string,
+    label: MessageKey,
+    hint?: MessageKey,
+    more: ComponentProps<typeof Input> = {},
+  ) => (
+    <Field label={t(label)} hint={hint && t(hint)} error={error(name)}>
+      {(p) => (
+        <Input
+          {...p}
+          name={name}
+          defaultValue={failed ? state.values?.[name] : ''}
+          maxLength={2000}
+          autoComplete="off"
+          required
+          {...more}
+        />
+      )}
+    </Field>
+  );
+  const url = { type: 'url', placeholder: 'https://' };
+  return (
+    <form action={action} className="flex flex-col gap-4">
+      <input type="hidden" name="workspaceId" value={workspaceId} />
+      <input type="hidden" name="kind" value={kind} />
+      {kind === 'webhook' ? input('url', 'webhooks.url', 'webhooks.urlHint', url) : null}
+      {kind === 'slack'
+        ? input('url', 'connections.slackUrl', 'connections.slackUrlHint', url)
+        : null}
+      {kind === 'sheets' ? (
+        <>
+          <input type="hidden" name="key" value={key} />
+          {key ? (
+            <div className="flex flex-col gap-1.5">
+              <CopyField label={t('connections.script')} value={sheetScript(key)} multiline />
+              <p className="text-sm text-muted">{t('connections.scriptHint')}</p>
+            </div>
+          ) : (
+            <div>
+              <Button variant="secondary" onClick={() => setKey(newKey())}>
+                {t('connections.showScript')}
+              </Button>
+            </div>
+          )}
+          {key ? input('url', 'connections.sheetsUrl', 'connections.sheetsUrlHint', url) : null}
+        </>
+      ) : null}
+      {kind === 'hubspot'
+        ? input('token', 'connections.hubspotToken', 'connections.hubspotTokenHint', {
+            type: 'password',
+          })
+        : null}
+      {kind === 'whatsapp' ? (
+        <>
+          {input('token', 'connections.whatsappToken', 'connections.whatsappTokenHint', {
+            type: 'password',
+          })}
+          {input('phoneId', 'connections.phoneId', 'connections.phoneIdHint')}
+          {input('to', 'connections.to', 'connections.toHint', { type: 'tel' })}
+          {input('template', 'connections.template')}
+          {input('language', 'connections.language', 'connections.languageHint')}
+        </>
+      ) : null}
+      {kind !== 'sheets' || key ? (
+        <>
+          <fieldset className="flex flex-col gap-2 text-sm">
+            <legend className="mb-1 font-medium">{t('webhooks.events')}</legend>
+            {events.map((event) => (
+              <label key={event} className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  name="events"
+                  value={event}
+                  defaultChecked={event === 'form.submitted'}
+                  className="size-4"
+                />
+                {t(`webhooks.eventNames.${event}`)}
+              </label>
+            ))}
+            {error('events') ? <p className="text-danger">{error('events')}</p> : null}
+          </fieldset>
+          <FormMessage state={state} />
+          <div>
+            <SubmitButton variant="secondary">{t('webhooks.add')}</SubmitButton>
+          </div>
+        </>
+      ) : null}
+    </form>
+  );
+}
+
+/** The script proves with this that a message comes from here. 24 bytes are 32 letters. */
+const newKey = () =>
+  btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(24))))
+    .replaceAll('+', '-')
+    .replaceAll('/', '_');
 
 function WebhookItem({ hook }: { hook: Hook }) {
   const t = useT();
@@ -188,7 +300,10 @@ function WebhookItem({ hook }: { hook: Hook }) {
   return (
     <div className="flex flex-col gap-3">
       <div>
-        <p className="font-medium break-all">{hook.url}</p>
+        <p className="font-medium break-all">
+          {hook.kind === 'webhook' ? null : `${t(`connections.kinds.${hook.kind}`)} · `}
+          {hook.label}
+        </p>
         <p className="text-sm text-muted">
           {t(hook.enabled ? 'webhooks.on' : 'webhooks.off')} ·{' '}
           {hook.events.map((e) => t(`webhooks.eventNames.${e}`)).join(', ')}
@@ -247,6 +362,7 @@ function WebhookItem({ hook }: { hook: Hook }) {
                   {d.error
                     ? ` · ${t(`webhooks.errors.${d.error}`, { status: d.httpStatus ?? '' })}`
                     : null}
+                  {d.detail ? ` ${t('connections.said', { text: d.detail })}` : null}
                   {d.nextAt ? (
                     <>
                       {' '}

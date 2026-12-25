@@ -27,7 +27,7 @@ Editors, admins and owners make keys under **your account menu → API and AI as
 | `demos:read`    | Reading and checking demos                                           |
 | `demos:write`   | Uploading pictures, making and changing drafts                       |
 | `demos:publish` | Publishing and taking offline                                        |
-| `demos:delete`  | Deleting whole demos                                                 |
+| `demos:delete`  | Moving whole demos to the trash, where people can restore them       |
 | `results:read`  | Totals: views, finishes, answers                                     |
 | `leads:read`    | Names, addresses and answers of visitors. Give it only where needed. |
 

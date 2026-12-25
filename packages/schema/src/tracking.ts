@@ -103,6 +103,85 @@ export const WebhookInput = z.object({
   events: z.array(WebhookEvent).min(1, 'webhooks.pickEvent'),
 });
 
+/** Tools that get messages in their own form. `webhook` is any other tool. */
+export const connectionKinds = ['webhook', 'slack', 'sheets', 'hubspot', 'whatsapp'] as const;
+export type ConnectionKind = (typeof connectionKinds)[number];
+/** HubSpot keeps people, so it only gets what says who someone is. */
+export const personEvents: readonly WebhookEvent[] = ['form.submitted', 'assistant.contact'];
+
+const events = WebhookInput.shape.events;
+const Token = z
+  .string()
+  .trim()
+  .min(1, 'validation.required')
+  .max(1000, 'validation.tooLong')
+  .regex(/^[\x21-\x7e]+$/, 'connections.badToken');
+const address = (host: RegExp, path: RegExp, message: string) =>
+  z
+    .string()
+    .trim()
+    .min(1, 'validation.required')
+    .max(1000, 'validation.tooLong')
+    .refine((value) => {
+      if (!URL.canParse(value)) return false;
+      const url = new URL(value);
+      return (
+        url.protocol === 'https:' &&
+        host.test(url.host) &&
+        path.test(url.pathname) &&
+        !url.username &&
+        !url.password
+      );
+    }, message);
+
+export const ConnectionInput = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('slack'),
+    events,
+    // Addresses of Slack workflows (/triggers/) want other messages.
+    url: address(/^hooks\.slack(-gov)?\.com$/, /^\/services\/./, 'connections.badSlack'),
+  }),
+  z.object({
+    kind: z.literal('sheets'),
+    events,
+    url: address(/^script\.google\.com$/, /^\/.+\/exec$/, 'connections.badSheets'),
+    key: z.string().regex(/^[A-Za-z0-9_-]{32}$/),
+  }),
+  z.object({
+    kind: z.literal('hubspot'),
+    events: events.refine((list) => list.every((e) => personEvents.includes(e)), {
+      error: 'connections.personOnly',
+    }),
+    token: Token,
+  }),
+  z.object({
+    kind: z.literal('whatsapp'),
+    events,
+    token: Token,
+    phoneId: z
+      .string()
+      .trim()
+      .regex(/^\d{5,30}$/, 'connections.badPhoneId'),
+    to: z
+      .string()
+      .transform((v) => v.replace(/[\s().-]/g, ''))
+      .pipe(z.string().regex(/^\+[1-9]\d{6,14}$/, 'connections.badNumber')),
+    template: z
+      .string()
+      .trim()
+      .regex(/^[a-z0-9_]{1,512}$/, 'connections.badTemplate'),
+    language: z
+      .string()
+      .trim()
+      .regex(/^[a-z]{2,3}(_[A-Za-z]{2,4})?$/, 'connections.badLanguage'),
+  }),
+]);
+export type ConnectionInput = z.infer<typeof ConnectionInput>;
+export type WhatsappConfig = Omit<
+  Extract<ConnectionInput, { kind: 'whatsapp' }>,
+  'kind' | 'events' | 'token'
+>;
+
 /** An address, or everyone at a domain written as @example.com. */
 export const AllowedEmail = z
   .string()

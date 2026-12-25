@@ -19,7 +19,7 @@ export async function accessTo(
        JOIN "Member" m ON m."workspaceId" = d."workspaceId" AND m."userId" = $1
        JOIN "User" u ON u."id" = m."userId"
        JOIN "Session" s ON s."id" = $2 AND s."userId" = u."id" AND s."expiresAt" > now()
-      WHERE d."id" = $3`,
+      WHERE d."id" = $3 AND d."deletedAt" IS NULL`,
     [who.user, who.session, who.demo],
   );
   return rows[0] ?? null;

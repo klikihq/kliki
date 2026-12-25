@@ -241,6 +241,17 @@ for them. Most look right; those built from web components may not, so have a lo
 In the HTML file and course packages, forms are left out and visits aren't counted. Buttons that lead to another demo go
 to the end screen, because the file can't reach this server. Recordings make a file bigger, by about 4 MB per minute.
 
+## Keep many demos in order
+
+The `⋯` on a demo's card opens its menu.
+
+- **Folder and tags.** A demo can be in one folder and have up to 20 tags. Deleting a folder keeps its demos.
+- **Search** looks at titles, tags and folders.
+- **Archive** puts a demo out of the way. It stays published, and everything goes on working.
+- **Move to trash** takes a demo offline at once: its link, embeds and share pictures stop working, and it is left out
+  of pages and the assistant. For 30 days you can restore it, with its results. Then it is deleted for good.
+  Addresses of single pictures that a viewer's browser already has stop working within 6 hours.
+
 ## 9. See the results
 
 **Results**, on each demo, shows views, visitors, how many finished, where people stop, and single

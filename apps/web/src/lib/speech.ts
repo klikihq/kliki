@@ -388,13 +388,16 @@ export async function speakStep(
   const { settings, provider } = await speechFor(workspaceId);
   const id = input.voice.slice(4);
   const cloned = input.voice.startsWith('own:');
-  const voice = cloned ? await allowVoice(actorId, workspaceId, id, input) : id;
+  const text = respell(input.text, SayInput.parse(settings.words));
+  // Checked as it will be spoken: the list of words could turn a harmless text into another.
+  const voice = cloned
+    ? await allowVoice(actorId, workspaceId, id, { text, lang: input.lang })
+    : id;
   // Someone's voice must not be reachable by its name at the provider.
   if (!cloned) {
     const ready = await provider.voices().catch(asRule);
     if (!ready.some((v) => v.id === id)) throw new RuleError('speech.errors.noVoice');
   }
-  const text = respell(input.text, SayInput.parse(settings.words));
   const useId = await reserve(
     workspaceId,
     { userId: actorId, demoId, voiceId: cloned ? id : null, characters: text.length },

@@ -1,7 +1,11 @@
-# Webhooks
+# Webhooks and other tools
 
-A webhook sends a message to another tool when something happens in your demos. Admins add them under
-**Settings → Webhooks**.
+Kliki can tell other tools when something happens in your demos. Admins add them under **Settings → Webhooks and other
+tools**. [Slack](#slack), [Google Sheets](#google-sheets), [HubSpot](#hubspot) and [WhatsApp](#whatsapp) get messages
+made for them. Any other tool can receive [webhooks](#the-message).
+
+These four were built from the tools' own documentation and tested with stand-ins, not yet with real accounts.
+Press **Send test** after adding one, and [tell us](https://github.com/klikihq/kliki/issues) if something is off.
 
 | Event               | When                                                       |
 | ------------------- | ---------------------------------------------------------- |
@@ -11,12 +15,64 @@ A webhook sends a message to another tool when something happens in your demos. 
 | `assistant.contact` | A visitor asks the [assistant](assistant.md) for a person. |
 | `test`              | You press **Send test**. `data` is empty.                  |
 
+HubSpot only takes the two that say who someone is: `form.submitted` and `assistant.contact`.
+
 Visits that aren't counted in Results (bots, people who ask not to be tracked, signed-in members)
 send no `demo.*` events.
 
+## Slack
+
+1. On [api.slack.com/apps](https://api.slack.com/apps), create an app, switch on **Incoming Webhooks**, and add one for the
+   channel you want.
+2. Copy its address, which starts with `https://hooks.slack.com/services/`, into Kliki. It is stored encrypted, because
+   whoever has it can write in your channel.
+
+Addresses of Slack _workflows_ (`/triggers/`) don't work here.
+
+## Google Sheets
+
+Kliki doesn't ask for access to your Google account. A small script in your own sheet receives the messages.
+
+1. In Kliki, choose **Google Sheets** and press **Show the script**. Leave the page open. The script holds a key made for this
+   sheet.
+2. In your sheet, open **Extensions → Apps Script**, replace what is there with the script, and save.
+3. Choose **Deploy → New deployment → Web app**. Run it as yourself, and give access to anyone, even without a Google
+   account. Google asks you to allow the script to change your sheets.
+4. Copy the address, which ends in `/exec`, into Kliki.
+
+Rows go into a tab called **Demos**. Each question of a form gets a column. You may move columns and add your own, but keep
+the names in the first row, and the column **ID**, which keeps a message from being added twice. What visitors type is
+never run as a formula.
+
+Company accounts sometimes forbid web apps for anyone. Then this can't work, and a webhook to another tool can.
+
+## HubSpot
+
+1. In HubSpot, under **Development → Keys → Service keys**, make a key that may read and write contacts
+   (`crm.objects.contacts.read` and `crm.objects.contacts.write`).
+2. Paste it into Kliki.
+
+Whoever gives an email in a form or to the assistant becomes a contact, with first and last name, phone and company if the
+form asked for them. The company is the text field labelled "Company", "Company name" or "Organization". If HubSpot already
+has a contact with that email, nothing about it changes: anyone can type someone else's address. **Send test** only checks
+that the key can read contacts.
+
+## WhatsApp
+
+Sends a template message to one number, for example to whoever follows up on leads. You need a WhatsApp Business account
+with Meta, and pay Meta's prices for messages.
+
+1. In Meta's WhatsApp Manager, have a template approved with exactly two variables in its text and none elsewhere, such as
+   "New message from {{1}} about {{2}}." The first is the person's name and email, the second the demo.
+2. Copy the **phone number ID** of the number that sends, and a permanent access token of a system user that may send
+   messages.
+3. Enter both, the template's name and language code, and the number to send to.
+
+The log shows that Meta accepted a message. Whether it reached the phone, only Meta knows.
+
 ## The message
 
-A `POST` with a JSON body:
+A webhook is a `POST` with a JSON body:
 
 ```json
 {
@@ -72,7 +128,8 @@ Use the body exactly as received, before parsing it.
 
 Any 2xx answer within 10 seconds counts as delivered. Otherwise it is tried again after 30 seconds,
 2 minutes, 10 minutes, 1 hour, 6 hours and 24 hours, then given up. A message can arrive twice; use
-`webhook-id` to notice. The last ten messages of each webhook are shown in Settings. Messages are
+`webhook-id` to notice. The last ten messages of each are shown in Settings, with what Slack,
+Google, HubSpot or Meta said if they refused one. Messages are
 deleted after 30 days.
 
 ## Private networks

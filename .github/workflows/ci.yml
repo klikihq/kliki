@@ -143,6 +143,14 @@ jobs:
         env:
           E2E_BASE_URL: http://localhost:3200
           E2E_RECORDING_SAMPLE: http://127.0.0.1:4310
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report-docker
+          path: |
+            e2e/playwright-report
+            e2e/test-results-recording
+          retention-days: 7
       - if: always()
         run: docker compose --profile recording logs --no-color web browser | tail -100
       - if: always()
@@ -181,6 +189,8 @@ jobs:
       - run: scripts/test-install.sh
         env:
           TEST_BASH: ${{ runner.temp }}/bash/ld --library-path ${{ runner.temp }}/bash ${{ runner.temp }}/bash/bash
+      - name: Update real old releases to this version
+        run: scripts/test-upgrade.sh "ghcr.io/klikihq/kliki/web:$(node -p 'require("./package.json").version')" 0.1.0 0.2.0
 
   secrets:
     name: Secret scan

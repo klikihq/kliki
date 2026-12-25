@@ -75,19 +75,20 @@ export async function resolvePublic(
 }
 
 /**
- * Sends a POST and returns the status and the start of the answer. Redirects
- * are not followed: they could lead back inside.
+ * Sends a request and returns the status and the start of the answer. Redirects
+ * are not followed, since they could lead back inside; where one points is returned.
  */
-export async function guardedPost(
+export async function guardedRequest(
   input: string,
   options: {
     body: string;
     headers: Record<string, string>;
     allowPrivate: boolean;
     timeoutMs?: number;
+    method?: 'POST' | 'GET';
     resolver?: Resolver;
   },
-): Promise<{ status: number; text: string }> {
+): Promise<{ status: number; text: string; location: string | null }> {
   const url = checkUrl(input, options.allowPrivate);
   const addresses = await resolvePublic(url.hostname, options.allowPrivate, options.resolver);
   // Connects to the addresses just checked, whatever the name says by now.
@@ -100,7 +101,7 @@ export async function guardedPost(
     const request = send(
       url,
       {
-        method: 'POST',
+        method: options.method ?? 'POST',
         lookup: pinned,
         agent: false,
         headers: { ...options.headers, 'Content-Length': Buffer.byteLength(options.body) },
@@ -110,7 +111,11 @@ export async function guardedPost(
         let text = '';
         const done = () => {
           response.destroy();
-          resolve({ status: response.statusCode ?? 0, text: text.slice(0, 500) });
+          resolve({
+            status: response.statusCode ?? 0,
+            text: text.slice(0, 500),
+            location: response.headers.location ?? null,
+          });
         };
         response.setEncoding('utf8');
         response.on('data', (chunk: string) => {

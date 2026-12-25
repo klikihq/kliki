@@ -257,16 +257,16 @@ test('webhooks refuse private addresses and log what went wrong', async ({ brows
   await page.goto(`/w/${workspaceId}/settings`);
   const section = page.getByRole('region', { name: 'Webhooks' });
   await section.getByLabel('Address').fill('https://169.254.169.254/latest');
-  await section.getByRole('button', { name: 'Add webhook' }).click();
+  await section.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(section.getByText('inside a private network')).toBeVisible();
   await section.getByLabel('Address').fill('https://hooks.invalid/x');
-  await section.getByRole('button', { name: 'Add webhook' }).click();
+  await section.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(section.getByLabel('Signing secret')).toHaveValue(/^whsec_/);
   await section.getByRole('button', { name: 'Send test' }).click();
   await expect(section.getByText("The address doesn't exist.")).toBeVisible({ timeout: 15_000 });
   await section.getByRole('button', { name: 'Remove', exact: true }).click();
   await section.getByRole('button', { name: 'Yes, remove' }).click();
-  await expect(section.getByText('No webhooks yet.')).toBeVisible();
+  await expect(section.getByText('Nothing connected yet.')).toBeVisible();
   await context.close();
 });
 

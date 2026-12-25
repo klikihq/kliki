@@ -125,7 +125,7 @@ describe('the REST API', () => {
     // Each change names the key in the log.
     const log = await db.auditLog.findMany({ where: { targetId: id } });
     expect(new Set(log.map((l) => l.action))).toEqual(
-      new Set(['demo.import', 'demo.edit', 'demo.publish', 'demo.unpublish', 'demo.delete']),
+      new Set(['demo.import', 'demo.edit', 'demo.publish', 'demo.unpublish', 'demo.trash']),
     );
     expect(log.every((l) => (l.metadata as { apiKeyName?: string }).apiKeyName === 'Build')).toBe(
       true,
@@ -299,6 +299,33 @@ describe('the MCP server', () => {
       1,
     );
     await client.close();
+  });
+
+  it('counts every call in a request that holds many', async () => {
+    const { key } = await setup();
+    const many = (n: number) =>
+      postMcp(
+        new Request('http://localhost:3000/api/mcp', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${key}`,
+            'Content-Type': 'application/json',
+            Accept: 'application/json, text/event-stream',
+          },
+          body: JSON.stringify(
+            Array.from({ length: n }, (_, id) => ({
+              jsonrpc: '2.0',
+              id,
+              method: 'tools/call',
+              params: { name: 'list_demos', arguments: {} },
+            })),
+          ),
+        }),
+      );
+    expect((await (await many(5)).text()).match(/"result"/g)).toHaveLength(5);
+    expect((await db.rateLimit.findFirstOrThrow()).count).toBe(5);
+    await db.rateLimit.updateMany({ data: { count: 298 } });
+    expect(await (await many(5)).text()).toContain('requests a minute');
   });
 
   it('refuses bad keys and other web pages', async () => {

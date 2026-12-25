@@ -208,6 +208,14 @@ describe('public pages', () => {
         body: new URLSearchParams({ password }).toString(),
       });
     expect((await post('nope')).status).toBe(401);
+    // Guessing from many addresses stops too, and the right password then has to wait.
+    const counted = await db.rateLimit.findMany();
+    expect(counted).toHaveLength(2);
+    for (const { id } of counted) {
+      await db.rateLimit.update({ where: { id }, data: { count: 500 } });
+      expect((await post('letmein')).status).toBe(429);
+      await db.rateLimit.update({ where: { id }, data: { count: 1 } });
+    }
     const ok = await post('letmein');
     expect(ok.status).toBe(200);
     const cookie = ok.headers.get('set-cookie')!;

@@ -15,7 +15,7 @@ import {
 } from '@kliki/schema';
 import { hashPassword, verifyPassword } from 'better-auth/crypto';
 import { getEnv } from '@/env';
-import { EDITOR_LINK_SECONDS, signAssets } from './assets';
+
 import { audit } from './audit';
 import { bakePages } from './page-assets';
 import type { Action } from './permissions';
@@ -51,11 +51,14 @@ export function newPublicId(): string {
   return randomBytes(9).toString('base64url');
 }
 
-/** The demo, if the actor's role allows the action. Unknown ids and other workspaces look the same. */
+/**
+ * The demo, if the actor's role allows the action. Unknown ids, other workspaces and demos in
+ * the trash look the same.
+ */
 export async function demoFor(actorId: string, demoId: string, action: Action) {
   if (!UUID.test(demoId)) throw new WorkspaceError('not_found');
   const demo = await db.demo.findUnique({ where: { id: demoId } });
-  if (!demo) throw new WorkspaceError('not_found');
+  if (!demo || demo.deletedAt) throw new WorkspaceError('not_found');
   const member = await requireAccess(demo.workspaceId, actorId, action);
   return { demo, member };
 }
@@ -151,31 +154,6 @@ export function statusOf(
   return liveHash === demo.draftHash ? 'published' : 'changed';
 }
 
-export async function listDemos(actorId: string, workspaceId: string) {
-  await requireAccess(workspaceId, actorId, 'demos.view');
-  const demos = await db.demo.findMany({
-    where: { workspaceId },
-    orderBy: { updatedAt: 'desc' },
-    include: { publishedVersion: { select: { contentHash: true } } },
-    take: 500,
-  });
-  const covers = await signAssets(
-    workspaceId,
-    demos.flatMap((d) => (d.coverAssetId ? [d.coverAssetId] : [])),
-    EDITOR_LINK_SECONDS,
-  );
-  const coverById = new Map(covers.map((c) => [c.id, c]));
-  return demos.map((d) => ({
-    id: d.id,
-    publicId: d.publicId,
-    title: d.title,
-    stepCount: d.stepCount,
-    updatedAt: d.updatedAt.toISOString(),
-    status: statusOf(d, d.publishedVersion?.contentHash ?? null),
-    cover: d.coverAssetId ? (coverById.get(d.coverAssetId) ?? null) : null,
-  }));
-}
-
 export async function readDocState(actorId: string, demoId: string): Promise<Uint8Array> {
   await demoFor(actorId, demoId, 'demos.view');
   const doc = await db.collabDocument.findUnique({ where: { demoId } });
@@ -254,7 +232,12 @@ function hasLocalLinks(content: DemoContent): boolean {
 export async function demosToLinkTo(actorId: string, workspaceId: string, exceptId: string) {
   await requireAccess(workspaceId, actorId, 'demos.view');
   return db.demo.findMany({
-    where: { workspaceId, publishedVersionId: { not: null }, id: { not: exceptId } },
+    where: {
+      workspaceId,
+      publishedVersionId: { not: null },
+      id: { not: exceptId },
+      deletedAt: null,
+    },
     select: { publicId: true, title: true },
     orderBy: { updatedAt: 'desc' },
     take: 500,
@@ -269,7 +252,12 @@ export async function linkedDemos(
   const ids = targetsOf(content).flatMap((x) => (x.to === 'demo' ? [x.demo] : []));
   if (!ids.length) return new Map();
   const demos = await db.demo.findMany({
-    where: { workspaceId, publicId: { in: ids }, publishedVersionId: { not: null } },
+    where: {
+      workspaceId,
+      publicId: { in: ids },
+      publishedVersionId: { not: null },
+      deletedAt: null,
+    },
     select: { publicId: true, title: true },
   });
   return new Map(demos.map((d) => [d.publicId, d.title]));
@@ -460,23 +448,6 @@ export async function updateSharing(actorId: string, input: SharingInput) {
   });
 }
 
-/** Deletes a demo and its versions. Its images are removed by the clean-up job once nothing uses them. */
-export async function deleteDemo(actorId: string, demoId: string) {
-  const { demo } = await demoFor(actorId, demoId, 'demos.delete');
-  await db.$transaction(async (tx) => {
-    await tx.demo.delete({ where: { id: demoId } });
-    await audit(tx, {
-      action: 'demo.delete',
-      actorId,
-      workspaceId: demo.workspaceId,
-      targetType: 'demo',
-      targetId: demoId,
-      metadata: { title: demo.title },
-    });
-  });
-  return demo.workspaceId;
-}
-
 // ---------------------------------------------------------------------------
 // Public access
 // ---------------------------------------------------------------------------
@@ -504,7 +475,7 @@ export async function resolvePublicDemo(publicId: string, now = new Date()): Pro
     where: { publicId },
     include: { publishedVersion: true, workspace: { select: { askFirst: true } } },
   });
-  if (!demo) return { status: 'not_found' };
+  if (!demo || demo.deletedAt) return { status: 'not_found' };
   if (!demo.publishedVersion) return { status: 'not_published' };
   if (demo.expiresAt && demo.expiresAt <= now) return { status: 'expired' };
   return {

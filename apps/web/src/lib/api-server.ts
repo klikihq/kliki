@@ -61,9 +61,13 @@ export async function authenticate(request: Request): Promise<Caller> {
       throw new ApiProblem(429, 'rate_limited', 'Too many wrong keys. Wait a few minutes.');
     throw new ApiProblem(401, 'bad_key', 'Send a valid API key as "Authorization: Bearer …".');
   }
+  await countCall(caller);
+  return caller;
+}
+
+export async function countCall(caller: Caller) {
   if (!(await rateLimit(`api:${caller.keyId}`, API_RATE.max, API_RATE.seconds)))
     throw new ApiProblem(429, 'rate_limited', `At most ${API_RATE.max} requests a minute.`);
-  return caller;
 }
 
 export async function perform(caller: Caller, op: Operation, input: unknown): Promise<unknown> {

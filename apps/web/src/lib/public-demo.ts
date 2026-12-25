@@ -24,12 +24,15 @@ import {
   playerCsp,
   playerPage,
 } from './player-page';
-import { rateLimit } from './rate-limit';
+import { limitReached, rateLimit } from './rate-limit';
 import { clientAddress, isSameOrigin, readBody } from './request';
 import { frameAncestors, listEmbedDomains, themeFor } from './theme';
 import { isBot, referringSite } from './visitor';
 import { visitToken } from './visits';
 import { getMembership } from './workspaces';
+
+/** Wrong passwords for one demo, from everyone together. */
+const WRONG_PER_HOUR = 500;
 
 /**
  * Share links (/d/:id) and embeds (/embed/:id). Both show the live version
@@ -132,8 +135,15 @@ export async function servePublicDemo(
     if (!form.has('password')) return ask(passwordPage(action), 401);
     if (!(await rateLimit(`demo-password:${demo.publicId}:${clientAddress(request)}`, 10, 300)))
       return ask(passwordPage(action, t('publicDemo.rateLimited')), 429);
-    if (!(await checkDemoPassword(demo.passwordHash, form.get('password') ?? '')))
+    // Someone with many addresses gets no further. Only wrong passwords count here, so a
+    // demo that many people open at once stays open.
+    const wrong = `demo-password-wrong:${demo.publicId}`;
+    if (await limitReached(wrong, WRONG_PER_HOUR, 3600))
+      return ask(passwordPage(action, t('publicDemo.rateLimited')), 429);
+    if (!(await checkDemoPassword(demo.passwordHash, form.get('password') ?? ''))) {
+      await rateLimit(wrong, WRONG_PER_HOUR, 3600);
       return ask(passwordPage(action, t('publicDemo.passwordWrong')), 401);
+    }
     cookies.push(
       cookie(cookieName(demo.publicId), accessToken(demo.publicId, demo.passwordHash), mode),
     );

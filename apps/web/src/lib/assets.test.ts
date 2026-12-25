@@ -7,14 +7,8 @@ import { makeUser, resetDatabase } from '../../test/db';
 import { makePng, meanColour, readAll, setupTempStorage } from '../../test/files';
 import { createImageAsset, redactAsset } from './assets';
 import { runFileCleanup, UNUSED_GRACE_HOURS } from './cleanup';
-import {
-  applyDocUpdate,
-  createDemo,
-  deleteDemo,
-  getVersionContent,
-  publishDemo,
-  readDocState,
-} from './demos';
+import { applyDocUpdate, createDemo, getVersionContent, publishDemo, readDocState } from './demos';
+import { deleteForGood, trashDemo } from './organise';
 import { ImageError, processImage } from './images';
 import { fileSigningSecret } from './storage';
 import { createWorkspace, deleteWorkspace, WorkspaceError } from './workspaces';
@@ -220,7 +214,8 @@ describe('file clean-up', () => {
 
     // Published versions keep their images even after the draft drops them.
     await publishDemo(owner.id, demo.id);
-    await deleteDemo(owner.id, demo.id);
+    await trashDemo(owner.id, demo.id);
+    await deleteForGood(owner.id, demo.id);
     await runFileCleanup(new Date(now + 48 * 3600_000));
     await runFileCleanup(new Date(now + 96 * 3600_000));
     expect(await db.asset.findUnique({ where: { id: used.id } })).toBeNull();

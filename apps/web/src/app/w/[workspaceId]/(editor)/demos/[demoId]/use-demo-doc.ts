@@ -73,6 +73,8 @@ class Saver {
   private sending = false;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private failures = 0;
+  /** The server said that this person may not change this demo (any more). */
+  refused = false;
   private listeners = new Set<() => void>();
   status: SaveStatus = 'saved';
   error: MessageKey | null = null;
@@ -115,6 +117,12 @@ class Saver {
 
   get dirty() {
     return this.sending || this.pending !== null;
+  }
+
+  /** Gives up what can't be saved. */
+  discard() {
+    clearTimeout(this.timer);
+    this.pending = null;
   }
 
   private backoff() {
@@ -163,6 +171,7 @@ class Saver {
       const diff = new Uint8Array(await response.arrayBuffer());
       if (diff.byteLength) Y.applyUpdate(this.doc, diff, REMOTE);
       this.failures = 0;
+      this.refused = false;
       this.sending = false;
       if (this.pending) this.schedule(300);
       else this.set('saved');
@@ -172,6 +181,7 @@ class Saver {
       this.sending = false;
       this.failures += 1;
       if (error instanceof SaveError) {
+        this.refused = error.status === 403 || error.status === 404;
         if (error.status === 401) this.set('signedOut', 'apiErrors.signedOut');
         else this.set('error', apiErrorMessage(error.code));
       } else {

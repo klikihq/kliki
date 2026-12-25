@@ -17,9 +17,13 @@ export async function requireUser(next?: string) {
   return session.user;
 }
 
+const HERE = 'http://this.invalid';
+
 /** Only same-site paths, so a crafted link can't send people elsewhere after sign-in. */
 export function safeNext(value: string | string[] | undefined | null): string | undefined {
   const v = Array.isArray(value) ? value[0] : value;
-  if (!v || !v.startsWith('/') || v.startsWith('//') || v.includes('\\')) return undefined;
-  return v;
+  if (!v || !v.startsWith('/') || !URL.canParse(v, HERE)) return undefined;
+  // As a browser reads it: it drops tabs and line breaks and turns \ into /.
+  const url = new URL(v, HERE);
+  return url.origin === HERE ? url.pathname + url.search + url.hash : undefined;
 }

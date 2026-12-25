@@ -121,6 +121,7 @@ model Workspace {
   members        Member[]
   invites        Invite[]
   demos          Demo[]
+  folders        Folder[]
   assets         Asset[]
   pageFiles      PageFile[]
   theme          Theme?
@@ -241,6 +242,13 @@ model Demo {
   expiresAt          DateTime?    @db.Timestamptz(3)
   /// Only these addresses (or @domains) may open it, after a code by email. Empty = no limit.
   allowedEmails      String[]     @default([])
+  folderId           String?
+  folder             Folder?      @relation(fields: [folderId], references: [id], onDelete: SetNull)
+  tags               String[]     @default([])
+  /// Out of the list, but links to it keep working.
+  archivedAt         DateTime?    @db.Timestamptz(3)
+  /// In the trash: nobody can open it. Deleted for good after 30 days.
+  deletedAt          DateTime?    @db.Timestamptz(3)
   createdAt          DateTime     @default(now()) @db.Timestamptz(3)
   updatedAt          DateTime     @updatedAt @db.Timestamptz(3)
 
@@ -256,6 +264,20 @@ model Demo {
   comments   Comment[]
 
   @@index([workspaceId, updatedAt])
+  @@index([deletedAt])
+}
+
+/// Folders hold demos, not other folders.
+model Folder {
+  id          String    @id @default(uuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  name        String
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+
+  demos Demo[]
+
+  @@unique([workspaceId, name])
 }
 
 /// A published version. Never changes once written (a database trigger refuses updates).
@@ -567,7 +589,11 @@ model Webhook {
   workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   url         String
   events      String[]
-  /// Signing secret, encrypted with a key derived from AUTH_SECRET.
+  /// webhook, slack, sheets, hubspot or whatsapp. See lib/connections.ts.
+  kind        String    @default("webhook")
+  /// What the tool needs besides its secret, such as the WhatsApp template.
+  config      Json      @default("{}")
+  /// Signing secret, token or secret address, encrypted with a key derived from AUTH_SECRET.
   secret      String
   enabled     Boolean   @default(true)
   createdAt   DateTime  @default(now()) @db.Timestamptz(3)
@@ -592,6 +618,8 @@ model WebhookDelivery {
   nextAt     DateTime  @default(now()) @db.Timestamptz(3)
   httpStatus Int?
   error      String?
+  /// What the tool said was wrong. Only kept for the tools whose address is fixed.
+  detail     String?
   /// Who it is about, so deleting a person also deletes it.
   sessionId  String?
   responseId String?

@@ -21,9 +21,29 @@ export function isSameOrigin(request: Request): boolean {
   return request.headers.get('sec-fetch-site') === 'same-origin';
 }
 
+/**
+ * One connection has a whole IPv6 network of its own, usually a /64, and could take a new
+ * address for every try. So all of it counts as one.
+ */
+export function network(address: string): string {
+  const plain = address.split('%')[0]!.toLowerCase();
+  if (!plain.includes(':')) return plain;
+  const [start = '', end] = plain.split('::');
+  const parts = start.split(':').filter(Boolean);
+  if (end !== undefined) {
+    const rest = end.split(':').filter(Boolean);
+    while (parts.length + rest.length < 8) parts.push('0');
+    parts.push(...rest);
+  }
+  return `${parts
+    .slice(0, 4)
+    .map((p) => p.replace(/^0+(?=.)/, ''))
+    .join(':')}::/64`;
+}
+
 /** The visitor's address as set by client-ip.cjs. Used only for rate limits, never stored. */
 export function clientAddress(request: Request): string {
-  return request.headers.get('x-client-ip') ?? 'unknown';
+  return network(request.headers.get('x-client-ip') ?? 'unknown');
 }
 
 export class BodyTooLarge extends Error {}

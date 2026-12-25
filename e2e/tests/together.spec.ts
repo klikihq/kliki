@@ -203,8 +203,19 @@ test('a new role and a removal count at once', async () => {
   const members = await ada.context.newPage();
   const { workspaceId } = loadStory();
   await members.goto(`/w/${workspaceId}/members`);
+  // With a change that isn't saved yet, and never can be.
+  let refused = 0;
+  await cleo.page.route('**/doc', (route) => route.abort());
+  await steps(cleo).nth(0).click();
+  await caption(cleo).fill('Too late');
+  await expect(cleo.page.getByRole('status').filter({ hasText: /offline/i })).toBeVisible();
+  await cleo.page.unroute('**/doc');
+  cleo.page.on('response', (r) => {
+    if (r.url().endsWith('/doc') && r.status() === 403) refused += 1;
+  });
   await members.getByLabel('Role for Cleo Editor').selectOption('viewer');
   await expect(cleo.page.getByText("You're watching.", { exact: false })).toBeVisible();
+  expect(refused).toBeLessThan(3);
   await members.getByLabel('Role for Vic Viewer').selectOption('editor');
   await expect(steps(vic)).toHaveCount(6);
 

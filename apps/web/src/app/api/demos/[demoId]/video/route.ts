@@ -11,7 +11,8 @@ export const POST = withUser<RouteContext<'/api/demos/[demoId]/video'>>(
   async (request, user, context) => {
     const { demoId } = await context.params;
     const { demo } = await demoFor(user.id, demoId, 'demos.edit');
-    if (!(await rateLimit(`upload:${user.id}`, 120, 600))) return jsonError('rate_limited', 429);
+    if (!(await rateLimit(`upload-video:${user.id}`, 120, 600)))
+      return jsonError('rate_limited', 429);
     const video = await createVideoAsset(
       user.id,
       demo.workspaceId,

@@ -426,7 +426,7 @@ fsevents is only installed on macOS.
 | zeptomatch | 2.1.0 | MIT | <https://github.com/fabiospampinato/zeptomatch#readme> |
 | zod | 4.6.7 | MIT | <https://zod.dev> |
 
-## Used only to build, test and develop (457)
+## Used only to build, test and develop (458)
 
 These are not part of the built app or the Docker image.
 
@@ -436,6 +436,7 @@ These are not part of the built app or the Docker image.
 | @aklinker1/rollup-plugin-visualizer | 5.12.0 | MIT | <https://github.com/btd/rollup-plugin-visualizer> |
 | @aklinker1/zero-zip | 1.0.1 | MIT | <https://github.com/aklinker1/zero-zip#readme> |
 | @alloc/quick-lru | 5.3.0 | MIT | <https://github.com/aleclarson/quick-lru#readme> |
+| @axe-core/playwright | 4.14.1 | MPL-2.0 | <https://github.com/dequelabs/axe-core-npm#readme> |
 | @cacheable/memory | 2.2.2 | MIT | <https://github.com/jaredwray/cacheable#readme> |
 | @cacheable/utils | 2.5.2 | MIT | <https://github.com/jaredwray/cacheable#readme> |
 | @electron-internal/extract-zip | 1.0.11 | MIT | <https://github.com/electron/extract-zip#readme> |

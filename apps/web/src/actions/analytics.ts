@@ -4,6 +4,7 @@ import {
   fieldErrors,
   PrivacyInput,
   ShareLinkInput,
+  ConnectionInput,
   WebhookInput,
   type WebhookEvent,
 } from '@kliki/schema';
@@ -13,7 +14,13 @@ import { text, toActionError, type ActionState } from '@/lib/action-state';
 import { createShareLink, deleteShareLink, listShareLinks } from '@/lib/links';
 import { deletePerson, updatePrivacy } from '@/lib/people';
 import { requireUser, safeNext } from '@/lib/session';
-import { addWebhook, removeWebhook, setWebhookEnabled, testWebhook } from '@/lib/webhooks';
+import {
+  addConnection,
+  addWebhook,
+  removeWebhook,
+  setWebhookEnabled,
+  testWebhook,
+} from '@/lib/webhooks';
 import type { Result } from './demos';
 
 /** Runs a change and reports a broken rule as a message. */
@@ -99,7 +106,24 @@ export async function updatePrivacyAction(
 }
 
 export async function addWebhookAction(_prev: ActionState, form: FormData): Promise<ActionState> {
-  const values = { url: text(form, 'url') };
+  const names = ['url', 'key', 'token', 'phoneId', 'to', 'template', 'language'] as const;
+  const sent = Object.fromEntries(names.map((n) => [n, text(form, n)])) as Record<
+    (typeof names)[number],
+    string
+  >;
+  const kind = text(form, 'kind');
+  if (kind !== 'webhook') {
+    // Secrets are not sent back to the page.
+    const { token: _token, key: _key, ...values } = sent;
+    const parsed = ConnectionInput.safeParse({ kind, events: form.getAll('events'), ...sent });
+    if (!parsed.success) return { fields: fieldErrors(parsed.error), values };
+    const state = await change(async (userId) => {
+      await addConnection(userId, text(form, 'workspaceId'), parsed.data);
+      return { ok: true, success: 'webhooks.added' };
+    });
+    return state.error ? { ...state, values } : state;
+  }
+  const values = { url: sent.url };
   const parsed = WebhookInput.safeParse({ url: values.url, events: form.getAll('events') });
   if (!parsed.success) return { fields: fieldErrors(parsed.error), values };
   const state = await change(async (userId) => {

@@ -71,7 +71,7 @@ function readToken(text: string, now: Date): Token | null {
 /** Demo and version named by a token, if both still exist. */
 async function shown(token: Token) {
   const version = await db.demoVersion.findFirst({
-    where: { id: token.v, demoId: token.d },
+    where: { id: token.v, demoId: token.d, demo: { deletedAt: null } },
     include: { demo: { select: { id: true, publicId: true, title: true, workspaceId: true } } },
   });
   return version ? { demo: version.demo, content: DemoContent.parse(version.content) } : null;

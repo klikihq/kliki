@@ -52,8 +52,9 @@ your settings and data. To put it on the internet for others, or to run it from 
   site.
 - **Download** it as one HTML file that works offline, a video (MP4), a GIF, a PDF, or a course package for
   learning systems (SCORM 1.2 and 2004).
-- **See** [who watched and where they stopped](docs/analytics.md), collect leads, and send them on with
-  [webhooks](docs/webhooks.md).
+- **See** [who watched and where they stopped](docs/analytics.md), collect leads, and send them on to
+  [Slack, Google Sheets, HubSpot, WhatsApp or any tool](docs/webhooks.md) with webhooks.
+- **Keep many demos in order** with folders, tags, search, an archive and a trash.
 - **Write with AI**: captions from the pictures, corrections, translations and chapters. You approve every change.
   Needs your own AI key.
 - **Voiceover from text** in every language of a demo, with captions that follow the voice. People can lend
@@ -66,25 +67,26 @@ your settings and data. To put it on the internet for others, or to run it from 
 
 ## Roadmap
 
-Not built yet. No dates are promised.
+Everything planned for version 1.0 is built. What comes next depends on what people need:
+[tell us](https://github.com/klikihq/kliki/issues). Known gaps:
 
-1. Folders, tags, search and a trash for demos
-2. Slack, Google Sheets, HubSpot and WhatsApp
-3. Version 1.0: speed, accessibility and security, checked throughout
+- The installers of the desktop recorder aren't signed yet.
+- Kliki speaks English only. Its texts are ready to be translated.
+- Demos were tested in Chrome and Edge, and not yet enough in Safari and Firefox.
 
 ## Documentation
 
-| For everyone                                | For whoever runs the server            | For developers                       |
-| ------------------------------------------- | -------------------------------------- | ------------------------------------ |
-| [Making a demo](docs/guide.md)              | [Self-hosting](docs/self-hosting.md)   | [Contributing](CONTRIBUTING.md)      |
-| [Browser recorder](docs/extension.md)       | [Configuration](docs/configuration.md) | [Architecture](docs/architecture.md) |
-| [Saved web pages](docs/web-pages.md)        | [Upgrading](docs/upgrading.md)         | [Demo format](docs/demo-format.md)   |
-| [Desktop recorder](docs/desktop.md)         | [Backup and restore](docs/backup.md)   | [API](docs/api.md)                   |
-| [Record with AI](docs/prompt-recording.md)  |                                        |                                      |
-| [Results and privacy](docs/analytics.md)    | [Security](SECURITY.md)                | [Brand and renaming](docs/brand.md)  |
-| [Assistant for visitors](docs/assistant.md) |                                        |                                      |
-| [Voices](docs/voices.md)                    |                                        |                                      |
-| [Webhooks](docs/webhooks.md)                |                                        |                                      |
+| For everyone                                 | For whoever runs the server            | For developers                       |
+| -------------------------------------------- | -------------------------------------- | ------------------------------------ |
+| [Making a demo](docs/guide.md)               | [Self-hosting](docs/self-hosting.md)   | [Contributing](CONTRIBUTING.md)      |
+| [Browser recorder](docs/extension.md)        | [Configuration](docs/configuration.md) | [Architecture](docs/architecture.md) |
+| [Saved web pages](docs/web-pages.md)         | [Upgrading](docs/upgrading.md)         | [Demo format](docs/demo-format.md)   |
+| [Desktop recorder](docs/desktop.md)          | [Backup and restore](docs/backup.md)   | [API](docs/api.md)                   |
+| [Record with AI](docs/prompt-recording.md)   |                                        |                                      |
+| [Results and privacy](docs/analytics.md)     | [Security](SECURITY.md)                | [Brand and renaming](docs/brand.md)  |
+| [Assistant for visitors](docs/assistant.md)  |                                        |                                      |
+| [Voices](docs/voices.md)                     |                                        |                                      |
+| [Webhooks and other tools](docs/webhooks.md) |                                        |                                      |
 
 ## Privacy
 

@@ -42,8 +42,15 @@ export function format(template: string, vars: Vars = {}): string {
 /** Returns a translator. `base` values (such as {brand}) apply to every message. */
 export function createTranslator(locale: Locale = defaultLocale, base: Vars = {}): Translate {
   const catalogue = catalogues[locale] ?? catalogues[defaultLocale];
+  // Asked for again at every redraw. Only texts that exist are kept, so it can't grow.
+  const known = new Map<string, string>();
   return (key, vars) => {
-    const template = lookup(catalogue, key) ?? lookup(catalogues[defaultLocale], key) ?? key;
+    let template = known.get(key);
+    if (template === undefined) {
+      template = lookup(catalogue, key) ?? lookup(catalogues[defaultLocale], key);
+      if (template === undefined) return format(key, { ...base, ...vars });
+      known.set(key, template);
+    }
     return format(template, { ...base, ...vars });
   };
 }

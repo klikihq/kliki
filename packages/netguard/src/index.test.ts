@@ -1,7 +1,7 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { checkUrl, guardedPost, isPublicAddress } from './index';
+import { checkUrl, guardedRequest, isPublicAddress } from './index';
 
 describe('isPublicAddress', () => {
   it('knows private, local and special addresses in every spelling', () => {
@@ -51,7 +51,7 @@ describe('checkUrl', () => {
   });
 });
 
-describe('guardedPost', () => {
+describe('guardedRequest', () => {
   let server: Server;
   let port: number;
   const hits: string[] = [];
@@ -67,7 +67,7 @@ describe('guardedPost', () => {
   });
   afterAll(() => server.close());
   const post = (url: string, more: object) =>
-    guardedPost(url, { body: '{}', headers: {}, allowPrivate: false, ...more });
+    guardedRequest(url, { body: '{}', headers: {}, allowPrivate: false, ...more });
 
   it('refuses a public name that points at a private address', async () => {
     const resolver = async () => [
@@ -90,6 +90,7 @@ describe('guardedPost', () => {
     expect(await post(`http://hook.example:${port}/hook`, open)).toEqual({
       status: 200,
       text: 'ok',
+      location: null,
     });
     expect(calls).toBe(1);
     expect((await post(`http://hook.example:${port}/redirect`, open)).status).toBe(302);

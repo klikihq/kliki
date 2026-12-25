@@ -13,15 +13,16 @@
     "test:recording": "playwright test -c recording.config.ts"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@kliki/ai": "workspace:*",
+    "@kliki/autopilot": "workspace:*",
+    "@kliki/brand": "workspace:*",
+    "@kliki/capture": "workspace:*",
+    "@kliki/sample-app": "workspace:*",
     "@playwright/test": "^1.66.1",
     "@types/chrome": "^0.1.30",
     "@types/pg": "^8.15.5",
     "dotenv": "^18.0.10",
-    "@kliki/brand": "workspace:*",
-    "pg": "^8.23.1",
-    "@kliki/ai": "workspace:*",
-    "@kliki/autopilot": "workspace:*",
-    "@kliki/sample-app": "workspace:*",
-    "@kliki/capture": "workspace:*"
+    "pg": "^8.23.1"
   }
 }

@@ -18,9 +18,7 @@ import {
   checkDemoPassword,
   createDemo,
   DemoError,
-  deleteDemo,
   getDraft,
-  listDemos,
   listVersions,
   makeVersionLive,
   publishDemo,
@@ -29,6 +27,7 @@ import {
   unpublishDemo,
   updateSharing,
 } from './demos';
+import { listDemos, trashDemo } from './organise';
 import { createWorkspace, WorkspaceError } from './workspaces';
 
 setupTempStorage();
@@ -119,7 +118,7 @@ describe('demo drafts', () => {
     await expect(publishDemo(viewer.id, demo.id)).rejects.toSatisfy(isCode('forbidden'));
     await expect(getDraft(outsider.id, demo.id)).rejects.toSatisfy(isCode('not_found'));
     await expect(readDocState(outsider.id, demo.id)).rejects.toSatisfy(isCode('not_found'));
-    await expect(deleteDemo(outsider.id, demo.id)).rejects.toSatisfy(isCode('not_found'));
+    await expect(trashDemo(outsider.id, demo.id)).rejects.toSatisfy(isCode('not_found'));
     await expect(listDemos(outsider.id, workspace.id)).rejects.toSatisfy(isCode('not_found'));
     // Another workspace cannot get links to this workspace's images, even knowing the id.
     expect(await signAssets(elsewhere.id, [image.id], 60)).toEqual([]);

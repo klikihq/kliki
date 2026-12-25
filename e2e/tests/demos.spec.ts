@@ -142,7 +142,8 @@ test('an editor builds a five-step demo with hotspots, captions and a blur', asy
   mkdirSync(authDir, { recursive: true });
   const exportPath = join(authDir, 'demo-export.html');
   const download = page.waitForEvent('download');
-  await share.getByRole('link', { name: 'Download', exact: true }).click();
+  // The second name is the one of 0.1.0, for scripts/test-upgrade.sh.
+  await share.getByRole('link', { name: /^Download( HTML file)?$/ }).click();
   await (await download).saveAs(exportPath);
 
   saveDemo({ demoId, publicId, exportPath });

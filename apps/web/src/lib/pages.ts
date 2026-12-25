@@ -110,7 +110,7 @@ export async function getPage(actorId: string, id: string) {
   const row = await pageFor(actorId, id, 'demos.edit');
   const page = readPage(row);
   const demos = await db.demo.findMany({
-    where: { workspaceId: row.workspaceId },
+    where: { workspaceId: row.workspaceId, deletedAt: null },
     orderBy: { updatedAt: 'desc' },
     select: { id: true, title: true, publishedVersionId: true },
   });
@@ -197,7 +197,7 @@ export async function publicPage(publicId: string, now = new Date()) {
         FROM jsonb_array_elements(v.content->'steps') WITH ORDINALITY AS s(step, n)
         WHERE s.step->>'assetId' IS NOT NULL ORDER BY s.n LIMIT 1) AS cover
     FROM "Demo" d JOIN "DemoVersion" v ON v.id = d."publishedVersionId"
-    WHERE d."workspaceId" = ${row.workspaceId} AND d.id = ANY(${demosOn(page)})
+    WHERE d."deletedAt" IS NULL AND d."workspaceId" = ${row.workspaceId} AND d.id = ANY(${demosOn(page)})
       AND (d."expiresAt" IS NULL OR d."expiresAt" > ${now})`;
   // A demo that asks for a password or an email shows no picture beforehand.
   const covers = await signAssets(
