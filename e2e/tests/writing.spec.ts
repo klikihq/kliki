@@ -153,12 +153,15 @@ test('a key works for the API until it is removed, and open editors see its chan
   const { context, page } = await admin(browser);
   await page.goto(workspace);
   await page.getByRole('link', { name: 'API', exact: true }).click();
-  await page.getByLabel('Name', { exact: true }).fill('Build');
-  await page.getByLabel('Create and change demos').check();
   await page.getByRole('button', { name: 'Make a key' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Make a key' });
+  await dialog.getByLabel('Name', { exact: true }).fill('Build');
+  await dialog.getByLabel('Create and change demos').check();
+  await dialog.getByRole('button', { name: 'Make a key' }).click();
   key = await page.getByLabel('Your new key').inputValue();
   expect(key).toMatch(/^kliki_/);
   await page.screenshot({ path: 'test-results/api.png', fullPage: true });
+  await page.keyboard.press('Escape');
 
   const headers = { Authorization: `Bearer ${key}` };
   const list = (await (await request.get(`${BASE}/api/v1/demos`, { headers })).json()) as {

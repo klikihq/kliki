@@ -251,7 +251,12 @@ async function download(page: Page, format: string) {
   await openTab(page, 'Download');
   await share.getByLabel('Format').selectOption({ label: format });
   const waiting = page.waitForEvent('download', { timeout: 80_000 });
-  await share.getByRole('tabpanel').getByText('Download', { exact: true }).click();
+  // What this browser makes has a button, what the server makes a link.
+  const panel = share.getByRole('tabpanel');
+  await panel
+    .getByRole('button', { name: 'Download', exact: true })
+    .or(panel.getByRole('link', { name: 'Download', exact: true }))
+    .click();
   const file = await waiting;
   const path = await file.path();
   if (process.env.SHOT) await file.saveAs(`${process.env.SHOT}/${file.suggestedFilename()}`);

@@ -41,10 +41,10 @@ test('Zanoo is connected by signing in, and alerts are set up', async ({ browser
     await section.getByRole('button', { name: 'Connect with Zanoo' }).click();
   };
   await connect();
-  await expect(section.getByText("Zanoo wasn't connected")).toBeVisible();
+  await expect(page.getByText("Zanoo wasn't connected")).toBeVisible();
   answer = {};
   await connect();
-  await expect(section.getByText('Zanoo is connected.')).toBeVisible();
+  await expect(page.getByText('Zanoo is connected.')).toBeVisible();
   await section.getByRole('button', { name: 'Send test' }).click();
   await expect(section.getByText('The test worked.')).toBeVisible();
 
@@ -68,7 +68,7 @@ test('Zanoo is connected by signing in, and alerts are set up', async ({ browser
   await section.getByRole('button', { name: 'Remove', exact: true }).click();
   await section.getByRole('button', { name: 'Yes, remove' }).click();
   await expect(section.getByText('Nothing connected yet.')).toBeVisible();
-  await expect(section.getByText('Zanoo is connected.')).toHaveCount(0);
+  await expect(page.getByText('Zanoo is connected.')).toHaveCount(0);
   expect(zanoo.state.revoked).toHaveLength(1);
   await context.close();
 });

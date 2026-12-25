@@ -358,3 +358,7 @@ body.area {
   border-radius: 12px;
   transform: translateX(-50%);
 }
+
+form button + p {
+  margin-top: 12px;
+}

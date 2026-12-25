@@ -154,7 +154,9 @@ test('changes a saved web page and links it', async ({ browser }) => {
   await pick(page, 'Reports');
   await panel.getByRole('button', { name: 'Make it a link' }).click();
   await panel.getByLabel('A click on it leads to').selectOption('step');
-  await panel.getByLabel('Step', { exact: true }).selectOption({ label: '3. The end of it' });
+  await panel
+    .getByRole('combobox', { name: 'Step', exact: true })
+    .selectOption({ label: '3. The end of it' });
 
   // One word in every step at once, in captions too, and back again with one undo.
   await page.getByRole('button', { name: 'More' }).click();

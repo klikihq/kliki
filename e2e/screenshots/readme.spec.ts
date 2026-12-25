@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import { startSampleApp } from '@kliki/sample-app';
-import { admin, loadStory, signIn } from '../tests/helpers';
+import { admin, loadStory, newDemo, signIn } from '../tests/helpers';
 
 /** The product shown in the pictures is Harbour, the made-up one in apps/sample-app. */
 
@@ -39,7 +39,7 @@ test('the editor, for the README', async ({ page, browser }) => {
   await signIn(page, admin.email, admin.password);
   await page.waitForURL(/\/w\//);
   await page.goto(`/w/${loadStory().workspaceId}`);
-  await page.getByRole('button', { name: 'New demo' }).click();
+  await newDemo(page);
   await page.getByLabel('Demo title').fill('Send your first campaign');
   const chooser = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: 'Choose screenshots' }).click();

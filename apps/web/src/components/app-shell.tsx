@@ -225,13 +225,14 @@ function AccountMenu({ user, small = false }: { user: ShellProps['user']; small?
   return (
     <Menu>
       <MenuTrigger
-        aria-label={`${t('nav.account')}: ${user.name}`}
         className={cn(
           'flex items-center gap-2.5 rounded-lg p-2 text-left hover:bg-ink/4',
           small ? 'size-11 justify-center' : 'w-full',
         )}
       >
         {letter}
+        {/* What is on the button is part of its name, so people who speak to their computer can say it. */}
+        <span className="sr-only">{`${t('nav.account')}: ${small ? user.name : ''}`}</span>
         {small ? null : (
           <>
             <span className="min-w-0 flex-1">

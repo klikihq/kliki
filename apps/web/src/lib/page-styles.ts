@@ -28,12 +28,14 @@ a{color:inherit}
 .demos span{display:block;padding:10px 0 0;overflow-wrap:anywhere}
 .demos p{margin:2px 0 0;font-size:.8125rem;color:#5b5a66}
 .widget .demos{gap:4px;grid-template-columns:1fr}
-.widget .demos li{display:grid;padding:8px;border-radius:8px}
+.widget .demos li{min-height:72px;padding:8px 8px 8px 108px;border-radius:8px}
 .widget .demos li:hover{background:#f7f7f9}
-.widget .demos a{display:grid;grid-template-columns:88px 1fr;column-gap:12px;align-items:start}
-.widget .widget .demos b{border-radius:6px}
+.widget .demos li:focus-within{outline:3px solid #2f6bff}
+.widget .demos a{outline:0}
+.widget .demos a::after{content:"";position:absolute;inset:0}
+.widget .demos b{position:absolute;left:8px;top:8px;width:88px;border-radius:6px}
+.widget .demos svg{right:4px;bottom:4px;width:20px;height:20px;padding:4px}
 .widget .demos span{padding:4px 0 0}
-.widget .demos p{grid-row:1;margin:28px 0 0 100px;align-self:end;pointer-events:none}
 .find{display:flex;gap:8px;margin-top:20px;max-width:480px}
 input[type=search]{flex:1;min-width:0;min-height:var(--tap);padding:0 12px;font:inherit;border:1px solid #8c8b96;border-radius:8px}
 button,.button{display:inline-flex;align-items:center;min-height:var(--tap);padding:0 16px;border:0;border-radius:8px;background:#17161c;color:#fff;font:inherit;font-weight:500;cursor:pointer;text-decoration:none}

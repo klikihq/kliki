@@ -130,7 +130,7 @@ test('viewers read each sentence as it is said, and that AI says it', async () =
   await openTab(page, 'Download');
   await share.getByLabel('Format').selectOption({ label: 'Video (MP4)' });
   const waiting = page.waitForEvent('download', { timeout: 80_000 });
-  await share.getByRole('tabpanel').getByText('Download', { exact: true }).click();
+  await share.getByRole('tabpanel').getByRole('button', { name: 'Download', exact: true }).click();
   const file = await waiting;
   expect(readFileSync(await file.path()).includes('AI-generated voice')).toBe(true);
   await context.close();
@@ -208,6 +208,7 @@ test('a person clones their voice, uses it and takes it back', async () => {
     .getByRole('listbox', { name: 'Steps' })
     .getByRole('option', { name: /^Step 1/ })
     .click();
+  await openTab(page, 'Sound');
   await expect(page.getByText('This audio was deleted')).toBeVisible();
   dialog = await openNarration(page);
   await expect(dialog.getByText('Audio was deleted')).toBeVisible();
