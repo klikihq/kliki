@@ -105,7 +105,8 @@ done
 echo "ok: private .env, no secrets shown, 127.0.0.1 only"
 
 title "Create the administrator, upload pictures and make a demo"
-E2E_BASE_URL="http://localhost:$port" pnpm --filter @kliki/e2e exec playwright test --no-deps setup demos.spec.ts:34
+E2E_BASE_URL="http://localhost:$port" pnpm --filter @kliki/e2e exec playwright test --no-deps setup demos.spec.ts \
+  -g 'a fresh server|builds a five-step demo'
 fingerprint > "$work/before"
 grep -q '^table User|1|' "$work/before" || die "no administrator"
 grep -q '^file ' "$work/before" || die "no pictures"
