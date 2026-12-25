@@ -27,7 +27,7 @@ const FAST_4G = {
 const saved = (page: Page) =>
   expect(page.getByRole('status').filter({ hasText: /^Saved$/ })).toBeVisible({ timeout: 90_000 });
 
-async function newDemo(page: Page, files: Buffer[]) {
+async function demoWith(page: Page, files: Buffer[]) {
   const { workspaceId } = loadStory();
   await page.goto(`/w/${workspaceId}`);
   await newDemo(page);
@@ -63,10 +63,10 @@ test('a published demo shows its first step in time on fast 4G', async ({ browse
     await page.goto(`/w/${loadStory().workspaceId}/${place}`);
     shots.push(await page.screenshot());
   }
-  await newDemo(page, shots);
+  await demoWith(page, shots);
   await page.getByRole('button', { name: 'Publish', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Publish', exact: true }).click();
-  const link = page.getByRole('dialog').getByLabel('Link', { exact: true });
+  const link = page.getByRole('dialog').getByRole('textbox', { name: 'Link', exact: true });
   await expect(link).toHaveValue(/\/d\//);
   const url = await link.inputValue();
 
@@ -115,7 +115,7 @@ test('the editor keeps up with 100 steps and five people', async ({ browser }) =
   test.setTimeout(400_000);
   const { context, page } = await ada(browser);
   const { workspaceId } = loadStory();
-  await newDemo(page, await Promise.all(Array.from({ length: 99 }, (_, i) => makeScreenshot(i))));
+  await demoWith(page, await Promise.all(Array.from({ length: 99 }, (_, i) => makeScreenshot(i))));
   const others: { context: typeof context; page: Page }[] = [];
   for (const name of ['Ed', 'Flo', 'Gus', 'Hal'])
     others.push(

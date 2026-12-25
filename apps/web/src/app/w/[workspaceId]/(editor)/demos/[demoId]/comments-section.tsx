@@ -82,7 +82,7 @@ export function CommentsSection({
             <li
               key={c.id}
               className={cn(
-                'rounded-xl border border-line p-3 text-sm',
+                'rounded-lg border border-line p-3 text-sm',
                 c.resolved && 'bg-surface',
               )}
             >

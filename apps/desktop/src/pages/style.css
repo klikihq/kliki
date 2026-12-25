@@ -16,11 +16,19 @@ body {
 h1 {
   flex: 1;
   margin: 0;
-  font-size: 22px;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 26px;
+}
+header img {
+  width: 28px;
+  height: 28px;
 }
 h2 {
-  margin: 20px 0 8px;
+  margin: 24px 0 8px;
   font-size: 16px;
+  font-weight: 600;
+  line-height: 24px;
 }
 p {
   margin: 0 0 12px;
@@ -38,6 +46,7 @@ footer {
 footer {
   padding-top: 12px;
   margin-top: 24px;
+  font-size: 13px;
   border-top: 1px solid #e4e4e9;
 }
 .home {
@@ -78,7 +87,7 @@ select,
 textarea {
   display: block;
   width: 100%;
-  min-height: 40px;
+  min-height: 36px;
   padding: 8px 10px;
   margin-top: 4px;
   font: inherit;
@@ -86,10 +95,10 @@ textarea {
   color: inherit;
   background: #fff;
   border: 1px solid #8b8a96;
-  border-radius: 9px;
+  border-radius: 8px;
 }
 button {
-  min-height: 40px;
+  min-height: 36px;
   padding: 0 14px;
   font: inherit;
   font-weight: 500;
@@ -97,7 +106,7 @@ button {
   cursor: pointer;
   background: #fff;
   border: 1px solid #c9c9d2;
-  border-radius: 9px;
+  border-radius: 8px;
 }
 button.main,
 button[aria-pressed='true'] {
@@ -105,10 +114,46 @@ button[aria-pressed='true'] {
   background: #17161c;
   border-color: #17161c;
 }
-button.big {
-  min-height: 48px;
-  padding: 0 24px;
-  font-size: 16px;
+button:hover:not(:disabled) {
+  background: #f7f7f9;
+}
+button.main:hover:not(:disabled),
+button[aria-pressed='true']:hover:not(:disabled) {
+  background: #33313c;
+}
+button.record {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 44px;
+  margin-bottom: 12px;
+  background: #ff5a1f;
+  border-color: #ff5a1f;
+}
+button.record:hover:not(:disabled) {
+  background: #ff7747;
+}
+button.record::before {
+  width: 8px;
+  height: 8px;
+  content: '';
+  background: #17161c;
+  border-radius: 50%;
+}
+label.choice {
+  align-items: center;
+  padding: 12px 14px;
+  margin: 8px 0;
+  font-weight: 500;
+  cursor: pointer;
+  border: 1px solid #c9c9d2;
+  border-radius: 12px;
+}
+label.choice:has(:checked) {
+  border-color: #17161c;
+  box-shadow: 0 0 0 1px #17161c;
 }
 button.end {
   margin-left: auto;
@@ -146,7 +191,7 @@ button:disabled {
 }
 progress {
   width: 100%;
-  height: 10px;
+  height: 8px;
   accent-color: #ff5a1f;
 }
 .monitors {
@@ -156,11 +201,12 @@ progress {
 }
 .monitor {
   padding: 10px;
-  border: 2px solid #e4e4e9;
+  border: 1px solid #c9c9d2;
   border-radius: 12px;
 }
 .monitor.on {
   border-color: #17161c;
+  box-shadow: 0 0 0 1px #17161c;
 }
 .shot {
   position: relative;
@@ -277,7 +323,7 @@ video {
   flex: none;
   width: 10px;
   height: 10px;
-  background: #d92d20;
+  background: #ff5a1f;
   border-radius: 50%;
 }
 .dot.off {

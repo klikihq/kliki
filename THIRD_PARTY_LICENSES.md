@@ -8,7 +8,7 @@ Every package below was checked against a list of licences that can be combined 
 Native packages built for one kind of computer are listed once, as `<platform>`.
 fsevents is only installed on macOS.
 
-## Used by the running app (413)
+## Used by the running app (415)
 
 | Package | Version | Licence | Source |
 | --- | --- | --- | --- |
@@ -279,6 +279,7 @@ fsevents is only installed on macOS.
 | foreground-child | 3.3.1 | ISC | <https://github.com/tapjs/foreground-child#readme> |
 | fs-extra | 10.1.0 | MIT | <https://github.com/jprichardson/node-fs-extra> |
 | fsevents | 2.3.3 | MIT | <https://github.com/fsevents/fsevents> |
+| geist | 1.7.0 | OFL-1.1 | <https://vercel.com/font> |
 | generate-function | 2.3.1 | MIT | <https://github.com/mafintosh/generate-function> |
 | gensync | 1.0.0-beta.2 | MIT | <https://github.com/loganfsmyth/gensync> |
 | get-nonce | 1.0.1 | MIT | <https://github.com/theKashey/get-nonce> |
@@ -317,6 +318,7 @@ fsevents is only installed on macOS.
 | long | 5.3.2 | Apache-2.0 | <https://github.com/dcodeIO/long.js#readme> |
 | lru-cache | 5.1.1 | ISC | <https://github.com/isaacs/node-lru-cache#readme> |
 | lru.min | 1.1.5 | MIT | <https://github.com/wellwelwel/lru.min#readme> |
+| lucide-react | 1.90.0 | ISC | <https://lucide.dev> |
 | luxon | 3.7.2 | MIT | <https://github.com/moment/luxon#readme> |
 | magic-string | 1.5.2 | MIT | <https://github.com/made-in-common/magic-string#readme> |
 | magicast | 0.5.5 | MIT | <https://github.com/unjs/magicast#readme> |

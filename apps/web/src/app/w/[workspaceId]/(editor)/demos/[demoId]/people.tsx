@@ -26,7 +26,7 @@ function Badge({ other, small }: { other: Other; small?: boolean }) {
       aria-hidden="true"
       className={cn(
         'flex shrink-0 items-center justify-center rounded-full font-semibold text-white',
-        small ? 'size-4 text-[8px]' : 'size-8 text-xs',
+        small ? 'size-4 text-[8px]' : 'size-7 text-[11px]',
       )}
       style={{ background: other.user.color }}
     >
@@ -64,7 +64,7 @@ export function People({
           aria-hidden="true"
           className={cn('size-2 rounded-full', status === 'online' ? 'bg-[#16a34a]' : 'bg-muted')}
         />
-        <span className="max-sm:sr-only">{t(statusText[status])}</span>
+        <span className="sr-only">{t(statusText[status])}</span>
       </span>
       {shown.length ? (
         <ul aria-label={t('live.people')} className="flex gap-1">

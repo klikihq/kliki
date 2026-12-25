@@ -81,7 +81,7 @@ export function DownloadSection(props: Props) {
 
   const whole = !made.has(format);
   return (
-    <section className="flex flex-col gap-3 border-t border-line pt-4">
+    <section className="flex flex-col gap-3">
       <h3 className="font-semibold">{t('share.downloadTitle')}</h3>
       <Field label={t('exports.as')} hint={t(`exports.about.${format}`)}>
         {(p) => (

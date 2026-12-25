@@ -22,7 +22,19 @@ async function show(error?: string) {
   const status = await ask<Status | null>({ t: 'status' });
   const account = await getAccount();
   app.replaceChildren(
-    h('h1', {}, t('extension.title')),
+    h(
+      'header',
+      {},
+      h('img', { src: '/icons/48.png', alt: '' }),
+      h('h1', {}, t('extension.title')),
+      status
+        ? h(
+            'span',
+            { className: status.paused ? 'badge off' : 'badge' },
+            t(status.paused ? 'extension.paused' : 'extension.recording'),
+          )
+        : null,
+    ),
     ...(error ? [h('p', { className: 'error', role: 'alert' }, error)] : []),
     ...(status
       ? await recordingView(status)
@@ -84,7 +96,7 @@ async function connectView() {
         },
       },
       h('label', {}, t('extension.server'), input),
-      h('button', { className: 'main', type: 'submit' }, t('extension.connect')),
+      h('button', { className: 'main wide', type: 'submit' }, t('extension.connect')),
     ),
   ];
 }
@@ -140,7 +152,7 @@ async function startView(account: Account) {
   const begin = h(
     'button',
     {
-      className: 'main',
+      className: 'record',
       onclick: () => {
         const options: Options = {
           contacts: contacts.input.checked,
@@ -168,9 +180,14 @@ async function startView(account: Account) {
     h('label', {}, t('extension.workspace'), workspace),
     contacts.label,
     typed.label,
-    follow.label,
-    pages.label,
-    h('p', { className: 'muted' }, t('extension.pagesNote')),
+    h(
+      'details',
+      { open: !!(saved?.follow || saved?.pages) },
+      h('summary', {}, t('extension.moreOptions')),
+      follow.label,
+      pages.label,
+      h('p', { className: 'muted' }, t('extension.pagesNote')),
+    ),
     h('p', { className: 'muted' }, t('extension.fieldsNote')),
     begin,
     footer(account, me.name),
@@ -193,32 +210,28 @@ function footer(account: Account, name: string | null) {
 async function recordingView(status: Status) {
   const tabId = await currentTab();
   const here = tabId !== undefined && status.tabs.includes(tabId) && !status.blocked;
-  const act = (action: ControlAction, label: string, main = false, close = false) =>
+  const act = (action: ControlAction, label: string, className = '', close = false) =>
     h(
       'button',
       {
-        className: main ? 'main' : '',
+        className,
         onclick: () => void run(() => ask({ t: 'control', action }), close),
       },
       label,
     );
   return [
-    h(
-      'p',
-      { role: 'status' },
-      `${t(status.paused ? 'extension.paused' : 'extension.recording')} · ${t('extension.count', { count: status.count })}`,
-    ),
+    h('p', { className: 'count', role: 'status' }, t('extension.count', { count: status.count })),
     ...(here
       ? []
       : [
           h('p', {}, t('extension.newSite')),
           h(
             'div',
-            { className: 'row' },
+            {},
             h(
               'button',
               {
-                className: 'main',
+                className: 'main wide',
                 onclick: () =>
                   void run(async () => {
                     if (tabId === undefined) throw new Error('blocked_page');
@@ -233,12 +246,12 @@ async function recordingView(status: Status) {
         ]),
     h(
       'div',
-      { className: 'row' },
+      { className: 'pair' },
       status.paused ? act('resume', t('extension.resume')) : act('pause', t('extension.pause')),
       act('undo', t('extension.undo')),
-      act('finish', t('extension.finish'), here, true),
     ),
-    act('cancel', t('extension.cancelConfirm')),
+    act('finish', t('extension.finish'), here ? 'main wide' : 'wide', true),
+    act('cancel', t('extension.cancelConfirm'), 'danger wide'),
   ];
 }
 

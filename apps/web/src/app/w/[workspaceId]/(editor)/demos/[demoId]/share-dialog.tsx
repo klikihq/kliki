@@ -11,6 +11,11 @@ import {
   Field,
   Input,
   Select,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+  Textarea,
 } from '@kliki/ui';
 import Link from 'next/link';
 import { useActionState, useState } from 'react';
@@ -70,6 +75,12 @@ export function ShareDialog(props: Props) {
   const [message, setMessage] = useState<MessageKey | null>(null);
   const [confirmUnpublish, setConfirmUnpublish] = useState(false);
   const link = `${props.appUrl}/d/${props.publicId}`;
+  const [tab, setTab] = useState('link');
+  const live = props.canPublish && published;
+  const tabs = live
+    ? (['link', 'embed', 'tracked', 'download'] as const)
+    : (['link', 'download'] as const);
+  const shown = tabs.some((name) => name === tab) ? tab : 'link';
 
   async function publish() {
     setBusy('publish');
@@ -114,7 +125,12 @@ export function ShareDialog(props: Props) {
 
   return (
     <Dialog open={props.open} onOpenChange={props.onOpenChange}>
-      <DialogContent title={t('share.title')} closeLabel={t('common.close')} size="lg">
+      <DialogContent
+        title={t('share.title')}
+        description={props.title || t('editor.untitled')}
+        closeLabel={t('common.close')}
+        size="lg"
+      >
         <div className="flex flex-col gap-6">
           {error ? <Alert tone="error">{t(error)}</Alert> : null}
           {message ? <Alert tone="success">{t(message)}</Alert> : null}
@@ -127,88 +143,118 @@ export function ShareDialog(props: Props) {
               </Button>
             </Alert>
           ) : null}
-          {!props.canPublish ? (
-            <p className="text-muted">{t('share.noPermission')}</p>
-          ) : !published ? (
-            <section className="flex flex-col items-start gap-3">
-              <p>{t('share.notPublished')}</p>
-              <Button onClick={publish} disabled={busy !== null}>
-                {busy === 'publish' ? t('common.working') : t('share.publish')}
-              </Button>
-            </section>
-          ) : (
-            <section className="flex flex-col gap-3">
-              <CopyField label={t('share.link')} value={link} />
-              <div className="flex flex-wrap items-center gap-3 text-sm">
-                <span className="text-muted">{t('share.live', { n: liveVersion ?? 0 })}</span>
-                {props.changed ? <span className="font-medium">{t('share.changed')}</span> : null}
-                <span className="ml-auto flex gap-2">
-                  <a
-                    href={link}
-                    target="_blank"
-                    rel="noopener"
-                    className={buttonVariants({ variant: 'secondary', size: 'sm' })}
-                  >
-                    {t('share.open')}
-                  </a>
-                  <Button size="sm" onClick={publish} disabled={busy !== null || !props.changed}>
-                    {busy === 'publish' ? t('common.working') : t('share.update')}
+          <Tabs value={shown} onValueChange={setTab} className="flex flex-col gap-5">
+            <TabsList aria-label={t('share.shareTabs')} className="self-start max-sm:self-stretch">
+              {tabs.map((name) => (
+                <TabsTrigger key={name} value={name}>
+                  {t(`share.tabs.${name}`)}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+            <TabsContent value="link" className="flex flex-col gap-6">
+              {!props.canPublish ? (
+                <p className="text-muted">{t('share.noPermission')}</p>
+              ) : !published ? (
+                <section className="flex flex-col items-start gap-3">
+                  <p>{t('share.notPublished')}</p>
+                  <Button onClick={publish} disabled={busy !== null}>
+                    {busy === 'publish' ? t('common.working') : t('share.publish')}
                   </Button>
-                </span>
-              </div>
-            </section>
-          )}
-
-          {props.canPublish && published ? (
-            <>
-              <SharingForm demoId={props.demoId} sharing={props.sharing} />
-              <TrackedLinks
-                demoId={props.demoId}
-                link={link}
-                variables={props.variables}
-                canDeletePeople={props.canDeletePeople}
-              />
-              <EmbedCodes
-                appUrl={props.appUrl}
-                publicId={props.publicId}
-                title={props.title}
-                domains={props.embedDomains}
-                manageHref={
-                  props.canManageEmbed ? `/w/${props.workspaceId}/settings/embedding` : null
-                }
-              />
-            </>
-          ) : null}
-
-          <DownloadSection
-            demoId={props.demoId}
-            title={props.title}
-            flush={props.flush}
-            hasForms={props.hasForms}
-            leadsToDemos={props.leadsToDemos}
-            languages={props.languages}
-          />
-
-          {props.canPublish && published ? (
-            <section className="flex flex-col items-start gap-2 border-t border-line pt-4">
-              <h3 className="font-semibold">{t('share.unpublishTitle')}</h3>
-              <p className="text-sm text-muted">{t('share.unpublishBody')}</p>
-              {confirmUnpublish ? (
-                <div className="flex gap-2">
-                  <Button variant="danger" size="sm" onClick={unpublish} disabled={busy !== null}>
-                    {busy === 'unpublish' ? t('common.working') : t('share.unpublishConfirm')}
-                  </Button>
-                  <Button variant="secondary" size="sm" onClick={() => setConfirmUnpublish(false)}>
-                    {t('common.cancel')}
-                  </Button>
-                </div>
+                </section>
               ) : (
-                <Button variant="secondary" size="sm" onClick={() => setConfirmUnpublish(true)}>
-                  {t('share.unpublish')}
-                </Button>
+                <section className="flex flex-col gap-3">
+                  <CopyField label={t('share.link')} value={link} />
+                  <div className="flex flex-wrap items-center gap-3 text-sm">
+                    <span className="text-muted">{t('share.live', { n: liveVersion ?? 0 })}</span>
+                    {props.changed ? (
+                      <span className="font-medium">{t('share.changed')}</span>
+                    ) : null}
+                    <span className="ml-auto flex gap-2">
+                      <a
+                        href={link}
+                        target="_blank"
+                        rel="noopener"
+                        className={buttonVariants({ variant: 'secondary', size: 'sm' })}
+                      >
+                        {t('share.open')}
+                      </a>
+                      <Button
+                        size="sm"
+                        onClick={publish}
+                        disabled={busy !== null || !props.changed}
+                      >
+                        {busy === 'publish' ? t('common.working') : t('share.update')}
+                      </Button>
+                    </span>
+                  </div>
+                </section>
               )}
-            </section>
-          ) : null}
+
+              {live ? <SharingForm demoId={props.demoId} sharing={props.sharing} /> : null}
+              {live ? (
+                <section className="flex flex-col items-start gap-2 border-t border-line pt-4">
+                  <h3 className="font-semibold">{t('share.unpublishTitle')}</h3>
+                  <p className="text-sm text-muted">{t('share.unpublishBody')}</p>
+                  {confirmUnpublish ? (
+                    <div className="flex gap-2">
+                      <Button
+                        variant="danger"
+                        size="sm"
+                        onClick={unpublish}
+                        disabled={busy !== null}
+                      >
+                        {busy === 'unpublish' ? t('common.working') : t('share.unpublishConfirm')}
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => setConfirmUnpublish(false)}
+                      >
+                        {t('common.cancel')}
+                      </Button>
+                    </div>
+                  ) : (
+                    <Button variant="secondary" size="sm" onClick={() => setConfirmUnpublish(true)}>
+                      {t('share.unpublish')}
+                    </Button>
+                  )}
+                </section>
+              ) : null}
+            </TabsContent>
+            {live ? (
+              <>
+                <TabsContent value="embed">
+                  <EmbedCodes
+                    appUrl={props.appUrl}
+                    publicId={props.publicId}
+                    title={props.title}
+                    domains={props.embedDomains}
+                    manageHref={
+                      props.canManageEmbed ? `/w/${props.workspaceId}/settings/embedding` : null
+                    }
+                  />
+                </TabsContent>
+                <TabsContent value="tracked">
+                  <TrackedLinks
+                    demoId={props.demoId}
+                    link={link}
+                    variables={props.variables}
+                    canDeletePeople={props.canDeletePeople}
+                  />
+                </TabsContent>
+              </>
+            ) : null}
+            <TabsContent value="download">
+              <DownloadSection
+                demoId={props.demoId}
+                title={props.title}
+                flush={props.flush}
+                hasForms={props.hasForms}
+                leadsToDemos={props.leadsToDemos}
+                languages={props.languages}
+              />
+            </TabsContent>
+          </Tabs>
         </div>
       </DialogContent>
     </Dialog>
@@ -232,8 +278,8 @@ function SharingForm({ demoId, sharing }: { demoId: string; sharing: Sharing }) 
   const expiresAt = date ? new Date(`${date}T23:59:59`).toISOString() : '';
 
   return (
-    <details className="rounded-xl border border-line" open={!!state.fields || undefined}>
-      <summary className="cursor-pointer px-4 py-3 font-semibold">{t('share.settings')}</summary>
+    <section className="border-t border-line pt-5">
+      <h3 className="mb-4 font-semibold">{t('share.settings')}</h3>
       <form
         action={action}
         onSubmit={(e) => {
@@ -241,7 +287,7 @@ function SharingForm({ demoId, sharing }: { demoId: string; sharing: Sharing }) 
           if (form.get('removePassword') === 'on') setHasPassword(false);
           else if (String(form.get('password') ?? '').length >= 4) setHasPassword(true);
         }}
-        className="flex flex-col gap-4 border-t border-line px-4 py-4"
+        className="flex flex-col gap-4"
       >
         <input type="hidden" name="demoId" value={demoId} />
         <input type="hidden" name="expiresAt" value={expiresAt} />
@@ -294,12 +340,11 @@ function SharingForm({ demoId, sharing }: { demoId: string; sharing: Sharing }) 
             error={error('allowedEmails')}
           >
             {(p) => (
-              <textarea
+              <Textarea
                 {...p}
                 name="allowedEmails"
                 rows={3}
                 defaultValue={state.values?.['allowedEmails'] ?? sharing.allowedEmails.join('\n')}
-                className="w-full rounded-lg border border-line bg-paper px-3 py-2 text-base sm:text-sm"
               />
             )}
           </Field>
@@ -312,7 +357,7 @@ function SharingForm({ demoId, sharing }: { demoId: string; sharing: Sharing }) 
           <SubmitButton size="sm">{t('share.saveSettings')}</SubmitButton>
         </div>
       </form>
-    </details>
+    </section>
   );
 }
 
@@ -365,7 +410,7 @@ function EmbedCodes({
   };
 
   return (
-    <section className="flex flex-col gap-3 border-t border-line pt-4">
+    <section className="flex flex-col gap-3">
       <h3 className="font-semibold">{t('embed.title')}</h3>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label={t('embed.kind')}>

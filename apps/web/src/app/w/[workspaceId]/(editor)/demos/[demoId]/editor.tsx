@@ -18,29 +18,36 @@ import { DEMO_LIMITS, flowProblems, Step, waysOn, type HotspotStyle } from '@kli
 import {
   Alert,
   ArrowLeftIcon,
-  CheckIcon,
   Button,
   buttonVariants,
+  CheckListIcon,
+  cn,
   Dialog,
   DialogContent,
+  EmptyState,
   HistoryIcon,
+  ImageIcon,
   KeyboardIcon,
   LanguageIcon,
   MapIcon,
   Menu,
   MenuContent,
   MenuItem,
+  MenuLabel,
   MenuSeparator,
   MenuTrigger,
   MoreIcon,
   PlayIcon,
   RecordIcon,
   RedoIcon,
-  SearchIcon,
+  ReplaceIcon,
+  ResultsIcon,
   SoundIcon,
   SparkIcon,
   TrashIcon,
   UndoIcon,
+  UploadIcon,
+  VideoIcon,
 } from '@kliki/ui';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -54,7 +61,7 @@ import { Canvas, CANVAS_SIZES, type Area } from './canvas';
 import { ChapterCanvas } from './chapter';
 import { useComments } from './comments-section';
 import type { LinkableDemo } from './flow-section';
-import { Inspector } from './inspector';
+import { Inspector, type InspectorTab } from './inspector';
 import { useLive } from './live';
 import { PageCanvas } from './page-canvas';
 import { People, useFollow } from './people';
@@ -98,6 +105,8 @@ export type EditorProps = {
   ai: AiInfo | null;
   canManageAi: boolean;
   canManageSpeech: boolean;
+  /** Asked for with "New demo": opens the video window. */
+  startWithVideo: boolean;
 };
 
 export type Notice = { tone: 'error' | 'success' | 'info'; key: MessageKey; vars?: Vars } | null;
@@ -137,6 +146,7 @@ export function Editor(props: EditorProps) {
 
   const [focusState, setFocus] = useState<string | 'end' | null>(() => steps[0]?.id ?? null);
   const [selectedState, setSelected] = useState<string[]>(() => (steps[0] ? [steps[0].id] : []));
+  const [tab, setTab] = useState<InspectorTab>('step');
   const [blurAreas, setBlurAreas] = useState<Area[] | null>(null);
   const [uploading, setUploading] = useState<{ done: number; total: number } | null>(null);
   const [notice, setNotice] = useState<Notice>(null);
@@ -157,7 +167,7 @@ export function Editor(props: EditorProps) {
     | 'narration'
     | 'check'
     | null
-  >(null);
+  >(props.startWithVideo ? 'film' : null);
   const [writing, setWriting] = useState<{ task: WritingTask; lang?: string }>({
     task: 'captions',
   });
@@ -523,7 +533,7 @@ export function Editor(props: EditorProps) {
 
   return (
     <div className="flex h-dvh flex-col bg-paper">
-      <header className="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2">
+      <header className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-line px-3 py-2">
         <Link
           href={`/w/${props.workspaceId}`}
           className={buttonVariants({ variant: 'ghost', size: 'sm', className: 'px-2' })}
@@ -538,7 +548,6 @@ export function Editor(props: EditorProps) {
           onRetry={() => void demo.saver.flush()}
         />
         <div className="ml-auto flex flex-wrap items-center gap-1">
-          <People live={live} following={following} onFollow={setFollowing} />
           <Button
             variant="ghost"
             size="sm"
@@ -561,15 +570,23 @@ export function Editor(props: EditorProps) {
           >
             <RedoIcon />
           </Button>
+          <People live={live} following={following} onFollow={setFollowing} />
           <Link
             href={`/w/${props.workspaceId}/demos/${props.demoId}/results`}
-            className={buttonVariants({ variant: 'ghost', size: 'sm' })}
+            className={buttonVariants({ variant: 'ghost', size: 'icon' })}
+            aria-label={t('editor.results')}
+            title={t('editor.results')}
           >
-            {t('editor.results')}
+            <ResultsIcon />
           </Link>
-          <Button variant="ghost" size="sm" onClick={() => setDialog('versions')}>
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => setDialog('versions')}
+            aria-label={t('editor.versions')}
+            title={t('editor.versions')}
+          >
             <HistoryIcon />
-            <span className="hidden md:inline">{t('editor.versions')}</span>
           </Button>
           <a
             href={previewHref}
@@ -579,7 +596,7 @@ export function Editor(props: EditorProps) {
             className={buttonVariants({ variant: 'secondary', size: 'sm' })}
           >
             <PlayIcon />
-            <span className="hidden sm:inline">{t('editor.preview')}</span>
+            <span className="max-sm:sr-only">{t('editor.preview')}</span>
           </a>
           <Button size="sm" onClick={() => setDialog('share')}>
             {props.sharing.published ? t('editor.share') : t('editor.publish')}
@@ -592,6 +609,7 @@ export function Editor(props: EditorProps) {
               <MoreIcon />
             </MenuTrigger>
             <MenuContent align="end">
+              <MenuLabel>{t('editor.wholeDemo')}</MenuLabel>
               <MenuItem
                 onSelect={() => {
                   setWriting({ task: 'captions' });
@@ -606,7 +624,7 @@ export function Editor(props: EditorProps) {
                 {t('narration.title')}
               </MenuItem>
               <MenuItem onSelect={() => setDialog('check')}>
-                <CheckIcon />
+                <CheckListIcon />
                 {t('check.title')}
               </MenuItem>
               <MenuItem onSelect={() => setDialog('map')}>
@@ -618,7 +636,7 @@ export function Editor(props: EditorProps) {
                 {t('translate.title')}
               </MenuItem>
               <MenuItem onSelect={() => setDialog('replace')}>
-                <SearchIcon />
+                <ReplaceIcon />
                 {t('replace.title')}
               </MenuItem>
               <MenuItem onSelect={() => setDialog('shortcuts')}>
@@ -673,7 +691,7 @@ export function Editor(props: EditorProps) {
 
         <main
           id="main"
-          className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-auto bg-surface"
+          className="relative flex min-h-0 min-w-0 flex-col overflow-auto bg-[#eeeef1] max-md:order-first max-md:max-h-[45dvh] max-md:shrink-0 md:flex-1"
         >
           {lost ? (
             <div className="sticky top-0 z-10 p-3">
@@ -752,6 +770,9 @@ export function Editor(props: EditorProps) {
               blurAreas={blurAreas}
               onBlurAreas={setBlurAreas}
               live={live}
+              demoId={props.demoId}
+              onImage={addImage}
+              onNotice={setNotice}
             />
           ) : focus === 'end' ? (
             <EndPreview message={demo.endMessage} button={demo.endButton} />
@@ -762,6 +783,8 @@ export function Editor(props: EditorProps) {
 
         <Inspector
           doc={doc}
+          tab={tab}
+          onTab={setTab}
           onSpeak={() => setDialog('narration')}
           step={focusStep}
           isEnd={focus === 'end'}
@@ -832,7 +855,10 @@ export function Editor(props: EditorProps) {
         steps={steps}
         problems={problems}
         demos={props.linkable}
-        onSelect={select}
+        onSelect={(place) => {
+          setTab('flow');
+          select(place);
+        }}
       />
       <TranslateDialog
         open={dialog === 'translate'}
@@ -871,8 +897,9 @@ export function Editor(props: EditorProps) {
         onOpenChange={(open) => setDialog(open ? 'check' : null)}
         doc={doc}
         workspaceId={props.workspaceId}
-        onOpenStep={(place) => {
+        onOpenStep={(place, code) => {
           setDialog(null);
+          setTab(code === 'path' ? 'flow' : code === 'no_words' ? 'sound' : 'step');
           select(place);
         }}
       />
@@ -912,7 +939,7 @@ function TitleField({ value, text }: { value: string; text: () => Y.Text }) {
       maxLength={DEMO_LIMITS.title}
       placeholder={t('editor.untitled')}
       aria-label={t('editor.titleLabel')}
-      className="h-9 min-w-0 flex-1 rounded-lg border border-transparent bg-transparent px-2 text-base font-semibold hover:border-line focus:border-line sm:max-w-sm"
+      className="h-9 min-w-0 flex-1 rounded-lg border border-transparent bg-transparent px-2 text-[15px] font-semibold hover:border-line focus:border-line sm:max-w-sm"
     />
   );
 }
@@ -938,7 +965,12 @@ function SaveIndicator({
   const bad = status === 'error' || status === 'offline' || status === 'signedOut';
   return (
     <div className="flex items-center gap-2 text-sm" role="status" aria-live="polite">
-      <span className={bad ? 'text-danger' : 'text-muted'}>
+      <span
+        className={cn(
+          'rounded-md px-2 py-0.5 text-xs font-medium',
+          bad ? 'bg-danger/10 text-danger-ink' : 'bg-ink/7 text-ink',
+        )}
+      >
         {t(label[status] ?? 'editor.saved')}
         {status === 'error' && error ? `: ${t(error)}` : ''}
       </span>
@@ -969,7 +1001,10 @@ function EmptyCanvas({
   const [over, setOver] = useState(false);
   return (
     <div
-      className={`m-4 flex flex-1 flex-col items-center justify-center rounded-2xl border-2 border-dashed p-8 text-center sm:m-8 ${over ? 'border-ink bg-paper' : 'border-line'}`}
+      className={cn(
+        'm-4 flex flex-1 flex-col items-center justify-center rounded-xl sm:m-8',
+        over && 'outline-2 outline-offset-4 outline-ink outline-dashed',
+      )}
       onDragOver={(e) => {
         if (e.dataTransfer.types.includes('Files')) {
           e.preventDefault();
@@ -983,8 +1018,6 @@ function EmptyCanvas({
         onFiles(imageFiles(e.dataTransfer.files));
       }}
     >
-      <h2 className="text-xl font-semibold">{t('editor.emptyTitle')}</h2>
-      <p className="mt-2 max-w-md text-muted">{t('editor.emptyBody')}</p>
       <input
         ref={input}
         type="file"
@@ -999,12 +1032,25 @@ function EmptyCanvas({
           onFiles(files);
         }}
       />
-      <Button className="mt-6" onClick={() => input.current?.click()} disabled={!!uploading}>
-        {uploading ? t('editor.uploading', uploading) : t('editor.chooseScreenshots')}
-      </Button>
-      <Button variant="secondary" className="mt-3" onClick={onFilm}>
-        {t('film.add')}
-      </Button>
+      <EmptyState
+        icon={<ImageIcon />}
+        title={t('editor.emptyTitle')}
+        className="w-full max-w-3xl"
+        actions={
+          <>
+            <Button onClick={() => input.current?.click()} disabled={!!uploading}>
+              <UploadIcon />
+              {uploading ? t('editor.uploading', uploading) : t('editor.chooseScreenshots')}
+            </Button>
+            <Button variant="secondary" onClick={onFilm}>
+              <VideoIcon />
+              {t('film.add')}
+            </Button>
+          </>
+        }
+      >
+        {t('editor.emptyBody')}
+      </EmptyState>
     </div>
   );
 }
@@ -1019,7 +1065,7 @@ export function EndPreview({
   const t = useT();
   return (
     <div className="m-4 flex flex-1 items-center justify-center sm:m-8">
-      <div className="w-full max-w-lg rounded-2xl border border-line bg-paper p-8 text-center">
+      <div className="w-full max-w-3xl rounded-xl border border-line bg-paper px-8 py-16 text-center shadow-lg">
         <p className="text-sm font-medium text-muted">{t('editor.endScreen')}</p>
         <h2 className="mt-3 text-2xl font-semibold">{t('player.endTitle')}</h2>
         {message ? <p className="mt-3 whitespace-pre-wrap text-muted">{message}</p> : null}

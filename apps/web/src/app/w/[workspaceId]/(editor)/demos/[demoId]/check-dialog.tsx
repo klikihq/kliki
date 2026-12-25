@@ -14,7 +14,7 @@ export function CheckDialog(props: {
   onOpenChange: (open: boolean) => void;
   doc: Y.Doc;
   workspaceId: string;
-  onOpenStep: (place: string) => void;
+  onOpenStep: (place: string, code: string) => void;
 }) {
   const t = useT();
   return (
@@ -37,7 +37,7 @@ function Findings({
 }: {
   doc: Y.Doc;
   workspaceId: string;
-  onOpenStep: (place: string) => void;
+  onOpenStep: (place: string, code: string) => void;
 }) {
   const t = useT();
   const [result, setResult] = useState<{ findings: Finding[]; unread: boolean } | null>(null);
@@ -92,7 +92,7 @@ function Findings({
                   {t(`check.codes.${f.code}`, { detail: f.detail ?? '' })}
                 </span>
                 {f.place === 'demo' ? null : (
-                  <Button size="sm" variant="secondary" onClick={() => onOpenStep(f.place)}>
+                  <Button size="sm" variant="secondary" onClick={() => onOpenStep(f.place, f.code)}>
                     {n ? t('flow.stepN', { n }) : t('editor.endScreen')}
                   </Button>
                 )}

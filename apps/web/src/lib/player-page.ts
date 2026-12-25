@@ -1,5 +1,5 @@
 import 'server-only';
-import { brand } from '@kliki/brand';
+import { brand, wordmarkSvg } from '@kliki/brand';
 import { PLAYER_DATA_ID, PLAYER_ROOT_ID, type PlayerData } from '@kliki/player';
 import { pageHash, playerHash } from '@kliki/player/bundle';
 import { jsonForScript } from '@kliki/schema';
@@ -70,6 +70,13 @@ ${body}
 </html>`;
 }
 
+/** Below what visitors open directly. Never inside other people's sites. */
+export function madeWith(): string {
+  const [before = '', after = ''] = getT()('publicDemo.madeWith', { brand: '|' }).split('|');
+  const mark = wordmarkSvg({ ink: brand.colors.ink, accent: brand.colors.accent });
+  return `<p class="kp-made"><a href="${brand.source}" target="_blank" rel="noopener">${escapeHtml(before.trim())} ${mark} ${escapeHtml(after.trim())}</a></p>`;
+}
+
 /** A page that plays a demo. */
 export function playerPage(data: PlayerData, meta: PageMeta, banner?: string): string {
   const t = getT();
@@ -89,22 +96,30 @@ export function playerPage(data: PlayerData, meta: PageMeta, banner?: string): s
   ]
     .filter(Boolean)
     .join('\n');
+  const page = data.mode === 'page';
   const body = [
     banner ? `<p class="kp-banner" role="status">${escapeHtml(banner)}</p>` : '',
+    page
+      ? `<header class="kp-top">${data.theme.logo ? `<img src="${escapeHtml(data.theme.logo.src)}" alt="">` : ''}<h1>${escapeHtml(title)}</h1><a data-kp-offer hidden></a></header>`
+      : '',
     `<main class="kp-main kp-main--${data.mode}">`,
     `<div id="${PLAYER_ROOT_ID}" class="kp-host" data-failed="${escapeHtml(t('player.failed'))}"><noscript>${escapeHtml(t('player.noScript'))}</noscript></div>`,
     `</main>`,
+    page ? madeWith() : '',
     `<script type="application/json" id="${PLAYER_DATA_ID}">${jsonForScript(data)}</script>`,
   ].join('\n');
   return shell(title, head, body, data.mode === 'embed' ? 'kp-page--embed' : '');
 }
+
+const unplugged =
+  '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m19 5 3-3M2 22l3-3M6.3 20.3a2.4 2.4 0 0 0 3.4 0L12 18l-6-6-2.3 2.3a2.4 2.4 0 0 0 0 3.4ZM7.5 13.5 10 11M10.5 16.5 13 14M12 6l6 6 2.3-2.3a2.4 2.4 0 0 0 0-3.4l-2.6-2.6a2.4 2.4 0 0 0-3.4 0Z"/></svg>';
 
 /** A plain message page, such as "this link has expired". */
 export function messagePage(title: string, message: string, extra = ''): string {
   return shell(
     title,
     '<meta name="robots" content="noindex, nofollow">',
-    `<main class="kp-main kp-notice"><div class="kp-card"><h1>${escapeHtml(title)}</h1><p>${escapeHtml(message)}</p>${extra}</div></main>`,
+    `<main class="kp-main kp-notice"><div class="kp-card${extra ? '' : ' kp-card--plain'}">${extra ? '' : unplugged}<h1>${escapeHtml(title)}</h1><p>${escapeHtml(message)}</p>${extra}</div>${madeWith()}</main>`,
   );
 }
 

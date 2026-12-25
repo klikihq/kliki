@@ -3,7 +3,7 @@
 import type { Ask, Reply } from '@kliki/autopilot';
 import { screens, type RecordingRequest } from '@kliki/autopilot/plan';
 import type { MessageKey, Vars } from '@kliki/i18n';
-import { Alert, Button, cn, Field, Input } from '@kliki/ui';
+import { Alert, Button, CheckIcon, cn, Field, Input, Section } from '@kliki/ui';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { useT } from '@/components/i18n';
@@ -121,7 +121,7 @@ export function LiveView({ runId, first, steps, site, screen, sessionDays }: Pro
   });
 
   return (
-    <div className="mt-4 flex flex-col gap-4">
+    <div className="mt-6 flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-2">
         <p className="mr-auto" role="status">
           <span className="font-medium">
@@ -162,56 +162,67 @@ export function LiveView({ runId, first, steps, site, screen, sessionDays }: Pro
         </p>
       ) : null}
       {offline ? <Alert tone="error">{t('common.errorOffline')}</Alert> : null}
-      {ask && !carryingOn ? (
-        <AskPanel
-          // A new question starts with an empty panel.
-          key={state.askId}
-          ask={ask}
-          site={site}
-          control={control}
-          sessionDays={sessionDays}
-          onTakeOver={() => press('take_over')}
-          takingOver={asked === 'take_over'}
-          onReply={(reply, remember) => {
-            const { askId } = state;
-            setAnswered(askId);
-            void send({ type: 'reply', askId, reply, remember }).then((ok) => {
-              // Not received: show the question again.
-              if (!ok) setAnswered(null);
-            });
-          }}
-        />
-      ) : null}
-      <Screen src={`${api}/screen`} size={screens[screen]} control={control} onInput={input} />
-      <div className="grid gap-6 sm:grid-cols-2">
-        <section aria-labelledby="steps-title">
-          <h2 id="steps-title" className="font-semibold">
-            {t('home.steps', { count: steps.length })}
-          </h2>
-          <ol className="mt-2 flex list-decimal flex-col gap-1 pl-5 text-sm">
-            {steps.map((step, i) => (
-              <li
-                key={i}
-                aria-current={i === state.current ? 'step' : undefined}
-                className={cn(
-                  'break-words',
-                  i === state.current ? 'font-medium' : i < state.current && 'text-muted',
-                )}
-              >
-                {step}
-                {i < state.current ? ' ✓' : ''}
-              </li>
-            ))}
-          </ol>
-        </section>
-        <section aria-labelledby="log-title">
-          <h2 id="log-title" className="font-semibold">
-            {t('recordings.log')}
-          </h2>
-          <div className="max-h-72 overflow-y-auto">
-            <RunLog log={state.log} />
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:grid-rows-[auto_1fr]">
+        {ask && !carryingOn ? (
+          <div className="min-w-0 lg:col-start-2 lg:row-start-1">
+            <AskPanel
+              // A new question starts with an empty panel.
+              key={state.askId}
+              ask={ask}
+              site={site}
+              control={control}
+              sessionDays={sessionDays}
+              onTakeOver={() => press('take_over')}
+              takingOver={asked === 'take_over'}
+              onReply={(reply, remember) => {
+                const { askId } = state;
+                setAnswered(askId);
+                void send({ type: 'reply', askId, reply, remember }).then((ok) => {
+                  // Not received: show the question again.
+                  if (!ok) setAnswered(null);
+                });
+              }}
+            />
           </div>
-        </section>
+        ) : null}
+        <div className="min-w-0 lg:col-start-1 lg:row-span-2 lg:row-start-1">
+          <Screen src={`${api}/screen`} size={screens[screen]} control={control} onInput={input} />
+        </div>
+        <div
+          className={cn(
+            'flex min-w-0 flex-col gap-6 lg:col-start-2',
+            ask && !carryingOn ? 'lg:row-start-2' : 'lg:row-span-2 lg:row-start-1',
+          )}
+        >
+          <Section title={t('home.steps', { count: steps.length })}>
+            <ol className="flex flex-col gap-2 text-sm">
+              {steps.map((step, i) => (
+                <li
+                  key={i}
+                  aria-current={i === state.current ? 'step' : undefined}
+                  className={cn(
+                    'flex gap-2',
+                    i === state.current ? 'font-medium' : i < state.current && 'text-muted',
+                  )}
+                >
+                  <span className="flex size-5 shrink-0 items-center justify-center text-[13px]">
+                    {i < state.current ? (
+                      <CheckIcon size={16} className="text-success" />
+                    ) : (
+                      `${i + 1}`
+                    )}
+                  </span>
+                  <span className="min-w-0 break-words">{step}</span>
+                </li>
+              ))}
+            </ol>
+          </Section>
+          <Section title={t('recordings.log')}>
+            <div className="max-h-72 overflow-y-auto">
+              <RunLog log={state.log} />
+            </div>
+          </Section>
+        </div>
       </div>
     </div>
   );
@@ -255,7 +266,7 @@ function AskPanel({
   return (
     <section
       role="alert"
-      className="flex flex-col gap-3 rounded-xl border-2 border-ink p-4"
+      className="flex flex-col gap-3 rounded-xl border border-accent/50 bg-accent/5 p-5"
       aria-labelledby="ask-title"
     >
       <h2 id="ask-title" className="font-semibold break-words">

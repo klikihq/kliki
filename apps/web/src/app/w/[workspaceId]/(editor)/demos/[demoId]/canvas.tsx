@@ -1,12 +1,22 @@
 'use client';
 
-import { clampHotspot, setHotspot, type DraftStep, type Y } from '@kliki/doc';
+import { clampHotspot, setHotspot, setStepImage, type DraftStep, type Y } from '@kliki/doc';
 import type { Hotspot } from '@kliki/schema';
-import { cn } from '@kliki/ui';
+import {
+  BlurIcon,
+  Button,
+  cn,
+  RecordIcon,
+  ReplacePictureIcon,
+  ZoomInIcon,
+  ZoomOutIcon,
+} from '@kliki/ui';
 import { useRef, useState } from 'react';
 import { useT } from '@/components/i18n';
+import type { Notice } from './editor';
 import type { Live } from './live';
 import { Cursors } from './people';
+import { uploadImage, UploadError } from './upload';
 import type { SignedImage } from './use-demo-doc';
 
 export type Area = { x: number; y: number; w: number; h: number };
@@ -19,8 +29,11 @@ type Props = {
   total: number;
   themeColor: string;
   blurAreas: Area[] | null;
-  onBlurAreas: (areas: Area[]) => void;
+  demoId: string;
+  onBlurAreas: (areas: Area[] | null) => void;
   live: Live;
+  onImage: (image: SignedImage) => void;
+  onNotice: (notice: Notice) => void;
 };
 
 type Drag =
@@ -70,6 +83,9 @@ export function Canvas({
   blurAreas,
   onBlurAreas,
   live,
+  demoId,
+  onImage,
+  onNotice,
 }: Props) {
   const t = useT();
   const box = useRef<HTMLDivElement>(null);
@@ -78,6 +94,26 @@ export function Canvas({
   const [drawing, setDrawing] = useState<Area | null>(null);
   const hotspot = draft ?? step.hotspot;
   const blurring = blurAreas !== null;
+  const [zoom, setZoom] = useState(100);
+  const file = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function replace(picture: File) {
+    setBusy(true);
+    try {
+      const next = await uploadImage(demoId, picture);
+      onImage(next);
+      setStepImage(doc, step.id, next.id);
+      onNotice({ tone: 'success', key: 'editor.pictureReplaced' });
+    } catch (error) {
+      onNotice({
+        tone: 'error',
+        key: error instanceof UploadError ? error.key : 'common.errorGeneric',
+      });
+    } finally {
+      setBusy(false);
+    }
+  }
 
   function point(event: React.PointerEvent) {
     const rect = box.current!.getBoundingClientRect();
@@ -199,115 +235,194 @@ export function Canvas({
   const ratio = image ? `${image.width} / ${image.height}` : '16 / 10';
 
   return (
-    <div className="flex flex-1 flex-col items-center gap-3 p-4 sm:p-8">
-      <p className="self-stretch text-sm text-muted" id="canvas-help">
+    <div className="flex min-w-0 flex-1 flex-col items-center gap-3 p-4 sm:p-6 md:justify-center">
+      <p className="max-w-2xl text-center text-[13px] text-muted max-md:sr-only" id="canvas-help">
         {blurring
           ? t('editor.blurHelp')
           : step.hotspot
             ? t('editor.hotspotHelp')
             : t('editor.placeHelp')}
       </p>
+      <div className="flex w-full justify-[safe_center] overflow-x-auto">
+        <div
+          ref={box}
+          role="group"
+          aria-label={t('editor.canvasLabel', { n: index + 1, total })}
+          aria-describedby="canvas-help"
+          className={cn(
+            'relative max-w-none shrink-0 touch-none overflow-hidden rounded-xl border border-line bg-paper shadow-lg select-none',
+            blurring ? 'cursor-crosshair' : 'cursor-copy',
+          )}
+          style={{ aspectRatio: ratio, width: `min(${zoom}%, ${zoom * 0.64}rem)` }}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
+          onPointerLeave={() => live.setCursor(null)}
+          onPointerCancel={() => {
+            drag.current = null;
+            setDraft(null);
+            setDrawing(null);
+          }}
+        >
+          {image ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={image.src}
+              srcSet={image.srcset}
+              sizes={CANVAS_SIZES}
+              decoding="sync"
+              alt={t('editor.screenshotAlt', { n: index + 1 })}
+              draggable={false}
+              className="pointer-events-none size-full bg-cover"
+              // The step list has already loaded the small copy: show it until the sharp one arrives.
+              style={{ backgroundImage: `url("${smallestSource(image)}")` }}
+            />
+          ) : (
+            <div className="flex size-full items-center justify-center text-sm text-muted">
+              {t('editor.imageLoading')}
+            </div>
+          )}
+          <Cursors live={live} step={step.id} />
+
+          {hotspot && !blurring ? (
+            <button
+              type="button"
+              aria-label={t('editor.hotspotLabel')}
+              aria-describedby="canvas-help"
+              onPointerDown={(e) => startHotspotDrag(e, 'move')}
+              onKeyDown={onHotspotKey}
+              onClick={(e) => e.stopPropagation()}
+              className="absolute cursor-move rounded-md border-2 bg-white/10 outline-offset-2"
+              style={{
+                left: `${hotspot.x}%`,
+                top: `${hotspot.y}%`,
+                width: `${hotspot.w}%`,
+                height: `${hotspot.h}%`,
+                borderColor: themeColor,
+                boxShadow: '0 0 0 9999px rgb(0 0 0 / 0.05), 0 0 0 1px white inset',
+              }}
+            >
+              {(['nw', 'ne', 'sw', 'se'] as const).map((corner) => (
+                <span
+                  key={corner}
+                  aria-hidden="true"
+                  onPointerDown={(e) => startHotspotDrag(e, corner)}
+                  className={cn(
+                    'absolute size-3.5 rounded-full border-2 border-white shadow',
+                    corner[0] === 'n' ? '-top-2' : '-bottom-2',
+                    corner[1] === 'w' ? '-left-2' : '-right-2',
+                    corner === 'nw' || corner === 'se'
+                      ? 'cursor-nwse-resize'
+                      : 'cursor-nesw-resize',
+                  )}
+                  style={{ background: themeColor }}
+                />
+              ))}
+            </button>
+          ) : null}
+
+          {blurring
+            ? [...(blurAreas ?? []), ...(drawing ? [drawing] : [])].map((area, i) => (
+                <div
+                  key={i}
+                  className="absolute border-2 border-dashed border-ink bg-ink/30"
+                  style={{
+                    left: `${area.x}%`,
+                    top: `${area.y}%`,
+                    width: `${area.w}%`,
+                    height: `${area.h}%`,
+                  }}
+                >
+                  {i < (blurAreas?.length ?? 0) ? (
+                    <button
+                      type="button"
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={() => onBlurAreas((blurAreas ?? []).filter((_, j) => j !== i))}
+                      aria-label={t('editor.removeArea', { n: i + 1 })}
+                      className="absolute -top-3 -right-3 flex size-6 items-center justify-center rounded-full bg-ink text-xs text-paper"
+                    >
+                      ×
+                    </button>
+                  ) : null}
+                </div>
+              ))
+            : null}
+        </div>
+      </div>
       <div
-        ref={box}
-        role="group"
-        aria-label={t('editor.canvasLabel', { n: index + 1, total })}
-        aria-describedby="canvas-help"
-        className={cn(
-          'relative w-full max-w-5xl touch-none overflow-hidden rounded-xl border border-line bg-paper shadow-sm select-none',
-          blurring ? 'cursor-crosshair' : 'cursor-copy',
-        )}
-        style={{ aspectRatio: ratio }}
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp}
-        onPointerLeave={() => live.setCursor(null)}
-        onPointerCancel={() => {
-          drag.current = null;
-          setDraft(null);
-          setDrawing(null);
-        }}
+        role="toolbar"
+        aria-label={t('editor.tools')}
+        className="sticky bottom-3 flex max-w-full items-center gap-0.5 overflow-x-auto rounded-xl border border-line bg-paper p-1 shadow-lg"
       >
-        {image ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={image.src}
-            srcSet={image.srcset}
-            sizes={CANVAS_SIZES}
-            decoding="sync"
-            alt={t('editor.screenshotAlt', { n: index + 1 })}
-            draggable={false}
-            className="pointer-events-none size-full bg-cover"
-            // The step list has already loaded the small copy: show it until the sharp one arrives.
-            style={{ backgroundImage: `url("${smallestSource(image)}")` }}
-          />
-        ) : (
-          <div className="flex size-full items-center justify-center text-sm text-muted">
-            {t('editor.imageLoading')}
-          </div>
+        {step.video ? null : (
+          <>
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-pressed={!blurring}
+              className="aria-pressed:bg-ink/7"
+              onClick={() => onBlurAreas(null)}
+            >
+              <RecordIcon />
+              {t('editor.hotspot')}
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-pressed={blurring}
+              className="aria-pressed:bg-ink/7"
+              disabled={!image}
+              onClick={() => onBlurAreas(blurAreas ?? [])}
+            >
+              <BlurIcon />
+              {t('editor.hideInformation')}
+            </Button>
+            <input
+              ref={file}
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              className="sr-only"
+              tabIndex={-1}
+              aria-hidden="true"
+              onChange={(e) => {
+                const picture = e.target.files?.[0];
+                e.target.value = '';
+                if (picture) void replace(picture);
+              }}
+            />
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={busy || blurring}
+              onClick={() => file.current?.click()}
+            >
+              <ReplacePictureIcon />
+              {busy ? t('common.working') : t('editor.replacePicture')}
+            </Button>
+            <span aria-hidden="true" className="mx-1 h-5 w-px shrink-0 bg-line" />
+          </>
         )}
-        <Cursors live={live} step={step.id} />
-
-        {hotspot && !blurring ? (
-          <button
-            type="button"
-            aria-label={t('editor.hotspotLabel')}
-            aria-describedby="canvas-help"
-            onPointerDown={(e) => startHotspotDrag(e, 'move')}
-            onKeyDown={onHotspotKey}
-            onClick={(e) => e.stopPropagation()}
-            className="absolute cursor-move rounded-md border-2 bg-white/10 outline-offset-2"
-            style={{
-              left: `${hotspot.x}%`,
-              top: `${hotspot.y}%`,
-              width: `${hotspot.w}%`,
-              height: `${hotspot.h}%`,
-              borderColor: themeColor,
-              boxShadow: '0 0 0 9999px rgb(0 0 0 / 0.05), 0 0 0 1px white inset',
-            }}
-          >
-            {(['nw', 'ne', 'sw', 'se'] as const).map((corner) => (
-              <span
-                key={corner}
-                aria-hidden="true"
-                onPointerDown={(e) => startHotspotDrag(e, corner)}
-                className={cn(
-                  'absolute size-3.5 rounded-full border-2 border-white shadow',
-                  corner[0] === 'n' ? '-top-2' : '-bottom-2',
-                  corner[1] === 'w' ? '-left-2' : '-right-2',
-                  corner === 'nw' || corner === 'se' ? 'cursor-nwse-resize' : 'cursor-nesw-resize',
-                )}
-                style={{ background: themeColor }}
-              />
-            ))}
-          </button>
-        ) : null}
-
-        {blurring
-          ? [...(blurAreas ?? []), ...(drawing ? [drawing] : [])].map((area, i) => (
-              <div
-                key={i}
-                className="absolute border-2 border-dashed border-ink bg-ink/30"
-                style={{
-                  left: `${area.x}%`,
-                  top: `${area.y}%`,
-                  width: `${area.w}%`,
-                  height: `${area.h}%`,
-                }}
-              >
-                {i < (blurAreas?.length ?? 0) ? (
-                  <button
-                    type="button"
-                    onPointerDown={(e) => e.stopPropagation()}
-                    onClick={() => onBlurAreas((blurAreas ?? []).filter((_, j) => j !== i))}
-                    aria-label={t('editor.removeArea', { n: i + 1 })}
-                    className="absolute -top-3 -right-3 flex size-6 items-center justify-center rounded-full bg-ink text-xs text-paper"
-                  >
-                    ×
-                  </button>
-                ) : null}
-              </div>
-            ))
-          : null}
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label={t('editor.zoomOut')}
+          disabled={zoom <= 50}
+          onClick={() => setZoom(zoom - 25)}
+        >
+          <ZoomOutIcon />
+        </Button>
+        <span className="w-10 text-center text-[13px] tabular-nums" aria-live="polite">
+          {zoom}%
+        </span>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label={t('editor.zoomIn')}
+          disabled={zoom >= 200}
+          onClick={() => setZoom(zoom + 25)}
+        >
+          <ZoomInIcon />
+        </Button>
       </div>
     </div>
   );

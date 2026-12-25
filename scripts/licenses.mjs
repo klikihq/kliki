@@ -29,6 +29,7 @@ const ALLOWED = new Set([
   'MIT',
   'MIT-0',
   'MPL-2.0',
+  'OFL-1.1', // the interface's font, served as its own file
   'Python-2.0',
   'Unlicense',
 ]);
@@ -61,6 +62,9 @@ const OS_ONLY = [
   },
 ];
 
+/** Packages that write out the licence's name instead of its short one. */
+const SAME = { 'SIL OPEN FONT LICENSE': 'OFL-1.1' };
+
 function allowed(expression) {
   if (ALLOWED.has(expression)) return true;
   const plain = expression.replace(/[()]/g, '').trim();
@@ -77,7 +81,8 @@ function list(kind) {
     maxBuffer: 64 * 1024 * 1024,
   });
   const byName = new Map();
-  for (const [license, packages] of Object.entries(JSON.parse(json))) {
+  for (const [written, packages] of Object.entries(JSON.parse(json))) {
+    const license = SAME[written] ?? written;
     for (const pkg of packages) {
       if (pkg.name.startsWith('@kliki/') || OS_ONLY.some((o) => o.name === pkg.name)) continue;
       const name = neutralName(pkg.name);

@@ -9,6 +9,13 @@ you have to act on; they are marked **Action needed**.
 **Behind nginx**, pass WebSocket connections on, or changes from others only appear after a reload; the
 self-hosting guide has the lines.
 
+- **A new look everywhere.** A side menu, settings sorted by topic, and an editor with tabs for a step's text, flow, sound
+  and notes. Everything works on a phone screen, down to 320 pixels wide. The recorders match. Load the browser recorder
+  again to get it.
+- **Demos and pages for viewers look new too.** Progress runs along the top, and a link's page shows your logo, the demo's
+  title and the last screen's button. Below it stands "Made with Kliki"; embeds never show that. Routing pages ask one
+  question after the other.
+- **In the editor:** replace a step's picture and keep its hotspot and caption, and zoom.
 - **Folders, tags, search, an archive and a trash** for demos. What you delete can be restored for 30 days. Deleting through
   the API also moves to the trash now.
 - **Slack, Google Sheets, HubSpot and WhatsApp** get messages about leads in their own form, besides webhooks.

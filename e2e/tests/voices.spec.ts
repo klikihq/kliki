@@ -1,7 +1,7 @@
 import { FAKE_SPEECH_KEY, startFakeSpeech } from '@kliki/sample-app/fake-speech';
 import { chromium, expect, test, type Browser, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { adminState, asVisitor, makeScreenshot, newDemo } from './helpers';
+import { adminState, asVisitor, makeScreenshot, newDemo, openTab } from './helpers';
 
 /** Spoken voiceovers and cloned voices through the real pages, with a stand-in that hums. */
 test.skip(!!process.env.E2E_BASE_URL, 'Needs a server that may reach the stand-in.');
@@ -113,7 +113,7 @@ test('viewers read each sentence as it is said, and that AI says it', async () =
   await page.goto(demoUrl);
   await page.getByRole('button', { name: 'Publish' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Publish' }).click();
-  const link = page.getByRole('dialog').getByLabel('Link', { exact: true });
+  const link = page.getByRole('dialog').getByRole('textbox', { name: 'Link', exact: true });
   await expect(link).toBeVisible();
   await page.goto(await link.inputValue());
   const player = page.locator('.kp');
@@ -127,9 +127,10 @@ test('viewers read each sentence as it is said, and that AI says it', async () =
   await page.goto(demoUrl);
   await page.getByRole('button', { name: 'Share' }).click();
   const share = page.getByRole('dialog', { name: 'Share' });
+  await openTab(page, 'Download');
   await share.getByLabel('Format').selectOption({ label: 'Video (MP4)' });
   const waiting = page.waitForEvent('download', { timeout: 80_000 });
-  await share.getByText('Download', { exact: true }).last().click();
+  await share.getByRole('tabpanel').getByText('Download', { exact: true }).click();
   const file = await waiting;
   expect(readFileSync(await file.path()).includes('AI-generated voice')).toBe(true);
   await context.close();

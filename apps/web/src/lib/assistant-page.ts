@@ -13,7 +13,7 @@ import {
 import { escapeHtml as h } from './html';
 import { getT } from './i18n';
 import { htmlResponse, messagePage, playerCsp, shell } from './player-page';
-import { pageStylesPath } from './public-page';
+import { pageStylesPath, topBar } from './public-page';
 import { clientAddress, isSameOrigin, readBody } from './request';
 import { fileOrigin } from './storage';
 import { frameAncestors, listEmbedDomains, themeFor } from './theme';
@@ -103,7 +103,7 @@ ${problem(view.personProblem, 'person-problem')}<div><label for="name">${h(t('as
 <div><label for="email">${h(t('assistant.public.yourEmail'))}</label><input id="email" type="email" name="email" maxlength="254" autocomplete="email" required value="${h(view.email ?? '')}"></div>
 <button name="do" value="person">${h(t('assistant.public.personSend'))}</button></form>`
       : '';
-  const body = `<main><div class="chat">${logo}<h1>${h(assistant.title)}</h1>${
+  const body = `${topBar(logo, mode)}<main><div class="chat"><h1>${h(assistant.title)}</h1>${
     assistant.greeting ? `<p class="intro">${h(assistant.greeting)}</p>` : ''
   }${turns ? `<ul class="turns" role="log">${turns}</ul>` : ''}${
     view.said ? `<p class="said" role="status">${h(view.said)}</p>` : ''

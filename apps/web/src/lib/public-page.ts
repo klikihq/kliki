@@ -12,7 +12,7 @@ import { escapeHtml as h } from './html';
 import { getT } from './i18n';
 import { pageCss } from './page-styles';
 import { publicPage, type DemoCard } from './pages';
-import { htmlResponse, messagePage, playerCsp, shell } from './player-page';
+import { htmlResponse, madeWith, messagePage, playerCsp, shell } from './player-page';
 import { fileOrigin } from './storage';
 import { frameAncestors, listEmbedDomains, themeFor } from './theme';
 
@@ -95,11 +95,11 @@ export async function servePublicPage(
     `<ul class="demos">${demos
       .map(
         (c) =>
-          `<li><a href="${h(href(c))}">${
+          `<li><a href="${h(href(c))}"><b>${
             c.cover
               ? `<img src="${h(c.cover.src)}"${c.cover.srcset ? ` srcset="${h(c.cover.srcset)}" sizes="320px"` : ''} alt="" loading="lazy">`
-              : '<i></i>'
-          }<span>${h(c.title || t('publicPage.untitled'))}</span></a></li>`,
+              : ''
+          }<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l9 6-9 6z"/></svg></b><span>${h(c.title || t('publicPage.untitled'))}</span></a><p>${h(c.steps === 1 ? t('publicPage.stepCountOne') : t('publicPage.stepCount', { count: c.steps }))}</p></li>`,
       )
       .join('')}</ul>`;
   const pick = (ids: string[]) => ids.flatMap((id) => cards.get(id) ?? []);
@@ -109,12 +109,19 @@ export async function servePublicPage(
     const [image] = await signAssets(found.workspaceId, [theme.logoAssetId], PUBLIC_LINK_SECONDS);
     if (image) logo = `<img class="logo" src="${h(image.src)}" alt="">`;
   }
-  const head = `${logo}<h1>${h(page.title)}</h1>${page.content.intro ? `<p class="intro">${h(page.content.intro)}</p>` : ''}`;
+  const head = `<h1>${h(page.title)}</h1>${page.content.intro ? `<p class="intro">${h(page.content.intro)}</p>` : ''}`;
   const body =
     page.kind === 'showcase'
       ? showcase(page.content, query, { self, mode, pick, list, total: cards.size })
       : routing(page.content, query, { self, pick, list });
-  return send(`<main>${head}${body}</main>`);
+  return send(`${topBar(logo, mode)}<main>${head}${body}</main>`);
+}
+
+/** The visitor's way of knowing whose page this is. Inside another app, that app says it. */
+export function topBar(logo: string, mode: Mode): string {
+  return mode === 'embed'
+    ? ''
+    : `<header class="bar">${logo || '<span></span>'}${madeWith()}</header>`;
 }
 
 type Tools = {
@@ -165,20 +172,29 @@ function routing(content: RoutingContent, query: URLSearchParams, tools: Tools):
     const option = q.options.find((o) => o.id === query.get(`q${i + 1}`));
     if (option) answers[q.id] = option.id;
   });
-  const complete = content.questions.every((q) => answers[q.id]);
-  if (!complete || query.has('change')) {
-    const questions = content.questions
-      .map(
-        (q, i) =>
-          `<fieldset><legend>${h(q.text)}</legend>${q.options
-            .map(
-              (o) =>
-                `<label class="option"><input type="radio" name="q${i + 1}" value="${h(o.id)}" required${answers[q.id] === o.id ? ' checked' : ''}>${h(o.text)}</label>`,
-            )
-            .join('')}</fieldset>`,
-      )
+  // One question at a time. What was answered so far travels along in the address.
+  const at = content.questions.findIndex((q) => !answers[q.id]);
+  const question = content.questions[at];
+  if (question) {
+    const given = content.questions
+      .slice(0, at)
+      .map((q, i) => [`q${i + 1}`, answers[q.id]!] as const);
+    const kept = given
+      .map(([name, value]) => `<input type="hidden" name="${name}" value="${h(value)}">`)
       .join('');
-    return `<form class="ask" action="${h(tools.self)}">${questions}<button>${h(t('publicPage.showDemos'))}</button></form>`;
+    const back = new URLSearchParams(given.slice(0, -1).map(([name, value]) => [name, value]));
+    return `<form class="ask" action="${h(tools.self)}">${kept}<p class="answers">${h(
+      t('publicPage.questionOf', { n: at + 1, total: content.questions.length }),
+    )}</p><h2 id="question">${h(question.text)}</h2><div role="group" aria-labelledby="question">${question.options
+      .map(
+        (o) =>
+          `<button class="option" name="q${at + 1}" value="${h(o.id)}">${h(o.text)}<span aria-hidden="true">→</span></button>`,
+      )
+      .join('')}</div>${
+      at
+        ? `<p><a href="${h(back.size ? `${tools.self}?${back}` : tools.self)}">${h(t('player.back'))}</a></p>`
+        : ''
+    }</form>`;
   }
   const { demos } = matchDemos(content, answers);
   // Rules may name demos that were taken offline since.
@@ -187,9 +203,7 @@ function routing(content: RoutingContent, query: URLSearchParams, tools: Tools):
   const given = content.questions
     .map((q) => q.options.find((o) => o.id === answers[q.id])!.text)
     .join(', ');
-  const again = new URLSearchParams(query);
-  again.set('change', '1');
-  return `<h2>${h(t('publicPage.forYou'))}</h2><p class="answers">${h(t('publicPage.answers', { answers: given }))} <a href="${h(`${tools.self}?${again}`)}">${h(t('publicPage.change'))}</a></p>${
+  return `<h2>${h(t('publicPage.forYou'))}</h2><p class="answers">${h(t('publicPage.answers', { answers: given }))} <a href="${h(tools.self)}">${h(t('publicPage.change'))}</a></p>${
     cards.length ? tools.list(cards) : `<p class="none">${h(t('publicPage.empty'))}</p>`
   }`;
 }

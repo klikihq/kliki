@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { Back } from '@/components/back';
 import { NoAccess } from '@/components/no-access';
 import { getEnv } from '@/env';
 import { getT } from '@/lib/i18n';
@@ -27,21 +27,17 @@ export default async function EditPagePage(props: PageProps<'/w/[workspaceId]/pa
   if (found.workspaceId !== workspaceId) notFound();
   const t = getT();
   return (
-    <div className="flex flex-col gap-6">
-      <Link href={`/w/${workspaceId}/pages`} className="self-start text-sm underline">
-        {t('pages.back')}
-      </Link>
-      <PageEditor
-        id={found.id}
-        initial={found.page}
-        live={found.live}
-        demos={found.demos}
-        address={`${getEnv().APP_URL}/p/${found.publicId}`}
-        hubAddress={`${getEnv().APP_URL}/embed/p/${found.publicId}`}
-        scriptAddress={`${getEnv().APP_URL}/embed.js`}
-        canPublish={can(member.role, 'demos.publish')}
-        canDelete={can(member.role, 'demos.delete')}
-      />
-    </div>
+    <PageEditor
+      id={found.id}
+      initial={found.page}
+      live={found.live}
+      demos={found.demos}
+      address={`${getEnv().APP_URL}/p/${found.publicId}`}
+      hubAddress={`${getEnv().APP_URL}/embed/p/${found.publicId}`}
+      scriptAddress={`${getEnv().APP_URL}/embed.js`}
+      canPublish={can(member.role, 'demos.publish')}
+      canDelete={can(member.role, 'demos.delete')}
+      back={<Back href={`/w/${workspaceId}/pages`}>{t('pages.back')}</Back>}
+    />
   );
 }

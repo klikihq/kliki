@@ -1,5 +1,7 @@
 import type { Metadata } from 'next';
+import { PageHeader } from '@kliki/ui';
 import { notFound } from 'next/navigation';
+import { Back } from '@/components/back';
 import { NoAccess } from '@/components/no-access';
 import { getT } from '@/lib/i18n';
 import { can } from '@/lib/permissions';
@@ -39,7 +41,10 @@ export default async function RunPage(props: PageProps<'/w/[workspaceId]/record/
 
   return (
     <>
-      <h1 className="text-3xl font-semibold tracking-tight">{t(titles[run.status])}</h1>
+      <PageHeader
+        back={<Back href={`/w/${workspaceId}`}>{t('results.back')}</Back>}
+        title={t(titles[run.status])}
+      />
       {run.status === 'questions' ? (
         <Questions workspaceId={workspaceId} runId={run.id} questions={run.questions} />
       ) : null}

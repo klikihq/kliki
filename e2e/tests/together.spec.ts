@@ -1,5 +1,6 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import {
+  addStep,
   adminState,
   asVisitor,
   createInviteLink,
@@ -7,6 +8,7 @@ import {
   loadStory,
   makeScreenshot,
   newDemo,
+  openTab,
 } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
@@ -136,7 +138,7 @@ test('someone who loses the connection goes on working, and all end up the same'
   await expect(dev.page.locator('[data-live=offline]')).toBeVisible();
   await steps(dev).nth(2).click();
   await caption(dev).fill('Written without a connection');
-  await dev.page.getByRole('button', { name: 'Add chapter' }).click();
+  await addStep(dev.page, 'Add chapter');
   await steps(ada).nth(1).click();
   await caption(ada).fill('Changed meanwhile');
   await steps(cleo).nth(0).click();
@@ -176,6 +178,8 @@ test('a deleted step can be brought back by who was working on it', async () => 
 test('comments appear for the others at once', async () => {
   await steps(ada).nth(0).click();
   await steps(cleo).nth(0).click();
+  await openTab(ada.page, 'Notes');
+  await openTab(cleo.page, 'Notes');
   await ada.page.getByLabel('Add a comment').fill('Shorter, please');
   await ada.page.getByRole('button', { name: 'Comment', exact: true }).click();
   await expect(cleo.page.getByText('Shorter, please')).toBeVisible();
@@ -188,6 +192,7 @@ test('a viewer watches, and the server refuses what they send', async () => {
   await expect(ada.page.getByRole('button', { name: /^Follow Vic Viewer/ })).toBeVisible();
   await expect(vic.page.getByLabel('What should the viewer do or notice?')).toHaveCount(0);
   await steps(ada).nth(0).click();
+  await openTab(ada.page, 'Step');
   await caption(ada).fill('Vic can read this');
   await expect(vic.page.getByRole('navigation', { name: 'Steps' })).toContainText(
     'Vic can read this',
@@ -208,6 +213,7 @@ test('a new role and a removal count at once', async () => {
   let refused = 0;
   await cleo.page.route('**/doc', (route) => route.abort());
   await steps(cleo).nth(0).click();
+  await openTab(cleo.page, 'Step');
   await caption(cleo).fill('Too late');
   await expect(cleo.page.getByRole('status').filter({ hasText: /offline/i })).toBeVisible();
   await cleo.page.unroute('**/doc');

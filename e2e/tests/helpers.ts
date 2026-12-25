@@ -61,11 +61,33 @@ export async function signIn(page: Page, email: string, password: string) {
   await page.getByRole('button', { name: 'Sign in' }).click();
 }
 
-/** Starts an empty demo from the "New demo" menu and waits for the editor. */
+/**
+ * Starts an empty demo and waits for the editor. Before 0.3 the button did that without a menu,
+ * and scripts/test-upgrade.sh makes a demo with those versions too. The same goes for the
+ * other helpers that look for a menu or a tab first.
+ */
 export async function newDemo(page: Page) {
   await page.getByRole('button', { name: 'New demo' }).click();
-  await page.getByRole('menuitem', { name: 'Upload screenshots' }).click();
+  const upload = page.getByRole('menuitem', { name: 'Upload screenshots' });
+  const title = page.getByLabel('Demo title');
+  await expect(upload.or(title)).toBeVisible();
+  if (await upload.isVisible()) await upload.click();
   await expect(page).toHaveURL(/\/demos\/[0-9a-f-]{36}/);
+}
+
+/** Chooses from the list of ways to add a step. */
+export async function addStep(page: Page, what: 'Add screenshots' | 'Add video' | 'Add chapter') {
+  const menu = page.getByRole('button', { name: 'Add steps' });
+  if (await menu.isVisible()) {
+    await menu.click();
+    await page.getByRole('menuitem', { name: what }).click();
+  } else await page.getByRole('button', { name: what }).click();
+}
+
+/** Opens a tab: of a step's settings, or of the Share window. */
+export async function openTab(page: Page, name: string) {
+  const tab = page.getByRole('tab', { name });
+  if (await tab.isVisible()) await tab.click();
 }
 
 export async function createInviteLink(

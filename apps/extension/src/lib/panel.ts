@@ -2,17 +2,17 @@ import type { ControlAction, PageState } from './types';
 
 const STYLE = `
 :host { all: initial; }
-.bar, .toast { font: 500 14px/1.3 ui-sans-serif, system-ui, sans-serif; color: #fff; background: #17161c; box-shadow: 0 6px 24px rgba(0,0,0,.3); }
-.bar { display: flex; align-items: center; gap: 4px; padding: 6px; border-radius: 14px; }
+.bar, .toast { font: 500 14px/1.3 ui-sans-serif, system-ui, sans-serif; color: #17161c; background: #fff; border: 1px solid #c9c9d2; box-shadow: 0 12px 32px rgba(23,22,28,.24); }
+.bar { display: flex; align-items: center; gap: 4px; padding: 6px; border-radius: 12px; }
 .count { display: flex; align-items: center; gap: 8px; min-width: 84px; padding: 0 10px; white-space: nowrap; }
 .dot { width: 9px; height: 9px; border-radius: 50%; background: #ff5a1f; }
 .paused .dot { background: transparent; border: 2px solid #ff5a1f; }
-button { font: inherit; color: inherit; background: transparent; border: 0; border-radius: 9px; min-height: 40px; padding: 0 12px; cursor: pointer; }
-button:hover { background: rgba(255,255,255,.14); }
-button:focus-visible { outline: 3px solid #7ba4ff; outline-offset: -1px; }
+button { font: inherit; color: inherit; background: transparent; border: 0; border-radius: 8px; min-height: 36px; padding: 0 12px; cursor: pointer; }
+button:hover { background: #f2f2f5; }
+button:focus-visible { outline: 3px solid #2f6bff; outline-offset: -1px; }
 button:disabled { opacity: .45; cursor: default; }
-.main { background: #fff; color: #17161c; }
-.main:hover { background: #e4e4e9; }
+.main { background: #17161c; color: #fff; }
+.main:hover { background: #33313c; }
 .toast { margin-bottom: 8px; padding: 10px 14px; border-radius: 12px; max-width: 420px; }
 [hidden] { display: none !important; }
 `;

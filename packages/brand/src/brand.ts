@@ -15,6 +15,8 @@ export const brand = {
   tagline: 'Click by click, they get it.',
   description: 'Open-source interactive product demos.',
   demoFileExtension: '.kliki.html',
+  /** Where the code is, and what "Made with" links to. */
+  source: 'https://github.com/klikihq/kliki',
   /** Where the desktop recorder's installers are. */
   releases: 'https://github.com/klikihq/kliki/releases',
   /** How systems tell the desktop recorder from other programs. Never change it after a release. */

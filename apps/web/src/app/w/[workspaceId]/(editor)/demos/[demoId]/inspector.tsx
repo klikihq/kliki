@@ -27,15 +27,19 @@ import {
   Field,
   Input,
   Select,
-  TrashIcon,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
   Textarea,
+  TrashIcon,
 } from '@kliki/ui';
 import { useId, useState } from 'react';
 import { useT } from '@/components/i18n';
 import { apiErrorMessage } from '@/lib/api-errors';
 import type { Area } from './canvas';
 import { ChapterSection } from './chapter';
-import { CommentsSection, type Comments } from './comments-section';
+import { CommentsSection, openComments, type Comments } from './comments-section';
 import { FlowSection, type LinkableDemo } from './flow-section';
 import { FormSection, VariablesSection } from './form-editor';
 import type { Notice } from './editor';
@@ -51,6 +55,9 @@ type Props = {
   demoId: string;
   linkable: LinkableDemo[];
   /** Opens the voiceover of the whole demo. */
+  /** The open tab. The editor opens the right one when it leads someone to a problem. */
+  tab: InspectorTab;
+  onTab: (tab: InspectorTab) => void;
   onSpeak: () => void;
   comments: Comments;
   doc: Y.Doc;
@@ -76,6 +83,8 @@ type Props = {
   selectedCount: number;
 };
 
+export type InspectorTab = 'step' | 'flow' | 'sound' | 'notes';
+
 export function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="flex flex-col gap-3 border-b border-line px-4 py-4 last:border-b-0">
@@ -87,15 +96,50 @@ export function Section({ title, children }: { title: string; children: React.Re
 
 export function Inspector(props: Props) {
   const t = useT();
+  const place = props.step?.id ?? (props.isEnd ? 'end' : null);
+  const tabs = props.step
+    ? (['step', 'flow', 'sound', 'notes'] as const)
+    : (['step', 'notes'] as const);
+  // The end screen has no way on and no sound. Its first tab shows until a step is chosen again.
+  const shown = tabs.some((name) => name === props.tab) ? props.tab : 'step';
+  const notes = place ? openComments(props.comments, place) : 0;
   return (
     <aside
       aria-label={t('editor.inspector')}
-      className="shrink-0 overflow-y-auto border-line bg-paper max-md:max-h-[45dvh] max-md:border-t md:w-80 md:border-l"
+      className="min-h-0 overflow-y-auto border-line bg-paper max-md:flex-1 max-md:border-t md:w-80 md:shrink-0 md:border-l"
     >
-      {props.step ? (
-        <StepPanel {...props} step={props.step} />
-      ) : props.isEnd ? (
-        <EndPanel {...props} />
+      {place ? (
+        <Tabs value={shown} onValueChange={(tab) => props.onTab(tab as InspectorTab)}>
+          <div className="sticky top-0 z-10 border-b border-line bg-paper p-3">
+            <TabsList aria-label={t('editor.settingsOf')}>
+              {tabs.map((name) => (
+                <TabsTrigger key={name} value={name}>
+                  {t(`editor.tabs.${name}`)}
+                  {name === 'notes' && notes ? (
+                    <span className="rounded-full bg-ink px-1.5 text-[11px] leading-4 text-paper tabular-nums">
+                      {notes}
+                    </span>
+                  ) : null}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </div>
+          {props.step ? (
+            <StepPanel {...props} step={props.step} />
+          ) : (
+            <TabsContent value="step">
+              <EndPanel {...props} />
+            </TabsContent>
+          )}
+          <TabsContent value="notes">
+            <CommentsSection
+              key={place}
+              demoId={props.demoId}
+              place={place}
+              comments={props.comments}
+            />
+          </TabsContent>
+        </Tabs>
       ) : (
         <p className="p-4 text-sm text-muted">{t('editor.nothingSelected')}</p>
       )}
@@ -112,218 +156,224 @@ function StepPanel(props: Props & { step: DraftStep }) {
 
   return (
     <>
-      {chapter ? (
-        <ChapterSection
-          key={step.id}
-          doc={doc}
-          demoId={props.demoId}
-          step={step}
-          onImage={props.onImageReplaced}
-        />
-      ) : null}
-      {step.page && props.webPage ? (
-        <PageSection
-          key={`page-${step.id}`}
-          doc={doc}
-          demo={props.demo}
-          demoId={props.demoId}
-          step={step}
-          loaded={props.webPage}
-          chosen={props.chosen}
-          onChoose={props.onChoose}
-          placeOf={props.placeOf}
-          onImage={props.onImageReplaced}
-          onNotice={props.onNotice}
-          linkable={props.linkable}
-        />
-      ) : null}
-      <Section title={t(chapter ? 'chapter.text' : 'editor.caption')}>
-        <Field
-          label={t(chapter ? 'chapter.text' : 'editor.captionLabel')}
-          hint={`${step.caption.length} / ${DEMO_LIMITS.caption}`}
-        >
-          {(p) => (
-            <SharedTextarea
-              key={step.id}
-              {...p}
-              as={Textarea}
-              text={() => captionText(doc, step.id)}
-              value={step.caption}
-              maxLength={DEMO_LIMITS.caption}
-              placeholder={chapter ? undefined : t('editor.captionPlaceholder')}
-            />
-          )}
-        </Field>
-        <p className="text-sm text-muted">
-          {t('editor.captionVariables', { example: '{{first_name}}' })}
-        </p>
-        {step.choices.length ? null : (
-          <Field label={t('editor.buttonText')} hint={t('editor.buttonTextHint')}>
+      <TabsContent value="step">
+        {chapter ? (
+          <ChapterSection
+            key={step.id}
+            doc={doc}
+            demoId={props.demoId}
+            step={step}
+            onImage={props.onImageReplaced}
+          />
+        ) : null}
+        {step.page && props.webPage ? (
+          <PageSection
+            key={`page-${step.id}`}
+            doc={doc}
+            demo={props.demo}
+            demoId={props.demoId}
+            step={step}
+            loaded={props.webPage}
+            chosen={props.chosen}
+            onChoose={props.onChoose}
+            placeOf={props.placeOf}
+            onImage={props.onImageReplaced}
+            onNotice={props.onNotice}
+            linkable={props.linkable}
+          />
+        ) : null}
+        <Section title={t(chapter ? 'chapter.text' : 'editor.caption')}>
+          <Field
+            label={t(chapter ? 'chapter.text' : 'editor.captionLabel')}
+            hint={`${step.caption.length} / ${DEMO_LIMITS.caption}`}
+          >
             {(p) => (
-              <Input
+              <SharedTextarea
+                key={step.id}
                 {...p}
-                value={step.buttonText ?? ''}
-                maxLength={DEMO_LIMITS.buttonText}
-                placeholder={t('player.next')}
-                onChange={(e) => setButtonText(doc, step.id, e.target.value)}
+                as={Textarea}
+                text={() => captionText(doc, step.id)}
+                value={step.caption}
+                maxLength={DEMO_LIMITS.caption}
+                placeholder={chapter ? undefined : t('editor.captionPlaceholder')}
               />
             )}
           </Field>
-        )}
-      </Section>
-
-      {chapter ? null : (
-        <Section title={t('editor.hotspot')}>
-          {hotspot ? (
-            <>
-              <Field label={t('editor.hotspotStyle')}>
-                {(p) => (
-                  <Select
-                    {...p}
-                    value={hotspot.style ?? ''}
-                    onChange={(e) =>
-                      setHotspot(doc, step.id, {
-                        ...hotspot,
-                        style: (e.target.value || null) as HotspotStyle | null,
-                      })
-                    }
-                  >
-                    <option value="">
-                      {t('editor.styleTheme', { style: t(`hotspotStyles.${props.themeStyle}`) })}
-                    </option>
-                    {hotspotStyles.map((s) => (
-                      <option key={s} value={s}>
-                        {t(`hotspotStyles.${s}`)}
-                      </option>
-                    ))}
-                  </Select>
-                )}
-              </Field>
-              <Field label={t('editor.captionSide')}>
-                {(p) => (
-                  <Select
-                    {...p}
-                    value={hotspot.side}
-                    onChange={(e) =>
-                      setHotspot(doc, step.id, {
-                        ...hotspot,
-                        side: e.target.value as typeof hotspot.side,
-                      })
-                    }
-                  >
-                    {captionSides.map((s) => (
-                      <option key={s} value={s}>
-                        {t(`captionSides.${s}`)}
-                      </option>
-                    ))}
-                  </Select>
-                )}
-              </Field>
-              <div>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => setHotspot(doc, step.id, null)}
-                >
-                  {t('editor.removeHotspot')}
-                </Button>
-              </div>
-            </>
-          ) : step.page ? (
-            <p className="text-sm text-muted">{t('webPage.noHotspot')}</p>
-          ) : (
-            <>
-              <p className="text-sm text-muted">{t('editor.noHotspot')}</p>
-              <div>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() =>
-                    setHotspot(doc, step.id, {
-                      x: 44,
-                      y: 46,
-                      w: 12,
-                      h: 8,
-                      style: null,
-                      side: 'auto',
-                    })
-                  }
-                >
-                  {t('editor.addHotspot')}
-                </Button>
-              </div>
-            </>
+          <p className="text-[13px] leading-5 text-muted">
+            {t('editor.captionVariables', { example: '{{first_name}}' })}
+          </p>
+          {step.choices.length ? null : (
+            <Field label={t('editor.buttonText')} hint={t('editor.buttonTextHint')}>
+              {(p) => (
+                <Input
+                  {...p}
+                  value={step.buttonText ?? ''}
+                  maxLength={DEMO_LIMITS.buttonText}
+                  placeholder={t('player.next')}
+                  onChange={(e) => setButtonText(doc, step.id, e.target.value)}
+                />
+              )}
+            </Field>
           )}
         </Section>
-      )}
 
-      {step.page ? null : (
-        <ClipSection
-          key={`clip-${step.id}`}
+        {chapter ? null : (
+          <Section title={t('editor.hotspot')}>
+            {hotspot ? (
+              <>
+                <div className="grid grid-cols-2 items-end gap-3">
+                  <Field label={t('editor.hotspotStyle')}>
+                    {(p) => (
+                      <Select
+                        {...p}
+                        value={hotspot.style ?? ''}
+                        onChange={(e) =>
+                          setHotspot(doc, step.id, {
+                            ...hotspot,
+                            style: (e.target.value || null) as HotspotStyle | null,
+                          })
+                        }
+                      >
+                        <option value="">
+                          {t('editor.styleTheme', {
+                            style: t(`hotspotStyles.${props.themeStyle}`),
+                          })}
+                        </option>
+                        {hotspotStyles.map((s) => (
+                          <option key={s} value={s}>
+                            {t(`hotspotStyles.${s}`)}
+                          </option>
+                        ))}
+                      </Select>
+                    )}
+                  </Field>
+                  <Field label={t('editor.captionSide')}>
+                    {(p) => (
+                      <Select
+                        {...p}
+                        value={hotspot.side}
+                        onChange={(e) =>
+                          setHotspot(doc, step.id, {
+                            ...hotspot,
+                            side: e.target.value as typeof hotspot.side,
+                          })
+                        }
+                      >
+                        {captionSides.map((s) => (
+                          <option key={s} value={s}>
+                            {t(`captionSides.${s}`)}
+                          </option>
+                        ))}
+                      </Select>
+                    )}
+                  </Field>
+                </div>
+                <div>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => setHotspot(doc, step.id, null)}
+                  >
+                    {t('editor.removeHotspot')}
+                  </Button>
+                </div>
+              </>
+            ) : step.page ? (
+              <p className="text-sm text-muted">{t('webPage.noHotspot')}</p>
+            ) : (
+              <>
+                <p className="text-sm text-muted">{t('editor.noHotspot')}</p>
+                <div>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() =>
+                      setHotspot(doc, step.id, {
+                        x: 44,
+                        y: 46,
+                        w: 12,
+                        h: 8,
+                        style: null,
+                        side: 'auto',
+                      })
+                    }
+                  >
+                    {t('editor.addHotspot')}
+                  </Button>
+                </div>
+              </>
+            )}
+          </Section>
+        )}
+
+        <FormSection key={step.id} doc={doc} place={step.id} form={step.form ?? null} />
+        <VariablesSection doc={doc} variables={props.demo.variables} />
+        {chapter || step.page ? null : step.video ? (
+          <Section title={t('editor.hide')}>
+            <p className="text-sm text-muted">{t('clip.noBlur')}</p>
+          </Section>
+        ) : (
+          <BlurSection {...props} />
+        )}
+
+        <Section
+          title={
+            many
+              ? t('editor.selectedSteps', { count: props.selectedCount })
+              : t('editor.stepSection')
+          }
+        >
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => props.onMove(-1)}
+              disabled={props.isFirst}
+            >
+              {t('editor.moveUp')}
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => props.onMove(1)}
+              disabled={props.isLast}
+            >
+              {t('editor.moveDown')}
+            </Button>
+            <Button variant="secondary" size="sm" onClick={props.onDuplicate}>
+              <DuplicateIcon />
+              {t('editor.duplicate')}
+            </Button>
+            <Button variant="secondary" size="sm" onClick={props.onDelete} className="text-danger">
+              <TrashIcon />
+              {t('editor.delete')}
+            </Button>
+          </div>
+        </Section>
+      </TabsContent>
+      <TabsContent value="flow">
+        <FlowSection doc={doc} step={step} steps={props.demo.steps} demos={props.linkable} />
+      </TabsContent>
+      <TabsContent value="sound">
+        <VoiceSection
+          key={`voice-${step.id}`}
           doc={doc}
           workspaceId={props.workspaceId}
           demoId={props.demoId}
           step={step}
-          onImage={props.onImageReplaced}
+          onSpeak={props.onSpeak}
         />
-      )}
-      <FlowSection doc={doc} step={step} steps={props.demo.steps} demos={props.linkable} />
-      <VoiceSection
-        key={`voice-${step.id}`}
-        doc={doc}
-        workspaceId={props.workspaceId}
-        demoId={props.demoId}
-        step={step}
-        onSpeak={props.onSpeak}
-      />
-      <FormSection key={step.id} doc={doc} place={step.id} form={step.form ?? null} />
-      <VariablesSection doc={doc} variables={props.demo.variables} />
-      {chapter || step.page ? null : step.video ? (
-        <Section title={t('editor.hide')}>
-          <p className="text-sm text-muted">{t('clip.noBlur')}</p>
-        </Section>
-      ) : (
-        <BlurSection {...props} />
-      )}
-      <CommentsSection
-        key={`comments-${step.id}`}
-        demoId={props.demoId}
-        place={step.id}
-        comments={props.comments}
-      />
-
-      <Section
-        title={
-          many ? t('editor.selectedSteps', { count: props.selectedCount }) : t('editor.stepSection')
-        }
-      >
-        <div className="flex flex-wrap gap-2">
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => props.onMove(-1)}
-            disabled={props.isFirst}
-          >
-            {t('editor.moveUp')}
-          </Button>
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => props.onMove(1)}
-            disabled={props.isLast}
-          >
-            {t('editor.moveDown')}
-          </Button>
-          <Button variant="secondary" size="sm" onClick={props.onDuplicate}>
-            <DuplicateIcon />
-            {t('editor.duplicate')}
-          </Button>
-          <Button variant="secondary" size="sm" onClick={props.onDelete} className="text-danger">
-            <TrashIcon />
-            {t('editor.delete')}
-          </Button>
-        </div>
-      </Section>
+        {step.page ? null : (
+          <ClipSection
+            key={`clip-${step.id}`}
+            doc={doc}
+            workspaceId={props.workspaceId}
+            demoId={props.demoId}
+            step={step}
+            onImage={props.onImageReplaced}
+          />
+        )}
+      </TabsContent>
     </>
   );
 }
@@ -435,7 +485,7 @@ function BlurSection(props: Props & { step: DraftStep }) {
   );
 }
 
-function EndPanel({ doc, demo, demoId, comments }: Props) {
+function EndPanel({ doc, demo }: Props) {
   const t = useT();
   const id = useId();
   const problem = demo.endProblem;
@@ -550,7 +600,6 @@ function EndPanel({ doc, demo, demoId, comments }: Props) {
           )}
         </Field>
       </Section>
-      <CommentsSection demoId={demoId} place="end" comments={comments} />
     </>
   );
 }

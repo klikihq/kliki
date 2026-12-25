@@ -45,7 +45,7 @@ export function TrackedLinks({
   }, [load, created]);
 
   return (
-    <section className="flex flex-col gap-3 border-t border-line pt-4">
+    <section className="flex flex-col gap-3">
       <h3 className="font-semibold">{t('links.title')}</h3>
       <p className="text-sm text-muted">{t('links.intro')}</p>
       {error ? <Alert tone="error">{t(error)}</Alert> : null}

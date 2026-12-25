@@ -156,7 +156,7 @@ export function FlowSection({
         <ol className="flex flex-col gap-3" aria-label={t('flow.choices')}>
           {choices.map((choice, i) => (
             <li key={choice.id}>
-              <fieldset className="flex flex-col gap-3 rounded-xl border border-line p-3">
+              <fieldset className="flex flex-col gap-3 rounded-lg bg-surface p-3">
                 <legend className="sr-only">{t('flow.choiceN', { n: i + 1 })}</legend>
                 <div className="flex items-end gap-2">
                   <Field label={t('flow.choiceText')} className="min-w-0 flex-1">

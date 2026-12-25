@@ -1,13 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import {
+  PERSON,
   adminState,
   asPerson,
   asVisitor,
   loadStory,
   makeScreenshot,
-  PERSON,
   newDemo,
+  openTab,
 } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
@@ -97,6 +98,7 @@ test('an editor adds a form, a variable and a tracked link', async ({ browser })
   await dialog.getByRole('button', { name: 'Publish' }).click();
   shareUrl = await dialog.getByRole('textbox', { name: 'Link', exact: true }).inputValue();
 
+  await openTab(page, 'Tracked links');
   await dialog.getByLabel('Name', { exact: true }).fill('Maya at Acme');
   await dialog.getByLabel('Value for {{first_name}}').fill('Maya');
   await dialog.getByRole('button', { name: 'Create link' }).click();

@@ -179,7 +179,13 @@ export async function deletePage(actorId: string, id: string) {
 // For visitors
 // ---------------------------------------------------------------------------
 
-export type DemoCard = { id: string; publicId: string; title: string; cover: SignedImage | null };
+export type DemoCard = {
+  id: string;
+  publicId: string;
+  title: string;
+  steps: number;
+  cover: SignedImage | null;
+};
 
 /** A live page with the demos on it that visitors can open now. */
 export async function publicPage(publicId: string, now = new Date()) {
@@ -189,9 +195,17 @@ export async function publicPage(publicId: string, now = new Date()) {
   const page = readPage(row);
   // Title and picture of the live version, never of the draft.
   const demos = await db.$queryRaw<
-    { id: string; publicId: string; title: string; cover: string | null; limited: boolean }[]
+    {
+      id: string;
+      publicId: string;
+      title: string;
+      steps: number;
+      cover: string | null;
+      limited: boolean;
+    }[]
   >`
     SELECT d.id, d."publicId", v.content->>'title' AS title,
+      jsonb_array_length(v.content->'steps') AS steps,
       (d."passwordHash" IS NOT NULL OR cardinality(d."allowedEmails") > 0) AS limited,
       (SELECT s.step->>'assetId'
         FROM jsonb_array_elements(v.content->'steps') WITH ORDINALITY AS s(step, n)
@@ -213,6 +227,7 @@ export async function publicPage(publicId: string, now = new Date()) {
         id: d.id,
         publicId: d.publicId,
         title: d.title,
+        steps: d.steps,
         cover: d.cover && !d.limited ? (byId.get(d.cover) ?? null) : null,
       },
     ]),

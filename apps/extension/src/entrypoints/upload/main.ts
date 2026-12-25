@@ -17,7 +17,8 @@ const heading = h('h1', {}, t('extension.uploadTitle'));
 const status = h('p', { role: 'status' });
 const bar = h('progress', { max: 1, value: 0 });
 const extra = h('div');
-app.append(heading, status, bar, extra);
+app.append(h('img', { src: '/icons/48.png', alt: '' }), heading, status, bar, extra);
+document.body.className = 'grey';
 
 let busy = false;
 window.addEventListener('beforeunload', (event) => {

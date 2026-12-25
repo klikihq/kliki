@@ -2,15 +2,17 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import {
+  addStep,
   adminState,
   asVisitor,
   authDir,
   loadDemo,
   loadStory,
   makeScreenshot,
-  newVisitor,
-  saveDemo,
   newDemo,
+  newVisitor,
+  openTab,
+  saveDemo,
 } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
@@ -61,7 +63,7 @@ test('an editor builds a five-step demo with hotspots, captions and a blur', asy
 
   // An SVG is refused with a clear message.
   const svgChooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Add screenshots' }).click();
+  await addStep(page, 'Add screenshots');
   await (
     await svgChooser
   ).setFiles({
@@ -135,7 +137,7 @@ test('an editor builds a five-step demo with hotspots, captions and a blur', asy
   const share = page.getByRole('dialog', { name: 'Share' });
   await share.getByRole('button', { name: 'Publish' }).click();
   await expect(share.getByText('Published.')).toBeVisible();
-  const link = await share.getByRole('textbox', { name: 'Link' }).inputValue();
+  const link = await share.getByRole('textbox', { name: 'Link', exact: true }).inputValue();
   expect(link).toMatch(/\/d\/[A-Za-z0-9_-]{12}$/);
   const publicId = link.split('/').at(-1)!;
 
@@ -144,6 +146,7 @@ test('an editor builds a five-step demo with hotspots, captions and a blur', asy
   const exportPath = join(authDir, 'demo-export.html');
   const download = page.waitForEvent('download');
   // The second name is the one of 0.1.0, for scripts/test-upgrade.sh.
+  await openTab(page, 'Download');
   await share.getByRole('link', { name: /^Download( HTML file)?$/ }).click();
   await (await download).saveAs(exportPath);
 
@@ -203,6 +206,43 @@ test('anyone with the link can play it, and a draft change stays private until p
   await admin.page.getByLabel('What should the viewer do or notice?').fill(captions[0]!);
   await waitForSave(admin.page);
   await admin.context.close();
+  await context.close();
+});
+
+test('a picture is replaced, zoomed and started from a video', async ({ browser }) => {
+  const { workspaceId } = loadStory();
+  const { page, context } = await adminPage(browser);
+  await page.goto(`/w/${workspaceId}`);
+  await newDemo(page);
+  const picture = async (n: number) => ({
+    name: `${n}.png`,
+    mimeType: 'image/png',
+    buffer: await makeScreenshot(n),
+  });
+  await page.setInputFiles('input[type="file"][accept*="image/png"]', await picture(1));
+  const canvas = page.getByRole('group', { name: /Screenshot of step 1/ });
+  await canvas.click();
+  const shown = canvas.getByRole('img');
+  const before = await shown.getAttribute('src');
+  const tools = page.getByRole('toolbar', { name: 'Picture tools' });
+  const chooser = page.waitForEvent('filechooser');
+  await tools.getByRole('button', { name: 'Replace picture' }).click();
+  await (await chooser).setFiles(await picture(2));
+  await expect(page.getByText('Picture replaced.')).toBeVisible();
+  await expect(shown).not.toHaveAttribute('src', before!);
+  // The hotspot stays where it was.
+  await expect(page.getByRole('button', { name: /^Hotspot\./ })).toBeVisible();
+
+  const width = (await canvas.boundingBox())!.width;
+  await tools.getByRole('button', { name: 'Zoom out' }).click();
+  await expect(tools.getByText('75%')).toBeVisible();
+  expect((await canvas.boundingBox())!.width).toBeCloseTo(width * 0.75, 0);
+  await waitForSave(page);
+
+  await page.goto(`/w/${workspaceId}`);
+  await page.getByRole('button', { name: 'New demo' }).click();
+  await page.getByRole('menuitem', { name: 'Record or upload a video' }).click();
+  await expect(page.getByRole('dialog', { name: 'Add a video' })).toBeVisible();
   await context.close();
 });
 
@@ -362,7 +402,6 @@ test('a password keeps the demo private, and outsiders cannot reach the draft', 
   await admin.page.goto(`/w/${workspaceId}/demos/${demoId}`);
   await admin.page.getByRole('button', { name: 'Share' }).click();
   const share = admin.page.getByRole('dialog', { name: 'Share' });
-  await share.getByText('Link settings', { exact: true }).click();
   await share.getByLabel('Password', { exact: true }).fill('tour-pass');
   await share.getByRole('button', { name: 'Save link settings' }).click();
   await expect(share.getByText('Link settings saved.')).toBeVisible();

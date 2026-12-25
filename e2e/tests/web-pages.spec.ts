@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { devices, expect, test, type FrameLocator, type Page } from '@playwright/test';
-import { adminState, asVisitor, authDir, loadStory, makeScreenshot } from './helpers';
+import { adminState, asVisitor, authDir, loadStory, makeScreenshot, openTab } from './helpers';
 
 /** Demos made of saved web pages: changing them, linking them, publishing and downloading. */
 
@@ -185,7 +185,8 @@ test('changes a saved web page and links it', async ({ browser }) => {
   const share = page.getByRole('dialog', { name: 'Share' });
   await share.getByRole('button', { name: 'Publish' }).click();
   await expect(share.getByText('Published.')).toBeVisible();
-  link = await share.getByRole('textbox', { name: 'Link' }).inputValue();
+  link = await share.getByRole('textbox', { name: 'Link', exact: true }).inputValue();
+  await openTab(page, 'Download');
   const download = page.waitForEvent('download');
   await share.getByRole('link', { name: 'Download', exact: true }).click();
   await (await download).saveAs(join(authDir, 'pages-export.html'));

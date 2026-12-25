@@ -1,13 +1,15 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import {
+  PERSON,
+  addStep,
   adminState,
   asPerson,
   asVisitor,
   loadStory,
   makeScreenshot,
-  newVisitor,
-  PERSON,
   newDemo,
+  newVisitor,
+  openTab,
 } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
@@ -66,6 +68,7 @@ test('an editor adds a chapter, choices, a recording and a comment', async ({ br
 
   // Two choices on step 1. The empty button is pointed out until it has a text.
   await steps.nth(0).click();
+  await openTab(page, 'Flow');
   await page.getByRole('button', { name: 'Add a choice' }).click();
   await expect(steps.nth(0)).toHaveAccessibleName(/needs attention/i);
   await page.getByLabel('Button text').fill('I am an admin');
@@ -81,6 +84,7 @@ test('an editor adds a chapter, choices, a recording and a comment', async ({ br
   await page.getByLabel('The next button and the hotspot lead to').selectOption('end');
 
   // A comment for the team.
+  await openTab(page, 'Notes');
   await page.getByLabel('Add a comment').fill('Is this wording right?');
   await page.getByRole('button', { name: 'Comment', exact: true }).click();
   await expect(page.getByText('Is this wording right?')).toBeVisible();
@@ -88,7 +92,8 @@ test('an editor adds a chapter, choices, a recording and a comment', async ({ br
 
   // A chapter at the start.
   await steps.nth(0).click();
-  await page.getByRole('button', { name: 'Add chapter' }).click();
+  await addStep(page, 'Add chapter');
+  await openTab(page, 'Step');
   await page.getByLabel('Title', { exact: true }).fill('Welcome');
   await expect(steps.nth(1)).toHaveAccessibleName(/Welcome/);
   await steps.nth(1).press('Alt+ArrowUp');
@@ -96,6 +101,7 @@ test('an editor adds a chapter, choices, a recording and a comment', async ({ br
 
   // Record a voiceover with the microphone.
   await steps.nth(1).click();
+  await openTab(page, 'Sound');
   await page.getByRole('button', { name: 'Record', exact: true }).click();
   await expect(page.getByText('Recording: 1 s')).toBeVisible();
   await page.getByRole('button', { name: 'Stop' }).click();
@@ -130,9 +136,12 @@ test('the map shows every way and leads to what needs a look', async ({ browser 
 
   // Point the last step at itself: a loop without a way out.
   await steps.nth(3).click();
+  await openTab(page, 'Flow');
   const leads = page.getByLabel('The next button and the hotspot lead to');
   await leads.selectOption('step');
-  await page.getByLabel('Step', { exact: true }).selectOption({ label: '4. For everyone' });
+  await page
+    .getByRole('combobox', { name: 'Step', exact: true })
+    .selectOption({ label: '4. For everyone' });
   map = await openMap();
   await expect(map.getByText('Step 4: from here viewers can never reach the end')).toBeVisible();
   await map.getByRole('button', { name: 'Go to step 4' }).click();
@@ -176,7 +185,9 @@ test('translations sit side by side and show what is outdated', async ({ browser
   const share = page.getByRole('dialog', { name: 'Share' });
   await share.getByRole('button', { name: 'Publish' }).click();
   await expect(share.getByText('Published.')).toBeVisible();
-  publicId = (await share.getByRole('textbox', { name: 'Link' }).inputValue()).split('/').at(-1)!;
+  publicId = (await share.getByRole('textbox', { name: 'Link', exact: true }).inputValue())
+    .split('/')
+    .at(-1)!;
   await context.close();
 });
 
@@ -254,7 +265,7 @@ test('a showcase is a page, and a hub inside another app', async ({ browser }) =
   await page.getByRole('button', { name: 'Move Choose your path down' }).click();
   await page.getByRole('button', { name: 'Switch on' }).click();
   await expect(page.getByText('The page is live.')).toBeVisible();
-  const link = await page.getByRole('textbox', { name: 'Link' }).inputValue();
+  const link = await page.getByRole('textbox', { name: 'Link', exact: true }).inputValue();
   const code = await page.getByRole('textbox', { name: 'Code' }).inputValue();
   expect(code).toContain('/embed/p/');
 
@@ -309,18 +320,16 @@ test('a routing page asks first and then shows the demos that fit', async ({ bro
     .selectOption({ label: 'Unfinished idea (not published, so not shown)' });
   await page.getByRole('button', { name: 'Switch on' }).click();
   await expect(page.getByText('The page is live.')).toBeVisible();
-  const link = await page.getByRole('textbox', { name: 'Link' }).inputValue();
+  const link = await page.getByRole('textbox', { name: 'Link', exact: true }).inputValue();
 
   const visitor = await newVisitor(browser, { viewport: { width: 320, height: 640 } });
   await visitor.page.goto(link);
   await noSidewaysScroll(visitor.page);
-  await visitor.page.getByRole('radio', { name: 'Admin' }).check();
-  await visitor.page.getByRole('button', { name: 'Show demos' }).click();
+  await expect(visitor.page.getByText('Question 1 of 1')).toBeVisible();
+  await visitor.page.getByRole('button', { name: 'Admin' }).click();
   await expect(visitor.page.getByRole('link', { name: 'Choose your path' })).toBeVisible();
   await visitor.page.getByRole('link', { name: 'Change answers' }).click();
-  await expect(visitor.page.getByRole('radio', { name: 'Admin' })).toBeChecked();
-  await visitor.page.getByRole('radio', { name: 'Something else' }).check();
-  await visitor.page.getByRole('button', { name: 'Show demos' }).click();
+  await visitor.page.getByRole('button', { name: 'Something else' }).click();
   await expect(visitor.page.getByText('You answered: Something else.')).toBeVisible();
   await expect(visitor.page.getByRole('link', { name: 'Choose your path' })).toBeHidden();
   await expect(visitor.page.getByText('There are no demos here at the moment.')).toBeVisible();

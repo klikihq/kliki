@@ -75,6 +75,7 @@ function draw() {
     h(
       'header',
       {},
+      h('img', { src: 'icon.png', alt: '' }),
       h('h1', {}, productName),
       view === 'start' && state.account
         ? h('button', { onclick: () => go('settings') }, t('desktop.settings'))
@@ -348,7 +349,7 @@ function setupView() {
     ...(['clicks', 'video'] as const).map((m) =>
       h(
         'label',
-        { className: 'check' },
+        { className: 'check choice' },
         h('input', {
           type: 'radio',
           name: 'mode',
@@ -392,7 +393,7 @@ function setupView() {
     h(
       'button',
       {
-        className: 'main big',
+        className: 'record',
         disabled: !chosen,
         onclick: () =>
           void run(async () => {

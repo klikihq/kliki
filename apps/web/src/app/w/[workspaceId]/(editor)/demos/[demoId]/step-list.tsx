@@ -1,9 +1,25 @@
 'use client';
 
 import { moveSteps, type DraftStep, type Y } from '@kliki/doc';
+import type { MessageKey } from '@kliki/i18n';
 import type { FlowProblem } from '@kliki/schema';
-import { Button, cn, PlusIcon } from '@kliki/ui';
-import { useRef, useState } from 'react';
+import {
+  Button,
+  buttonVariants,
+  ChapterIcon,
+  cn,
+  FlagIcon,
+  ImageIcon,
+  Menu,
+  MenuContent,
+  MenuItem,
+  MenuTrigger,
+  PlusIcon,
+  RoutingIcon,
+  SoundIcon,
+  VideoIcon,
+} from '@kliki/ui';
+import { useRef, useState, type ReactNode } from 'react';
 import { useT } from '@/components/i18n';
 import { openComments, type Comments } from './comments-section';
 import type { Live } from './live';
@@ -126,9 +142,9 @@ export function StepList(props: Props) {
     <nav
       aria-label={t('editor.steps')}
       className={cn(
-        'flex shrink-0 flex-col border-line bg-paper md:w-60 md:border-r',
-        'max-md:max-h-48 max-md:border-b',
-        filesOver && 'bg-surface',
+        'flex shrink-0 flex-col border-line bg-surface md:w-52 md:border-r',
+        'max-md:border-t',
+        filesOver && 'bg-ink/10',
       )}
       onDragOver={(e) => {
         if (e.dataTransfer.types.includes('Files')) {
@@ -141,11 +157,71 @@ export function StepList(props: Props) {
       }}
       onDrop={finishDrop}
     >
+      <div className="flex items-center gap-1 px-3 pt-2 md:pt-3">
+        <p className="mr-auto text-[13px] font-semibold">
+          {props.uploading
+            ? t('editor.uploading', props.uploading)
+            : steps.length === 1
+              ? t('editor.stepCountOne')
+              : steps.length
+                ? t('editor.stepCount', { count: steps.length })
+                : t('editor.noSteps')}
+        </p>
+        {props.problems.length ? (
+          <Button variant="ghost" size="sm" className="px-2 text-danger" onClick={props.onOpenMap}>
+            {t('flow.checkCount', { count: props.problems.length })}
+          </Button>
+        ) : null}
+        <input
+          ref={input}
+          type="file"
+          multiple
+          accept="image/png,image/jpeg,image/webp"
+          className="sr-only"
+          tabIndex={-1}
+          aria-hidden="true"
+          onChange={(e) => {
+            const files = imageFiles(e.target.files);
+            e.target.value = '';
+            props.onFiles(files);
+          }}
+        />
+        <Menu>
+          <MenuTrigger
+            className={buttonVariants({ variant: 'ghost', size: 'icon' })}
+            aria-label={t('editor.addSteps')}
+            title={t('editor.addSteps')}
+            disabled={!!props.uploading}
+          >
+            <PlusIcon />
+          </MenuTrigger>
+          <MenuContent align="start" className="w-64">
+            <Way
+              icon={<ImageIcon />}
+              name="editor.addScreenshots"
+              help="editor.addScreenshotsHelp"
+              go={() => input.current?.click()}
+            />
+            <Way
+              icon={<VideoIcon />}
+              name="film.add"
+              help="editor.addVideoHelp"
+              go={props.onAddFilm}
+            />
+            <Way
+              icon={<ChapterIcon />}
+              name="chapter.add"
+              help="editor.addChapterHelp"
+              go={props.onAddChapter}
+            />
+          </MenuContent>
+        </Menu>
+      </div>
       <ol
         role="listbox"
         aria-label={t('editor.steps')}
         aria-multiselectable="true"
-        className="flex min-h-0 flex-1 gap-2 overflow-auto p-2 max-md:flex-row md:flex-col"
+        className="flex min-h-0 flex-1 gap-1.5 overflow-auto p-2 max-md:flex-row md:flex-col"
       >
         {steps.map((step, index) => {
           const image = step.assetId ? props.images.get(step.assetId) : undefined;
@@ -205,8 +281,8 @@ export function StepList(props: Props) {
                 onKeyDown(e, index);
               }}
               className={cn(
-                'group relative flex shrink-0 cursor-pointer gap-2 rounded-xl border p-1.5 outline-none select-none max-md:w-36 max-md:flex-col',
-                isSelected ? 'border-ink bg-surface' : 'border-transparent hover:bg-surface',
+                'group relative flex shrink-0 cursor-pointer flex-col gap-1.5 rounded-xl border-2 p-1.5 outline-none select-none max-md:w-32',
+                isSelected ? 'border-ink bg-paper' : 'border-transparent hover:bg-ink/5',
                 isFocus && 'ring-2 ring-ink/20',
                 dragging?.includes(step.id) && 'opacity-50',
                 'focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus',
@@ -221,10 +297,7 @@ export function StepList(props: Props) {
                   )}
                 />
               ) : null}
-              <span className="w-5 shrink-0 pt-0.5 text-right text-xs text-muted tabular-nums">
-                {index + 1}
-              </span>
-              <span className="relative aspect-[16/10] w-24 shrink-0 overflow-hidden rounded-md border border-line bg-surface md:w-28">
+              <span className="relative aspect-[16/10] w-full shrink-0 overflow-hidden rounded-md border border-line bg-paper">
                 {image ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
@@ -238,8 +311,9 @@ export function StepList(props: Props) {
                 ) : chapter ? (
                   <span
                     aria-hidden="true"
-                    className="flex size-full items-center justify-center text-xs font-medium"
+                    className="flex size-full items-center justify-center gap-1.5 text-xs font-medium"
                   >
+                    <ChapterIcon size={14} />
                     {t('chapter.title')}
                   </span>
                 ) : null}
@@ -257,22 +331,23 @@ export function StepList(props: Props) {
                 ) : null}
                 <StepPeople live={props.live} step={step.id} />
               </span>
-              <span className="min-w-0 flex-1 self-start text-xs max-md:hidden">
-                <span className={cn('line-clamp-2', chapter ? 'font-medium' : 'text-muted')}>
+              <span className="flex min-w-0 items-start gap-1.5 text-xs">
+                <span className="shrink-0 text-muted tabular-nums">{index + 1}</span>
+                <span className={cn('line-clamp-2 min-w-0 flex-1', isFocus && 'font-semibold')}>
                   {name}
                 </span>
-                {trouble || notes ? (
-                  <span aria-hidden="true" className="mt-1 flex gap-1">
-                    {trouble ? (
-                      <span className="rounded bg-danger px-1.5 font-medium text-paper">!</span>
-                    ) : null}
-                    {notes ? (
-                      <span className="rounded border border-line bg-paper px-1.5 tabular-nums">
-                        {notes}
-                      </span>
-                    ) : null}
-                  </span>
-                ) : null}
+                <span aria-hidden="true" className="flex shrink-0 gap-1">
+                  {step.choices.length ? <RoutingIcon size={14} className="text-muted" /> : null}
+                  {step.voice ? <SoundIcon size={14} className="text-muted" /> : null}
+                  {trouble ? (
+                    <span className="rounded bg-danger px-1.5 font-medium text-paper">!</span>
+                  ) : null}
+                  {notes ? (
+                    <span className="rounded border border-line bg-paper px-1.5 tabular-nums">
+                      {notes}
+                    </span>
+                  ) : null}
+                </span>
               </span>
             </li>
           );
@@ -301,8 +376,8 @@ export function StepList(props: Props) {
           }}
           onDrop={finishDrop}
           className={cn(
-            'relative flex shrink-0 cursor-pointer items-center gap-2 rounded-xl border p-2 text-sm outline-none max-md:w-36',
-            focus === 'end' ? 'border-ink bg-surface' : 'border-transparent hover:bg-surface',
+            'relative flex shrink-0 cursor-pointer items-center gap-2 rounded-xl border-2 bg-paper p-2.5 text-[13px] outline-none max-md:w-32',
+            focus === 'end' ? 'border-ink' : 'border-line hover:border-ink/30',
             'focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus',
           )}
         >
@@ -312,7 +387,7 @@ export function StepList(props: Props) {
               className="absolute right-1 -top-1.5 left-1 h-0.5 rounded bg-focus"
             />
           ) : null}
-          <span className="w-5" />
+          <FlagIcon size={14} />
           <span className="flex-1 font-medium">{t('editor.endScreen')}</span>
           <StepPeople live={props.live} step="end" />
           <span className="sr-only">{here('end')}</span>
@@ -321,53 +396,19 @@ export function StepList(props: Props) {
           ) : null}
         </li>
       </ol>
-      <div className="border-t border-line p-2">
-        <input
-          ref={input}
-          type="file"
-          multiple
-          accept="image/png,image/jpeg,image/webp"
-          className="sr-only"
-          tabIndex={-1}
-          aria-hidden="true"
-          onChange={(e) => {
-            const files = imageFiles(e.target.files);
-            e.target.value = '';
-            props.onFiles(files);
-          }}
-        />
-        <Button
-          variant="secondary"
-          size="sm"
-          className="w-full"
-          onClick={() => input.current?.click()}
-          disabled={!!props.uploading}
-        >
-          <PlusIcon />
-          {props.uploading ? t('editor.uploading', props.uploading) : t('editor.addScreenshots')}
-        </Button>
-        <p className="mt-1 hidden text-center text-xs text-muted md:block">
-          {t('editor.dropHint')}
-        </p>
-        <div className="mt-1 flex gap-1">
-          <Button variant="ghost" size="sm" className="flex-1" onClick={props.onAddFilm}>
-            {t('film.add')}
-          </Button>
-          <Button variant="ghost" size="sm" className="flex-1" onClick={props.onAddChapter}>
-            {t('chapter.add')}
-          </Button>
-          {props.problems.length ? (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="flex-1 text-danger"
-              onClick={props.onOpenMap}
-            >
-              {t('flow.checkCount', { count: props.problems.length })}
-            </Button>
-          ) : null}
-        </div>
-      </div>
     </nav>
+  );
+}
+
+function Way(props: { icon: ReactNode; name: MessageKey; help: MessageKey; go: () => void }) {
+  const t = useT();
+  return (
+    <MenuItem onSelect={props.go} className="items-start">
+      <span className="mt-0.5">{props.icon}</span>
+      <span>
+        <span className="block">{t(props.name)}</span>
+        <span className="block text-[13px] text-muted">{t(props.help)}</span>
+      </span>
+    </MenuItem>
   );
 }

@@ -538,7 +538,7 @@ describe('pages', () => {
     });
     await setPageLive(owner.id, id, true);
     const { publicId } = await db.demoPage.findUniqueOrThrow({ where: { id } });
-    expect((await get(publicId)).html).toContain('type="radio"');
+    expect((await get(publicId)).html).toContain('name="q1" value="admin"');
     const shown = async (query: string) => {
       const { html } = await get(publicId, 'page', query);
       return ['For admins', 'For users', 'Basics'].filter((title) => html.includes(title));
@@ -547,9 +547,36 @@ describe('pages', () => {
     expect(await shown('?q1=user')).toEqual(['For users']);
     expect(await shown('?q1=other')).toEqual(['Basics']);
     expect(await shown('?q1=invented')).toEqual([]);
+    // A second question comes after the first, which travels along.
+    await savePage(owner.id, id, {
+      kind: 'routing',
+      title: 'Find yours',
+      content: {
+        intro: '',
+        questions: ['role', 'size'].map((question) => ({
+          id: question,
+          text: `Which ${question}?`,
+          options: [
+            { id: 'admin', text: 'Admin' },
+            { id: 'user', text: 'User' },
+          ],
+        })),
+        rules: [{ id: 'r1', when: { role: 'admin', size: 'user' }, demos: [admin.id] }],
+        otherwise: [both.id],
+      },
+    });
+    const first = (await get(publicId)).html;
+    expect(first).toContain('Question 1 of 2');
+    expect(first).not.toContain('Which size?');
+    const second = (await get(publicId, 'page', '?q1=admin')).html;
+    expect(second).toContain('<input type="hidden" name="q1" value="admin">');
+    expect(second).toContain('name="q2" value="user"');
+    expect(second).not.toContain('Which role?');
+    expect(await shown('?q1=admin&q2=user')).toEqual(['For admins']);
+    expect(await shown('?q1=user&q2=user')).toEqual(['Basics']);
     // A rule whose demo went offline falls back too, so nobody sees an empty page.
     await db.demo.update({ where: { id: admin.id }, data: { publishedVersionId: null } });
-    expect(await shown('?q1=admin')).toEqual(['Basics']);
+    expect(await shown('?q1=admin&q2=user')).toEqual(['Basics']);
   });
 });
 

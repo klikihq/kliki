@@ -10,21 +10,25 @@ import {
 } from '@kliki/schema';
 import {
   Alert,
+  Badge,
   Button,
   buttonVariants,
-  Card,
+  cn,
   Dialog,
   DialogClose,
   DialogContent,
   DialogTrigger,
+  LinkIcon,
   Field,
   Input,
+  PageHeader,
   PlusIcon,
+  Section,
   Select,
   TrashIcon,
   Textarea,
 } from '@kliki/ui';
-import { useActionState, useEffect, useState } from 'react';
+import { useActionState, useEffect, useState, type ReactNode } from 'react';
 import { deletePageAction, savePageAction, setPageLiveAction } from '@/actions/storytelling';
 import { CopyField } from '@/components/copy-field';
 import { FormMessage, SubmitButton } from '@/components/form-bits';
@@ -45,6 +49,7 @@ export function PageEditor(props: {
   scriptAddress: string;
   canPublish: boolean;
   canDelete: boolean;
+  back: ReactNode;
 }) {
   const t = useT();
   const [page, setPage] = useState(props.initial);
@@ -95,12 +100,29 @@ export function PageEditor(props: {
   }
 
   return (
-    <div className="flex flex-col gap-8">
-      <div className="flex flex-wrap items-center gap-3">
-        <h1 className="mr-auto min-w-0 text-3xl font-semibold tracking-tight break-words">
-          {saved.title}
-        </h1>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        back={props.back}
+        title={saved.title}
+        badge={
+          <Badge tone={props.live ? 'live' : 'plain'}>
+            {t(props.live ? 'pages.live' : 'pages.off')}
+          </Badge>
+        }
+        intro={`${t(props.live ? 'pages.isLive' : 'pages.isOff')}${!props.live && problem ? ` ${t(pageProblemMessages[problem])}` : ''}`}
+      >
         {dirty ? <p className="text-sm text-muted">{t('pages.unsaved')}</p> : null}
+        {props.live ? (
+          <a
+            href={props.address}
+            target="_blank"
+            rel="noreferrer"
+            className={buttonVariants({ variant: 'secondary' })}
+          >
+            <LinkIcon />
+            {t('pages.open')}
+          </a>
+        ) : null}
         <Button
           variant={props.live ? 'primary' : 'secondary'}
           disabled={busy || !dirty}
@@ -126,99 +148,90 @@ export function PageEditor(props: {
             {t('pages.goLive')}
           </Button>
         )}
-      </div>
+      </PageHeader>
       {message ? <Alert tone={message.tone}>{t(message.key)}</Alert> : null}
-      <p className="text-sm text-muted">
-        {t(props.live ? 'pages.isLive' : 'pages.isOff')}
-        {!props.live && problem ? ` ${t(pageProblemMessages[problem])}` : ''}
-      </p>
 
-      {props.live ? (
-        <Card className="flex flex-col gap-5">
-          <div className="flex flex-col gap-3">
-            <CopyField label={t('pages.link')} value={props.address} />
-            <div className="flex flex-wrap gap-2">
-              <a
-                href={props.address}
-                target="_blank"
-                rel="noreferrer"
-                className={buttonVariants({ variant: 'secondary', size: 'sm' })}
-              >
-                {t('pages.open')}
-              </a>
-              {props.canPublish ? (
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  disabled={busy}
-                  onClick={() =>
-                    void run(async () => {
-                      await setLive(false);
-                      return 'pages.nowOff';
-                    })
-                  }
-                >
-                  {t('pages.goOff')}
-                </Button>
-              ) : null}
-            </div>
+      <div className={cn('grid items-start gap-6', props.live && 'lg:grid-cols-[1fr_20rem]')}>
+        {props.live ? (
+          <div className="flex min-w-0 flex-col gap-6 lg:order-last">
+            <Section title={t('pages.linkTitle')}>
+              <div className="flex flex-col gap-3">
+                <CopyField label={t('pages.link')} value={props.address} />
+                {props.canPublish ? (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    className="self-start"
+                    disabled={busy}
+                    onClick={() =>
+                      void run(async () => {
+                        await setLive(false);
+                        return 'pages.nowOff';
+                      })
+                    }
+                  >
+                    {t('pages.goOff')}
+                  </Button>
+                ) : null}
+              </div>
+            </Section>
+            {page.kind === 'showcase' ? (
+              <Section title={t('pages.hubTitle')} intro={t('pages.hubBody')}>
+                <CopyField
+                  label={t('pages.code')}
+                  multiline
+                  value={`<script src="${props.scriptAddress}" async></script>\n<div data-demo-popup="${props.hubAddress}" data-label="${t('pages.hubLabel')}"></div>`}
+                />
+              </Section>
+            ) : null}
           </div>
-          {page.kind === 'showcase' ? (
-            <div className="flex flex-col gap-2 border-t border-line pt-5">
-              <h2 className="font-semibold">{t('pages.hubTitle')}</h2>
-              <p className="text-sm text-muted">{t('pages.hubBody')}</p>
-              <CopyField
-                label={t('pages.code')}
-                multiline
-                value={`<script src="${props.scriptAddress}" async></script>\n<div data-demo-popup="${props.hubAddress}" data-label="${t('pages.hubLabel')}"></div>`}
-              />
+        ) : null}
+        <div className="flex min-w-0 flex-col gap-6">
+          <Section title={t('pages.headingTitle')}>
+            <div className="flex flex-col gap-5">
+              <Field label={t('pages.titleLabel')}>
+                {(p) => (
+                  <Input
+                    {...p}
+                    value={page.title}
+                    maxLength={PAGE_LIMITS.title}
+                    onChange={(e) => change({ ...page, title: e.target.value })}
+                  />
+                )}
+              </Field>
+              <Field label={t('pages.introLabel')} hint={t('pages.introHint')}>
+                {(p) => (
+                  <Textarea
+                    {...p}
+                    value={page.content.intro}
+                    maxLength={PAGE_LIMITS.intro}
+                    onChange={(e) =>
+                      change({
+                        ...page,
+                        content: { ...page.content, intro: e.target.value },
+                      } as PageInput)
+                    }
+                  />
+                )}
+              </Field>
             </div>
-          ) : null}
-        </Card>
-      ) : null}
-
-      <div className="flex flex-col gap-5">
-        <Field label={t('pages.titleLabel')}>
-          {(p) => (
-            <Input
-              {...p}
-              value={page.title}
-              maxLength={PAGE_LIMITS.title}
-              onChange={(e) => change({ ...page, title: e.target.value })}
+          </Section>
+          {page.kind === 'showcase' ? (
+            <Sections
+              content={page.content}
+              demos={props.demos}
+              onChange={(content) => change({ ...page, content })}
+            />
+          ) : (
+            <Routing
+              content={page.content}
+              demos={props.demos}
+              onChange={(content) => change({ ...page, content })}
             />
           )}
-        </Field>
-        <Field label={t('pages.introLabel')} hint={t('pages.introHint')}>
-          {(p) => (
-            <Textarea
-              {...p}
-              value={page.content.intro}
-              maxLength={PAGE_LIMITS.intro}
-              onChange={(e) =>
-                change({
-                  ...page,
-                  content: { ...page.content, intro: e.target.value },
-                } as PageInput)
-              }
-            />
-          )}
-        </Field>
+          {props.canDelete ? <DeletePage id={props.id} /> : null}
+        </div>
       </div>
-
-      {page.kind === 'showcase' ? (
-        <Sections
-          content={page.content}
-          demos={props.demos}
-          onChange={(content) => change({ ...page, content })}
-        />
-      ) : (
-        <Routing
-          content={page.content}
-          demos={props.demos}
-          onChange={(content) => change({ ...page, content })}
-        />
-      )}
-      {props.canDelete ? <DeletePage id={props.id} /> : null}
     </div>
   );
 }
@@ -233,10 +246,10 @@ function DeletePage({ id }: { id: string }) {
   const t = useT();
   const [state, action] = useActionState(deletePageAction, {});
   return (
-    <div className="border-t border-line pt-6">
+    <div>
       <Dialog>
         <DialogTrigger asChild>
-          <Button variant="ghost">
+          <Button variant="ghost" className="text-danger">
             <TrashIcon />
             {t('pages.delete')}
           </Button>
@@ -287,7 +300,10 @@ function DemoPicker({
     <div className="flex flex-col gap-2">
       <p className="text-sm font-medium">{label}</p>
       {value.length ? (
-        <ol aria-label={label} className="divide-y divide-line rounded-xl border border-line">
+        <ol
+          aria-label={label}
+          className="divide-y divide-line rounded-lg border border-line bg-paper"
+        >
           {value.map((id, i) => (
             <li key={id} className="flex items-center gap-1 py-1 pr-1 pl-3 text-sm">
               <span className="min-w-0 flex-1 break-words">
@@ -362,61 +378,60 @@ function Sections({
   const change = (id: string, values: Partial<ShowcaseContent['sections'][number]>) =>
     set(sections.map((s) => (s.id === id ? { ...s, ...values } : s)));
   return (
-    <section className="flex flex-col gap-4" aria-labelledby="sections-title">
-      <h2 id="sections-title" className="text-xl font-semibold">
-        {t('pages.sections')}
-      </h2>
-      {sections.map((section, i) => (
-        <fieldset key={section.id} className="rounded-2xl border border-line p-5">
-          <legend className="sr-only">{t('pages.section', { n: i + 1 })}</legend>
-          <div className="flex flex-col gap-5">
-            <div className="flex items-end gap-2">
-              <Field
-                label={t('pages.sectionTitle')}
-                hint={t('pages.sectionTitleHint')}
-                className="min-w-0 flex-1"
-              >
-                {(p) => (
-                  <Input
-                    {...p}
-                    value={section.title}
-                    maxLength={PAGE_LIMITS.title}
-                    onChange={(e) => change(section.id, { title: e.target.value })}
-                  />
-                )}
-              </Field>
-              {sections.length > 1 ? (
-                <Button
-                  variant="ghost"
-                  className="mb-6.5"
-                  aria-label={t('pages.removeSection', { n: i + 1 })}
-                  onClick={() => set(sections.filter((s) => s.id !== section.id))}
+    <Section title={t('pages.sections')}>
+      <div className="flex flex-col gap-4">
+        {sections.map((section, i) => (
+          <fieldset key={section.id} className="rounded-xl border border-line bg-surface p-4">
+            <legend className="sr-only">{t('pages.section', { n: i + 1 })}</legend>
+            <div className="flex flex-col gap-5">
+              <div className="flex items-end gap-2">
+                <Field
+                  label={t('pages.sectionTitle')}
+                  hint={t('pages.sectionTitleHint')}
+                  className="min-w-0 flex-1"
                 >
-                  <TrashIcon />
-                </Button>
-              ) : null}
+                  {(p) => (
+                    <Input
+                      {...p}
+                      value={section.title}
+                      maxLength={PAGE_LIMITS.title}
+                      onChange={(e) => change(section.id, { title: e.target.value })}
+                    />
+                  )}
+                </Field>
+                {sections.length > 1 ? (
+                  <Button
+                    variant="ghost"
+                    className="mb-6.5"
+                    aria-label={t('pages.removeSection', { n: i + 1 })}
+                    onClick={() => set(sections.filter((s) => s.id !== section.id))}
+                  >
+                    <TrashIcon />
+                  </Button>
+                ) : null}
+              </div>
+              <DemoPicker
+                label={t('pages.demos')}
+                value={section.demos}
+                demos={demos}
+                onChange={(value) => change(section.id, { demos: value })}
+              />
             </div>
-            <DemoPicker
-              label={t('pages.demos')}
-              value={section.demos}
-              demos={demos}
-              onChange={(value) => change(section.id, { demos: value })}
-            />
+          </fieldset>
+        ))}
+        {sections.length < PAGE_LIMITS.sections ? (
+          <div>
+            <Button
+              variant="secondary"
+              onClick={() => set([...sections, { id: newId(), title: '', demos: [] }])}
+            >
+              <PlusIcon />
+              {t('pages.addSection')}
+            </Button>
           </div>
-        </fieldset>
-      ))}
-      {sections.length < PAGE_LIMITS.sections ? (
-        <div>
-          <Button
-            variant="secondary"
-            onClick={() => set([...sections, { id: newId(), title: '', demos: [] }])}
-          >
-            <PlusIcon />
-            {t('pages.addSection')}
-          </Button>
-        </div>
-      ) : null}
-    </section>
+        ) : null}
+      </div>
+    </Section>
   );
 }
 
@@ -455,194 +470,186 @@ function Routing({
 
   return (
     <>
-      <section className="flex flex-col gap-4" aria-labelledby="questions-title">
-        <div>
-          <h2 id="questions-title" className="text-xl font-semibold">
-            {t('pages.questions')}
-          </h2>
-          <p className="text-sm text-muted">{t('pages.questionsHint')}</p>
-        </div>
-        {questions.map((question, i) => (
-          <fieldset key={question.id} className="rounded-2xl border border-line p-5">
-            <legend className="sr-only">{t('pages.question', { n: i + 1 })}</legend>
-            <div className="flex flex-col gap-4">
-              <div className="flex items-end gap-2">
-                <Field label={t('pages.question', { n: i + 1 })} className="min-w-0 flex-1">
-                  {(p) => (
-                    <Input
-                      {...p}
-                      value={question.text}
-                      maxLength={200}
-                      onChange={(e) => changeQuestion(question.id, { text: e.target.value })}
-                    />
-                  )}
-                </Field>
-                <Button
-                  variant="ghost"
-                  aria-label={t('pages.removeQuestion', { n: i + 1 })}
-                  onClick={() => setQuestions(questions.filter((q) => q.id !== question.id))}
-                >
-                  <TrashIcon />
-                </Button>
-              </div>
-              <ol className="flex flex-col gap-2" aria-label={t('pages.options')}>
-                {question.options.map((option, n) => (
-                  <li key={option.id} className="flex gap-2">
-                    <Input
-                      aria-label={t('pages.option', { n: n + 1 })}
-                      placeholder={t('pages.option', { n: n + 1 })}
-                      value={option.text}
-                      maxLength={100}
-                      onChange={(e) =>
-                        changeQuestion(question.id, {
-                          options: question.options.map((o) =>
-                            o.id === option.id ? { ...o, text: e.target.value } : o,
-                          ),
-                        })
-                      }
-                    />
-                    {question.options.length > 2 ? (
-                      <Button
-                        variant="ghost"
-                        aria-label={t('pages.removeOption', { n: n + 1 })}
-                        onClick={() =>
-                          changeQuestion(question.id, {
-                            options: question.options.filter((o) => o.id !== option.id),
-                          })
-                        }
-                      >
-                        <TrashIcon />
-                      </Button>
-                    ) : null}
-                  </li>
-                ))}
-              </ol>
-              {question.options.length < PAGE_LIMITS.options ? (
-                <div>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() =>
-                      changeQuestion(question.id, {
-                        options: [...question.options, { id: newId(), text: '' }],
-                      })
-                    }
-                  >
-                    <PlusIcon />
-                    {t('pages.addOption')}
-                  </Button>
-                </div>
-              ) : null}
-            </div>
-          </fieldset>
-        ))}
-        {questions.length < PAGE_LIMITS.questions ? (
-          <div>
-            <Button
-              variant="secondary"
-              onClick={() =>
-                setQuestions([
-                  ...questions,
-                  {
-                    id: newId(),
-                    text: '',
-                    options: [
-                      { id: newId(), text: '' },
-                      { id: newId(), text: '' },
-                    ],
-                  },
-                ])
-              }
-            >
-              <PlusIcon />
-              {t('pages.addQuestion')}
-            </Button>
-          </div>
-        ) : null}
-      </section>
-
-      {questions.length ? (
-        <section className="flex flex-col gap-4" aria-labelledby="rules-title">
-          <div>
-            <h2 id="rules-title" className="text-xl font-semibold">
-              {t('pages.rules')}
-            </h2>
-            <p className="text-sm text-muted">{t('pages.rulesHint')}</p>
-          </div>
-          {rules.map((rule, i) => (
-            <fieldset key={rule.id} className="rounded-2xl border border-line p-5">
-              <legend className="sr-only">{t('pages.rule', { n: i + 1 })}</legend>
+      <Section title={t('pages.questions')} intro={t('pages.questionsHint')}>
+        <div className="flex flex-col gap-4">
+          {questions.map((question, i) => (
+            <fieldset key={question.id} className="rounded-xl border border-line bg-surface p-4">
+              <legend className="sr-only">{t('pages.question', { n: i + 1 })}</legend>
               <div className="flex flex-col gap-4">
-                <div className="flex items-center justify-between">
-                  <h3 className="font-medium">{t('pages.rule', { n: i + 1 })}</h3>
+                <div className="flex items-end gap-2">
+                  <Field label={t('pages.question', { n: i + 1 })} className="min-w-0 flex-1">
+                    {(p) => (
+                      <Input
+                        {...p}
+                        value={question.text}
+                        maxLength={200}
+                        onChange={(e) => changeQuestion(question.id, { text: e.target.value })}
+                      />
+                    )}
+                  </Field>
                   <Button
                     variant="ghost"
-                    size="sm"
-                    aria-label={t('pages.removeRule', { n: i + 1 })}
-                    onClick={() => setRules(rules.filter((r) => r.id !== rule.id))}
+                    aria-label={t('pages.removeQuestion', { n: i + 1 })}
+                    onClick={() => setQuestions(questions.filter((q) => q.id !== question.id))}
                   >
                     <TrashIcon />
                   </Button>
                 </div>
-                {questions.map((q, n) => (
-                  <Field
-                    key={q.id}
-                    label={t('pages.when', {
-                      question: q.text || t('pages.question', { n: n + 1 }),
-                    })}
-                    className="max-w-sm"
-                  >
-                    {(p) => (
-                      <Select
-                        {...p}
-                        value={rule.when[q.id] ?? ''}
-                        onChange={(e) => {
-                          const when = { ...rule.when };
-                          if (e.target.value) when[q.id] = e.target.value;
-                          else delete when[q.id];
-                          changeRule(rule.id, { when });
-                        }}
-                      >
-                        <option value="">{t('pages.any')}</option>
-                        {q.options.map((o, k) => (
-                          <option key={o.id} value={o.id}>
-                            {o.text || t('pages.option', { n: k + 1 })}
-                          </option>
-                        ))}
-                      </Select>
-                    )}
-                  </Field>
-                ))}
-                <DemoPicker
-                  label={t('pages.show')}
-                  value={rule.demos}
-                  demos={demos}
-                  onChange={(value) => changeRule(rule.id, { demos: value })}
-                />
+                <ol className="flex flex-col gap-2" aria-label={t('pages.options')}>
+                  {question.options.map((option, n) => (
+                    <li key={option.id} className="flex gap-2">
+                      <Input
+                        aria-label={t('pages.option', { n: n + 1 })}
+                        placeholder={t('pages.option', { n: n + 1 })}
+                        value={option.text}
+                        maxLength={100}
+                        onChange={(e) =>
+                          changeQuestion(question.id, {
+                            options: question.options.map((o) =>
+                              o.id === option.id ? { ...o, text: e.target.value } : o,
+                            ),
+                          })
+                        }
+                      />
+                      {question.options.length > 2 ? (
+                        <Button
+                          variant="ghost"
+                          aria-label={t('pages.removeOption', { n: n + 1 })}
+                          onClick={() =>
+                            changeQuestion(question.id, {
+                              options: question.options.filter((o) => o.id !== option.id),
+                            })
+                          }
+                        >
+                          <TrashIcon />
+                        </Button>
+                      ) : null}
+                    </li>
+                  ))}
+                </ol>
+                {question.options.length < PAGE_LIMITS.options ? (
+                  <div>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() =>
+                        changeQuestion(question.id, {
+                          options: [...question.options, { id: newId(), text: '' }],
+                        })
+                      }
+                    >
+                      <PlusIcon />
+                      {t('pages.addOption')}
+                    </Button>
+                  </div>
+                ) : null}
               </div>
             </fieldset>
           ))}
-          {rules.length < PAGE_LIMITS.rules ? (
+          {questions.length < PAGE_LIMITS.questions ? (
             <div>
               <Button
                 variant="secondary"
-                onClick={() => setRules([...rules, { id: newId(), when: {}, demos: [] }])}
+                onClick={() =>
+                  setQuestions([
+                    ...questions,
+                    {
+                      id: newId(),
+                      text: '',
+                      options: [
+                        { id: newId(), text: '' },
+                        { id: newId(), text: '' },
+                      ],
+                    },
+                  ])
+                }
               >
                 <PlusIcon />
-                {t('pages.addRule')}
+                {t('pages.addQuestion')}
               </Button>
             </div>
           ) : null}
-          <div className="rounded-2xl border border-line p-5">
-            <DemoPicker
-              label={t('pages.otherwise')}
-              value={content.otherwise}
-              demos={demos}
-              onChange={(value) => onChange({ ...content, otherwise: value })}
-            />
-            <p className="mt-2 text-sm text-muted">{t('pages.otherwiseHint')}</p>
+        </div>
+      </Section>
+
+      {questions.length ? (
+        <Section title={t('pages.rules')} intro={t('pages.rulesHint')}>
+          <div className="flex flex-col gap-4">
+            {rules.map((rule, i) => (
+              <fieldset key={rule.id} className="rounded-xl border border-line bg-surface p-4">
+                <legend className="sr-only">{t('pages.rule', { n: i + 1 })}</legend>
+                <div className="flex flex-col gap-4">
+                  <div className="flex items-center justify-between">
+                    <h3 className="font-medium">{t('pages.rule', { n: i + 1 })}</h3>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      aria-label={t('pages.removeRule', { n: i + 1 })}
+                      onClick={() => setRules(rules.filter((r) => r.id !== rule.id))}
+                    >
+                      <TrashIcon />
+                    </Button>
+                  </div>
+                  {questions.map((q, n) => (
+                    <Field
+                      key={q.id}
+                      label={t('pages.when', {
+                        question: q.text || t('pages.question', { n: n + 1 }),
+                      })}
+                      className="max-w-sm"
+                    >
+                      {(p) => (
+                        <Select
+                          {...p}
+                          value={rule.when[q.id] ?? ''}
+                          onChange={(e) => {
+                            const when = { ...rule.when };
+                            if (e.target.value) when[q.id] = e.target.value;
+                            else delete when[q.id];
+                            changeRule(rule.id, { when });
+                          }}
+                        >
+                          <option value="">{t('pages.any')}</option>
+                          {q.options.map((o, k) => (
+                            <option key={o.id} value={o.id}>
+                              {o.text || t('pages.option', { n: k + 1 })}
+                            </option>
+                          ))}
+                        </Select>
+                      )}
+                    </Field>
+                  ))}
+                  <DemoPicker
+                    label={t('pages.show')}
+                    value={rule.demos}
+                    demos={demos}
+                    onChange={(value) => changeRule(rule.id, { demos: value })}
+                  />
+                </div>
+              </fieldset>
+            ))}
+            {rules.length < PAGE_LIMITS.rules ? (
+              <div>
+                <Button
+                  variant="secondary"
+                  onClick={() => setRules([...rules, { id: newId(), when: {}, demos: [] }])}
+                >
+                  <PlusIcon />
+                  {t('pages.addRule')}
+                </Button>
+              </div>
+            ) : null}
+            <div className="rounded-xl border border-line bg-surface p-4">
+              <DemoPicker
+                label={t('pages.otherwise')}
+                value={content.otherwise}
+                demos={demos}
+                onChange={(value) => onChange({ ...content, otherwise: value })}
+              />
+              <p className="mt-2 text-sm text-muted">{t('pages.otherwiseHint')}</p>
+            </div>
           </div>
-        </section>
+        </Section>
       ) : null}
     </>
   );

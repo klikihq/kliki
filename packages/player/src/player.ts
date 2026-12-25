@@ -27,7 +27,6 @@ export type PlayerHandle = {
 
 const ICONS = {
   back: 'M15 5l-7 7 7 7',
-  next: 'M9 5l7 7-7 7',
   restart: 'M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4v4.5H9',
   full: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5',
   exit: 'M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5',
@@ -232,7 +231,6 @@ function play(
   backText.type = 'button';
   const nextButton = el('button', 'kp-btn');
   nextButton.type = 'button';
-  actions.append(backText, nextButton);
   const formSlot = el('div', 'kp-form-slot');
   bubble.append(heading, caption, formSlot, choices, actions);
   const aiVoice = el('p', 'kp-ai', labels.aiVoice);
@@ -246,7 +244,6 @@ function play(
   progress.append(progressFill);
   const count = el('span', 'kp-count');
   count.hidden = branched; // "3 / 8" would promise steps that this way doesn't pass.
-  const nextIcon = iconButton('next', labels.next);
   const restartIcon = iconButton('restart', labels.restart);
   const pauseButton = iconButton('pause', labels.pause);
   pauseButton.hidden = !data.settings.autoplay || total < 2;
@@ -294,18 +291,31 @@ function play(
       words,
     }),
   );
+  const button = data.end.button && isSafeLink(data.end.button.url) ? data.end.button : null;
+  // The last screen's button also stands above the demo, where the page has a place for it.
+  const offer =
+    button && data.mode === 'page'
+      ? document.querySelector<HTMLAnchorElement>('a[data-kp-offer]')
+      : null;
+  if (offer && button) {
+    offer.href = button.url;
+    offer.rel = 'noopener noreferrer';
+    offer.textContent = text(button.text);
+    offer.onclick = () => hooks.event?.('button_clicked');
+  }
+  actions.append(count, backText, nextButton);
+  chapterButton.append(el('span', '', labels.chapters));
+  chapterButton.classList.add('kp-icon--text');
   bar.append(
     backIcon,
-    progress,
-    count,
-    nextIcon,
+    chapterButton,
+    restartIcon,
+    el('span', 'kp-gap'),
     pauseButton,
     clipButton,
     soundButton,
     wordsButton,
     picker,
-    chapterButton,
-    restartIcon,
     fullButton,
     chapterMenu,
   );
@@ -317,7 +327,6 @@ function play(
   const endMessage = el('p', 'kp-end-message');
   const endForm = el('div', 'kp-form-slot');
   const endActions = el('div', 'kp-actions');
-  const button = data.end.button && isSafeLink(data.end.button.url) ? data.end.button : null;
   const link = el('a', 'kp-btn');
   if (button) {
     link.addEventListener('click', () => hooks.event?.('button_clicked'));
@@ -352,7 +361,7 @@ function play(
     if (form && !endForm.contains(form.node)) endForm.replaceChildren(form.node);
   }
 
-  root.append(live, frame, end, bar);
+  root.append(live, progress, frame, end, bar);
 
   // ---- Voiceover --------------------------------------------------------------
   let sound = kept?.sound ?? false;
@@ -732,7 +741,10 @@ function play(
     count.textContent = `${Math.min(index + 1, total)} / ${total}`;
     backIcon.disabled = index === 0 && !trail.length;
     closeChapters();
-    nextIcon.disabled = atEnd || !!waitingForm() || onlyChoices();
+    // On the way, Back stands beside Next. On the last screen it has only this place.
+    backIcon.hidden = !atEnd;
+    restartIcon.hidden = atEnd || (index === 0 && !trail.length);
+    if (offer) offer.hidden = atEnd;
     if (atEnd) {
       showEnd();
       hooks.event?.('finished');
@@ -962,7 +974,6 @@ function play(
 
   hot.addEventListener('click', forward(true));
   nextButton.addEventListener('click', forward(true));
-  nextIcon.addEventListener('click', forward(false));
   backText.addEventListener(
     'click',
     user(() => back(true)),

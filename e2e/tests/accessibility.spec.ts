@@ -90,7 +90,7 @@ test('a demo is made, published and played with the keyboard alone', async ({ br
   await expect(page.getByRole('dialog')).toBeVisible();
   await tabTo(page, 'button', /^Publish$/);
   await page.keyboard.press('Enter');
-  const address = page.getByRole('dialog').getByLabel('Link', { exact: true });
+  const address = page.getByRole('dialog').getByRole('textbox', { name: 'Link', exact: true });
   await expect(address).toHaveValue(/\/d\//);
   link = await address.inputValue();
   await page.keyboard.press('Escape');

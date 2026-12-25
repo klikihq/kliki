@@ -57,6 +57,10 @@ import {
   Users,
   Video,
   X,
+  ZoomIn,
+  ZoomOut,
+  Bookmark,
+  ImageUp,
   type LucideIcon,
   type LucideProps,
 } from 'lucide-react';
@@ -137,3 +141,7 @@ export const BrowserIcon = icon(AppWindow);
 export const InviteIcon = icon(UserPlus);
 export const RoutingIcon = icon(Split);
 export const FlagIcon = icon(Flag);
+export const ZoomInIcon = icon(ZoomIn);
+export const ZoomOutIcon = icon(ZoomOut);
+export const ChapterIcon = icon(Bookmark);
+export const ReplacePictureIcon = icon(ImageUp);

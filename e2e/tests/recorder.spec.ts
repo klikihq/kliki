@@ -105,7 +105,11 @@ async function popup(tab?: Page): Promise<Page> {
 
 async function startRecording(app: Page, options: { typed?: boolean; pages?: boolean } = {}) {
   const pop = await popup(app);
-  await pop.getByLabel('Keep recording on other sites and in new tabs').check();
+  const follow = pop.getByLabel('Keep recording on other sites and in new tabs');
+  // Open already when something in it was chosen last time.
+  await expect(pop.getByRole('button', { name: 'Start recording' })).toBeVisible();
+  if (!(await follow.isVisible())) await pop.getByText('More options').click();
+  await follow.check();
   await pop
     .getByLabel('Hide what I type wherever pages repeat it')
     .setChecked(options.typed ?? true);

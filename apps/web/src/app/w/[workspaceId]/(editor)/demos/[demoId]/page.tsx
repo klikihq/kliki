@@ -19,6 +19,7 @@ export const metadata: Metadata = { title: 'Editor' };
 
 export default async function EditorPage(props: PageProps<'/w/[workspaceId]/demos/[demoId]'>) {
   const { workspaceId, demoId } = await props.params;
+  const { add } = await props.searchParams;
   const { user, member } = await loadWorkspace(workspaceId);
   if (!member) return null; // The workspace layout shows the no-access message.
 
@@ -61,6 +62,7 @@ export default async function EditorPage(props: PageProps<'/w/[workspaceId]/demo
   const ai = await aiSummary(workspaceId);
   return (
     <Editor
+      startWithVideo={add === 'video'}
       pageScript={pageScriptPath}
       workspaceId={workspaceId}
       demoId={demo.id}

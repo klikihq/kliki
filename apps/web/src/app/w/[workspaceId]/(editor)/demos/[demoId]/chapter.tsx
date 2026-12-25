@@ -28,7 +28,7 @@ export function ChapterCanvas({
   return (
     <div className="flex flex-1 flex-col gap-3 p-4 sm:p-8">
       {watching ? null : <p className="text-sm text-muted">{t('chapter.help')}</p>}
-      <div className="mx-auto flex w-full max-w-2xl flex-col items-center gap-4 rounded-2xl border border-line bg-paper p-8 text-center">
+      <div className="mx-auto flex w-full max-w-3xl flex-col items-center gap-4 rounded-xl border border-line bg-paper px-8 py-14 text-center shadow-lg">
         {image ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img

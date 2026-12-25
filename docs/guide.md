@@ -5,9 +5,10 @@ hotspot that shows the viewer where to click. Viewers click through it in their 
 
 ## 1. Start a demo
 
-On your workspace's page, choose **New demo**. You need to be an editor, admin or owner.
+On your workspace's page, choose **New demo**, and then how to start: with screenshots, a video, a recording, or a
+file. You need to be an editor, admin or owner.
 
-To bring in a demo someone exported, choose **Import file** and pick the `.html` file. It becomes a
+To bring in a demo someone exported, choose **Import file** there and pick the `.html` file. It becomes a
 new draft in your workspace and takes your workspace's theme.
 
 **The quickest way is to record.** With the [browser recorder](extension.md), or the [desktop
@@ -17,7 +18,7 @@ works the same for recorded demos.
 
 ## 2. Add screenshots
 
-Drop images onto the editor, paste one from the clipboard, or choose **Add screenshots**. PNG,
+Drop images onto the editor, paste one from the clipboard, or choose **+ → Add screenshots** above the step list. PNG,
 JPEG and WebP are accepted, up to 20 MB each. Each image becomes a step.
 
 Reorder steps by dragging them in the list on the left, or select one and press **Alt + ↑/↓**.
@@ -92,11 +93,11 @@ that step. Answers appear under **Leads**.
 
 Write `{{first_name}}` (or any name you like) in a caption, button or end message. The value comes
 from a tracked link, or from an answer when a question's **Use the answer as** has the same name. Give
-each one a fallback under **Variables**; it is shown to everyone else.
+each one a fallback under **Variables** on the **Step** tab; it is shown to everyone else.
 
 ## Let viewers choose their way
 
-Under **Where it goes next**, on every step, choose where the next button and the hotspot lead: the step
+On the **Flow** tab of every step, choose where the next button and the hotspot lead: the step
 below, any other step, the end screen, another published demo or a web address. **Add a choice** asks the
 viewer something instead: up to six buttons, each leading somewhere else. Going in circles is fine.
 
@@ -106,16 +107,16 @@ nowhere; the rest is only advice.
 
 ## Chapters
 
-**Add chapter**, below the step list, adds a title screen with a text and, if you like, a picture or a clip. Viewers get
+**+ → Add chapter**, above the step list, adds a title screen with a text and, if you like, a picture or a clip. Viewers get
 a chapter list to jump to each one, except past a form that must be sent.
 
 ## Video and clips
 
-**Add video**, below the step list, records your screen, a window or a tab, with your camera in a corner and your
+**+ → Add video**, above the step list, records your screen, a window or a tab, with your camera in a corner and your
 microphone if you like. Or choose an MP4, WebM or MOV file. Up to 5 minutes either way.
 
 Play it and choose **Cut here** wherever something new begins. Each part becomes a step: a **clip that plays**, only a
-**picture of its last moment**, or nothing. **Clip**, in a step's settings, adds one to a step or chapter that is
+**picture of its last moment**, or nothing. **Clip**, under a step's **Sound** tab, adds one to a step or chapter that is
 already there, or takes it out and leaves the picture.
 
 For viewers a clip starts by itself, without sound. When it ends, its last moment stays, with the hotspot on it. They
@@ -133,7 +134,7 @@ and clips.
 
 ## Voiceover
 
-Under **Voiceover**, record yourself or choose a sound file, up to 2 minutes per step. Write down what is said:
+On a step's **Sound** tab, record yourself or choose a sound file, up to 2 minutes per step. Write down what is said:
 publishing needs it, so that nobody who can't hear is left out. Sound never plays until the viewer turns it on.
 Recording needs a microphone and, like in any browser, an `https://` address (or localhost).
 
@@ -183,7 +184,7 @@ there. Their initials also stand on the step they are on, and their mouse pointe
 
 ## Comments
 
-At the bottom of each step's settings, people who can edit the demo can leave comments and resolve them.
+On each step's **Notes** tab, people who can edit the demo can leave comments and resolve them.
 Viewers never see them, and they aren't in downloads.
 
 ## 6. Preview and publish
@@ -195,7 +196,7 @@ the preview.
 time you publish, a fixed copy is kept; later edits don't change what viewers see until you choose
 **Publish changes**.
 
-In **Share → Link settings** you can:
+In **Share → Link** you can:
 
 - keep it **only for people with the link** (the default) or make it **public**, so search engines
   may list it;
@@ -204,7 +205,7 @@ In **Share → Link settings** you can:
 - limit it to certain **email addresses**. Viewers get a code by email to prove an address is theirs.
   This needs email to be set up on the server.
 
-**Tracked links**, further down, are links for one person or place. Each can carry its own values for
+**Share → Tracked links** makes links for one person or place. Each can carry its own values for
 your variables, and Results shows who came by it. The link's name is never visible to viewers.
 
 **Unpublish** stops the link and every embed. Your draft and versions are kept.
@@ -263,11 +264,11 @@ they come in, an admin adds a [webhook](webhooks.md) in Settings.
 
 ## Show several demos together
 
-**Pages**, in the top bar, has two kinds:
+**Pages**, in the menu, has two kinds:
 
 - A **showcase** lists demos in sections. Its link is a page of its own. The code below it puts the same list,
   with search, into your own app as a **demo hub**; the sites allowed in Settings → Embedding apply to it too.
-- A **routing page** asks one to three questions. Rules decide which demos an answer shows. Every rule that
+- A **routing page** asks one to three questions, one after the other. Rules decide which demos an answer shows. Every rule that
   fits counts, from top to bottom. If none fits, visitors see the demos you chose for that.
 
 A page is off until you switch it on. After that, saved changes show at once. Only published demos appear, with

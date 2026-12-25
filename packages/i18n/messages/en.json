@@ -412,7 +412,28 @@
     "recordAgain": "Record again",
     "frame": "Frame",
     "frameLabel": "Around upright pictures",
-    "frameHint": "For demos of phone apps. Wide pictures stay as they are."
+    "frameHint": "For demos of phone apps. Wide pictures stay as they are.",
+    "tabs": {
+      "step": "Step",
+      "flow": "Flow",
+      "sound": "Sound",
+      "notes": "Notes"
+    },
+    "settingsOf": "Settings of this step",
+    "stepCount": "{count} steps",
+    "stepCountOne": "1 step",
+    "noSteps": "No steps yet",
+    "addSteps": "Add steps",
+    "addScreenshotsHelp": "Or drop them on the list",
+    "addVideoHelp": "Cut it into steps",
+    "addChapterHelp": "A title screen of its own",
+    "hideInformation": "Hide information",
+    "replacePicture": "Replace picture",
+    "pictureReplaced": "Picture replaced.",
+    "tools": "Picture tools",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "wholeDemo": "Whole demo"
   },
   "shortcuts": {
     "undo": "Undo",
@@ -479,7 +500,14 @@
     "downloadForms": "Forms are left out of the file, because it can't send answers. It doesn't report visits either.",
     "checkPath": "The way through this demo has {count} thing(s) to check.",
     "openMap": "Open the map",
-    "downloadLinks": "Buttons that lead to another demo go to the end screen in the file, because it can't reach this server."
+    "downloadLinks": "Buttons that lead to another demo go to the end screen in the file, because it can't reach this server.",
+    "tabs": {
+      "link": "Link",
+      "embed": "Embed",
+      "tracked": "Tracked links",
+      "download": "Download"
+    },
+    "shareTabs": "Ways to share"
   },
   "embed": {
     "title": "Embed",
@@ -603,6 +631,7 @@
     "follow": "Keep recording on other sites and in new tabs",
     "pages": "Save the web pages themselves, so texts and pictures can be changed later",
     "pagesNote": "The whole page is saved, also the parts further down that you don't see. Covered details are saved as dots.",
+    "moreOptions": "More options",
     "fieldsNote": "Text in fields always shows as dots. Passwords and card numbers are never recorded.",
     "start": "Start recording",
     "blockedPage": "The browser doesn't let extensions record this page. Open the product you want to show and try again.",
@@ -1279,7 +1308,9 @@
     "showAll": "Show all",
     "empty": "There are no demos here at the moment.",
     "back": "Back to all demos",
-    "showDemos": "Show demos",
+    "questionOf": "Question {n} of {total}",
+    "stepCount": "{count} steps",
+    "stepCountOne": "1 step",
     "forYou": "Demos for you",
     "answers": "You answered: {answers}.",
     "change": "Change answers"
@@ -1507,6 +1538,8 @@
     "unsaved": "Unsaved changes",
     "goLive": "Switch on",
     "goOff": "Switch off",
+    "linkTitle": "Sharing",
+    "headingTitle": "Heading",
     "isLive": "This page is live. Saved changes show at once.",
     "isOff": "This page is off. Only your team can see it here.",
     "nowLive": "The page is live.",

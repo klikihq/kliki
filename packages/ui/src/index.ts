@@ -4,6 +4,7 @@ export { Field, Input, Select, Textarea } from './field';
 export { Alert } from './alert';
 export { Card } from './card';
 export * from './icons';
+export { Tabs, TabsContent, TabsList, TabsTrigger } from './tabs';
 export { Badge } from './badge';
 export { EmptyState, PageHeader, Section } from './layout';
 export { Dialog, DialogClose, DialogContent, DialogTrigger } from './dialog';

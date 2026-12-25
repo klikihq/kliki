@@ -3,13 +3,15 @@ import { join } from 'node:path';
 import { inflateRawSync } from 'node:zlib';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import {
+  addStep,
   adminState,
   asPerson,
   asVisitor,
   loadStory,
   makeScreenshot,
-  newVisitor,
   newDemo,
+  newVisitor,
+  openTab,
 } from './helpers';
 
 test.describe.configure({ mode: 'serial', timeout: 90_000 });
@@ -97,10 +99,10 @@ test('a video file is cut into a clip and a picture', async ({ browser }) => {
 
   // The first step is the clip, and the other only a picture.
   await steps(page).nth(1).click();
+  await openTab(page, 'Sound');
   await expect(page.getByRole('button', { name: 'Add a clip' })).toBeVisible();
   await steps(page).nth(0).click();
   await expect(page.getByLabel('Clip of this step')).toBeVisible();
-  await expect(page.getByText("A clip can't be blurred.")).toBeVisible();
   const seconds = await page
     .getByLabel('Clip of this step')
     .evaluate(async (v: HTMLVideoElement) => {
@@ -109,6 +111,8 @@ test('a video file is cut into a clip and a picture', async ({ browser }) => {
     });
   expect(seconds).toBeGreaterThan(0.9);
   expect(seconds).toBeLessThan(1.15);
+  await openTab(page, 'Step');
+  await expect(page.getByText("A clip can't be blurred.")).toBeVisible();
   await page.getByLabel('What should the viewer do or notice?').fill('Watch this');
   await page.getByRole('button', { name: 'Add hotspot' }).click();
   await saved(page);
@@ -119,6 +123,7 @@ test('a video file is cut into a clip and a picture', async ({ browser }) => {
   await share.getByRole('button', { name: 'Publish' }).click();
   await expect(share.getByText('Write down what is said')).toBeVisible();
   await page.keyboard.press('Escape');
+  await openTab(page, 'Sound');
   await page.getByLabel('What is said in the clip').fill('One long tone.');
   await saved(page);
   await context.close();
@@ -128,8 +133,9 @@ test('screen, camera and microphone are recorded together', async ({ browser }) 
   const { page, context } = await adminPage(browser);
   await page.goto(demoUrl);
   await steps(page).nth(1).click();
-  await page.getByRole('button', { name: 'Add chapter' }).click();
+  await addStep(page, 'Add chapter');
   await page.getByLabel('Title', { exact: true }).fill('The team');
+  await openTab(page, 'Sound');
   await page.getByRole('button', { name: 'Add a clip' }).click();
   const dialog = page.getByRole('dialog', { name: 'Add a clip' });
   await dialog.getByLabel('Camera').check();
@@ -149,7 +155,7 @@ test('screen, camera and microphone are recorded together', async ({ browser }) 
   const share = page.getByRole('dialog', { name: 'Share' });
   await share.getByRole('button', { name: 'Publish' }).click();
   await expect(share.getByText('Published.')).toBeVisible();
-  const link = await share.getByRole('textbox', { name: 'Link' }).inputValue();
+  const link = await share.getByRole('textbox', { name: 'Link', exact: true }).inputValue();
   publicId = link.split('/').pop()!;
   await context.close();
 });
@@ -211,7 +217,7 @@ test('upright pictures sit in a phone', async ({ browser }) => {
   const share = page.getByRole('dialog', { name: 'Share' });
   await share.getByRole('button', { name: 'Publish' }).click();
   await expect(share.getByText('Published.')).toBeVisible();
-  const link = await share.getByRole('textbox', { name: 'Link' }).inputValue();
+  const link = await share.getByRole('textbox', { name: 'Link', exact: true }).inputValue();
   if (process.env.SHOT) await download(page, 'Document (PDF)');
   await context.close();
 
@@ -242,9 +248,10 @@ test('upright pictures sit in a phone', async ({ browser }) => {
 /** Downloads a demo in one of its formats. */
 async function download(page: Page, format: string) {
   const share = page.getByRole('dialog', { name: 'Share' });
+  await openTab(page, 'Download');
   await share.getByLabel('Format').selectOption({ label: format });
   const waiting = page.waitForEvent('download', { timeout: 80_000 });
-  await share.getByText('Download', { exact: true }).last().click();
+  await share.getByRole('tabpanel').getByText('Download', { exact: true }).click();
   const file = await waiting;
   const path = await file.path();
   if (process.env.SHOT) await file.saveAs(`${process.env.SHOT}/${file.suggestedFilename()}`);
