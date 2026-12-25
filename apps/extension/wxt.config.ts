@@ -11,7 +11,22 @@ mkdirSync(`${publicDir}/icons`, { recursive: true });
 for (const size of [16, 32, 48, 128])
   cpSync(`${icons}/icon-${size}.png`, `${publicDir}/icons/${size}.png`);
 
+/** Chrome refuses files with these characters: "isn't UTF-8 encoded". Written as \uXXXX they are fine. */
+const plainCharacters = {
+  name: 'plain-characters',
+  enforce: 'post' as const,
+  generateBundle(_: unknown, bundle: Record<string, { type: string; code?: string }>) {
+    for (const file of Object.values(bundle))
+      if (file.type === 'chunk' && file.code)
+        file.code = file.code.replace(
+          /[\ufdd0-\ufdef\ufeff\ufffe\uffff]/g,
+          (c) => `\\u${c.charCodeAt(0).toString(16)}`,
+        );
+  },
+};
+
 export default defineConfig({
+  vite: () => ({ plugins: [plainCharacters] }),
   srcDir: 'src',
   publicDir: '.generated-public',
   outDirTemplate: e2e ? 'e2e' : 'recorder',

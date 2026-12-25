@@ -6,9 +6,11 @@ import { useCallback, useState } from 'react';
 import { useT } from '@/components/i18n';
 import { CANVAS_SIZES } from './canvas';
 import { ChapterCanvas } from './chapter';
-import { EndPreview } from './editor';
+import { EndPreview, stepImages } from './editor';
 import { useLive } from './live';
 import { Cursors, People, StepPeople, useFollow, useHere } from './people';
+import { PageCanvas } from './page-canvas';
+import { useWebPage } from './web-page';
 import { useDemoDoc, useImages, type SignedImage } from './use-demo-doc';
 
 /** The draft as it is being made, for people who may look but not change it. */
@@ -18,6 +20,7 @@ export function Watch(props: {
   initialState: string;
   initialImages: SignedImage[];
   themeColor: string;
+  pageScript: string;
 }) {
   const t = useT();
   const demo = useDemoDoc(props.demoId, props.initialState);
@@ -25,7 +28,7 @@ export function Watch(props: {
   const { images, refresh } = useImages(
     props.workspaceId,
     props.initialImages,
-    steps.flatMap((s) => (s.assetId ? [s.assetId] : [])),
+    steps.flatMap(stepImages),
   );
   const [chosen, setChosen] = useState<string | null>(null);
   const [following, setFollowing] = useState<string | null>(null);
@@ -48,6 +51,7 @@ export function Watch(props: {
     go(id);
   };
   const image = step?.assetId ? (images.get(step.assetId) ?? null) : null;
+  const webPage = useWebPage(props.workspaceId, step?.page?.assetId ?? null);
   const here = useHere(live);
   const n = step ? steps.indexOf(step) + 1 : 0;
 
@@ -122,6 +126,24 @@ export function Watch(props: {
           <p className="text-sm text-muted">{t('live.watching')}</p>
           {step?.kind === 'chapter' ? (
             <ChapterCanvas step={step} image={image} watching />
+          ) : step?.page ? (
+            <>
+              <PageCanvas
+                key={step.id}
+                step={step}
+                loaded={webPage.page}
+                failed={webPage.failed}
+                onRetry={webPage.retry}
+                images={images}
+                scriptPath={props.pageScript}
+                index={n - 1}
+                total={steps.length}
+                themeColor={props.themeColor}
+                live={live}
+                chosen={null}
+              />
+              <p className="mx-auto w-full max-w-5xl whitespace-pre-wrap">{step.caption}</p>
+            </>
           ) : step ? (
             <>
               <div

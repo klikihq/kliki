@@ -34,6 +34,8 @@ your settings and data. To put it on the internet for others, or to run it from 
 ## What works today
 
 - **Record** with a [Chrome and Edge extension](docs/extension.md). What you type is never recorded.
+- **Save the web pages themselves** instead of pictures: change names and numbers, hide parts, find and replace
+  across the demo, and link pages so viewers can explore. [How close the copies are](docs/web-pages.md).
 - **Record any program** on macOS and Windows with the [desktop recorder](docs/desktop.md). New; its installers
   aren't signed yet.
 - **Describe a demo in words** and [watch a browser record it](docs/prompt-recording.md). Experimental;
@@ -55,10 +57,9 @@ your settings and data. To put it on the internet for others, or to run it from 
 
 Not built yet, in this order. No dates are promised.
 
-1. HTML demos, where text and numbers stay editable
-2. Video steps, and export to video, GIF and PDF
-3. AI help with writing and checking demos, and an API
-4. Voiceovers in your own voice, only with proven consent
+1. Video steps, and export to video, GIF and PDF
+2. AI help with writing and checking demos, and an API
+3. Voiceovers in your own voice, only with proven consent
 
 ## Documentation
 
@@ -66,8 +67,9 @@ Not built yet, in this order. No dates are promised.
 | ------------------------------------------ | -------------------------------------- | ------------------------------------ |
 | [Making a demo](docs/guide.md)             | [Self-hosting](docs/self-hosting.md)   | [Contributing](CONTRIBUTING.md)      |
 | [Browser recorder](docs/extension.md)      | [Configuration](docs/configuration.md) | [Architecture](docs/architecture.md) |
+| [Saved web pages](docs/web-pages.md)       | [Upgrading](docs/upgrading.md)         | [Demo format](docs/demo-format.md)   |
 | [Desktop recorder](docs/desktop.md)        | [Backup and restore](docs/backup.md)   | [API](docs/api.md)                   |
-| [Record with AI](docs/prompt-recording.md) | [Upgrading](docs/upgrading.md)         | [Demo format](docs/demo-format.md)   |
+| [Record with AI](docs/prompt-recording.md) |                                        |                                      |
 | [Results and privacy](docs/analytics.md)   | [Security](SECURITY.md)                | [Brand and renaming](docs/brand.md)  |
 | [Webhooks](docs/webhooks.md)               |                                        |                                      |
 
@@ -84,6 +86,6 @@ project, so please report anything that looks wrong, and send security issues th
 
 ## Licence
 
-[AGPL-3.0](LICENSE). The player (`packages/player`) and the demo file schema (`packages/schema`) are
-[MIT](packages/player/LICENSE), so you can embed demos and read or write demo files freely.
+[AGPL-3.0](LICENSE). The player (`packages/player`), saved web pages (`packages/page`) and the demo file
+schema (`packages/schema`) are [MIT](packages/player/LICENSE), so you can embed demos and read or write demo files freely.
 Third-party licences: [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).

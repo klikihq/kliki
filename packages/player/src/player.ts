@@ -14,6 +14,7 @@ import {
   type PlayerStep,
   type PlayerTarget,
 } from './types';
+import { openWebPage, type Place, type WebPageView } from './web-page';
 
 export type PlayerHandle = {
   readonly index: number;
@@ -151,7 +152,7 @@ function play(
   let index = kept?.index ?? 0;
   /** Steps already passed, so Back returns the way the viewer came. */
   let trail: number[] = kept?.trail ?? [];
-  const branched = steps.some((s) => s.next || s.choices?.length);
+  const branched = steps.some((s) => s.next || s.choices?.length || s.page?.links.length);
   let playing = kept?.playing ?? (data.settings.autoplay && total > 1);
   let timer: ReturnType<typeof setTimeout> | undefined;
   let hintTimer: ReturnType<typeof setTimeout> | undefined;
@@ -427,22 +428,58 @@ function play(
     timer = setTimeout(() => next(), wait * 1000);
   }
 
-  type Loaded = { img: HTMLImageElement; width: number; ready: boolean; done: Promise<boolean> };
+  type Loaded = {
+    node: HTMLElement;
+    web: WebPageView | null;
+    width: number;
+    ready: boolean;
+    done: Promise<boolean>;
+  };
+  /** Frames have no address of their own, so ours must be a whole one. */
+  const script = () => {
+    const given = data.pageScript ?? { src: '' };
+    return 'src' in given ? { src: new URL(given.src, location.href).href } : given;
+  };
+  /** What a step shows, and how large it is. */
+  const sizeOf = (step: PlayerStep) => step.page ?? step.image;
   const loaded = new Map<number, Loaded>();
 
   /** Loads and decodes a step's image off screen, so showing it later never flashes. */
   function load(i: number): Loaded | null {
-    const image = steps[i]!.image;
-    if (!image) return null;
+    const { image, page } = steps[i]!;
     const width = stage.clientWidth || root.clientWidth;
     const existing = loaded.get(i);
     // Reuse it unless the player has grown a lot since, such as in full screen.
-    if (existing && width <= existing.width * 1.3) return existing;
+    if (existing && (existing.web || width <= existing.width * 1.3)) return existing;
+    if (page) {
+      const web = openWebPage(
+        zoom,
+        page,
+        data.files ?? {},
+        script(),
+        [...page.links.map((l) => l.k), steps[i]!.hotspot?.k].filter((k) => typeof k === 'number'),
+      );
+      const entry: Loaded = { node: web.node, web, width, ready: false, done: web.done };
+      entry.done = web.done.then((ok) => {
+        entry.ready = ok;
+        if (!ok && loaded.get(i) === entry) forget(i);
+        return ok;
+      });
+      loaded.set(i, entry);
+      return entry;
+    }
+    if (!image) return null;
     const node = el('img', 'kp-img');
     node.alt = '';
     node.decoding = 'sync';
     setImage(node, image, sizes());
-    const entry: Loaded = { img: node, width, ready: false, done: Promise.resolve(false) };
+    const entry: Loaded = {
+      node,
+      web: null,
+      width,
+      ready: false,
+      done: Promise.resolve(false),
+    };
     entry.done = node.decode().then(
       () => (entry.ready = true),
       () => {
@@ -454,10 +491,17 @@ function play(
     return entry;
   }
 
+  /** A page lives in the stage while it is loaded, because moving a frame empties it. */
+  function forget(i: number) {
+    const entry = loaded.get(i);
+    if (entry?.web) entry.node.remove();
+    loaded.delete(i);
+  }
+
   /** Keeps only the steps next to the current one in memory. */
   function preload() {
     for (const i of loaded.keys())
-      if (Math.abs(i - index) > 1 && i !== trail[trail.length - 1]) loaded.delete(i);
+      if (Math.abs(i - index) > 1 && i !== trail[trail.length - 1]) forget(i);
     const step = steps[index];
     const target = step?.next ?? step?.choices?.[0]?.target;
     const ahead = target?.to === 'step' ? indexOf(target.step) : index + 1;
@@ -470,11 +514,12 @@ function play(
 
   function layout() {
     const step = steps[shown];
+    const size = step && sizeOf(step);
     if (!step || index >= total) return postHeight();
     const width = stage.clientWidth || root.clientWidth;
     const narrow = width > 0 && width < NARROW_WIDTH;
     root.classList.toggle('kp--narrow', narrow);
-    if (step.kind === 'chapter' || !step.image) {
+    if (step.kind === 'chapter' || !size) {
       zoom.style.transform = '';
       bubble.style.left = '';
       bubble.style.top = '';
@@ -482,16 +527,15 @@ function play(
       return postHeight();
     }
     if (!width) return;
-    const height = (width * step.image.height) / step.image.width;
-    const spot = step.hotspot
-      ? {
-          x: (step.hotspot.x / 100) * width,
-          y: (step.hotspot.y / 100) * height,
-          w: (step.hotspot.w / 100) * width,
-          h: (step.hotspot.h / 100) * height,
-        }
-      : null;
-    const z = zoomTo({ w: width, h: height }, { w: step.image.width, h: step.image.height }, spot);
+    const height = (width * size.height) / size.width;
+    const place = placeSpots(step, width);
+    const spot = place && {
+      x: (place.x / 100) * width,
+      y: (place.y / 100) * height,
+      w: (place.w / 100) * width,
+      h: (place.h / 100) * height,
+    };
+    const z = zoomTo({ w: width, h: height }, { w: size.width, h: size.height }, spot);
     zoom.style.transform = z.scale === 1 ? '' : `translate(${z.x}px, ${z.y}px) scale(${z.scale})`;
     if (narrow) {
       bubble.style.left = '';
@@ -509,6 +553,36 @@ function play(
       bubble.dataset['side'] = placed.side;
     }
     postHeight();
+  }
+
+  const links = el('div', 'kp-links');
+  zoom.append(links);
+  /** Without a guide, the page's own links are the way on. */
+  const explores = (step: PlayerStep | undefined) =>
+    !!step?.page && !step.page.guide && step.page.links.length > 0;
+
+  /** Puts the hotspot and the links where their elements are. Returns the hotspot's place. */
+  function placeSpots(step: PlayerStep, width: number) {
+    const web = loaded.get(shown)?.web;
+    web?.fit(width);
+    const put = (node: HTMLElement, p: Place) => {
+      node.style.left = `${p.x}%`;
+      node.style.top = `${p.y}%`;
+      node.style.width = `${p.w}%`;
+      node.style.height = `${p.h}%`;
+    };
+    for (const [i, { k }] of (step.page?.links ?? []).entries()) {
+      const node = links.children[i] as HTMLElement | undefined;
+      const at = web?.place(k);
+      if (!node) continue;
+      node.hidden = !at;
+      if (at) put(node, at);
+    }
+    if (!step.hotspot || explores(step)) return null;
+    const { k } = step.hotspot;
+    const place = (typeof k === 'number' && web?.place(k)) || step.hotspot;
+    put(hot, place);
+    return place;
   }
 
   let shown = -1; // the step on screen; differs from `index` while its image loads
@@ -556,7 +630,7 @@ function play(
     }
     const entry = load(index);
     // The first step has nothing to keep on screen, so it appears at once.
-    if (!entry || entry.ready || shown < 0) show(entry, focus);
+    if (!entry || entry.ready || (shown < 0 && !entry.web)) show(entry, focus);
     else {
       setBusy(true);
       void entry.done.then(() => {
@@ -579,13 +653,16 @@ function play(
     const chapter = step.kind === 'chapter';
     root.classList.toggle('kp--chapter', chapter);
     zoom.querySelector('.kp-img')?.remove();
+    zoom.querySelector('.kp-web--on')?.classList.remove('kp-web--on');
     stage.hidden = !entry;
-    if (entry && step.image) {
+    const size = sizeOf(step);
+    if (entry && size) {
       void entry.done.then((ok) => {
         if (ticket === waiting) error.hidden = ok;
       });
-      stage.style.aspectRatio = `${step.image.width} / ${step.image.height}`;
-      zoom.prepend(entry.img);
+      stage.style.aspectRatio = `${size.width} / ${size.height}`;
+      if (entry.web) entry.node.classList.add('kp-web--on');
+      else zoom.prepend(entry.node);
     }
     heading.textContent = text(step.heading ?? '');
     heading.hidden = !step.heading;
@@ -596,7 +673,25 @@ function play(
     bubble.classList.toggle('kp-bubble--form', !!form);
     const nextText = text(step.buttonText || (form && !form.sent ? labels.skip : labels.next));
     nextButton.textContent = nextText;
-    nextButton.hidden = !!waitingForm() || !!step.choices?.length;
+    const alone = explores(step);
+    nextButton.hidden = !!waitingForm() || !!step.choices?.length || alone;
+    links.replaceChildren(
+      ...(step.page?.links ?? []).map((l) => {
+        const node = el('button', 'kp-link');
+        node.type = 'button';
+        node.setAttribute('aria-label', entry?.web?.nameOf(l.k) || nextText);
+        node.addEventListener(
+          'click',
+          user(() => {
+            if (root.hasAttribute('aria-busy')) return;
+            const form = waitingForm();
+            if (form) form.focus();
+            else follow(l.target, true);
+          }),
+        );
+        return node;
+      }),
+    );
     choices.replaceChildren(
       ...(waitingForm() ? [] : (step.choices ?? [])).map((choice) => {
         const node = el('button', 'kp-btn', text(choice.text));
@@ -615,13 +710,9 @@ function play(
     choices.hidden = !choices.childElementCount;
     nextButton.classList.toggle('kp-btn--quiet', !!form && !form.sent);
     backText.hidden = index === 0 && !trail.length;
-    if (step.hotspot) {
+    if (step.hotspot && !alone) {
       hot.hidden = false;
       hot.className = `kp-hot kp-hot--${step.hotspot.style}`;
-      hot.style.left = `${step.hotspot.x}%`;
-      hot.style.top = `${step.hotspot.y}%`;
-      hot.style.width = `${step.hotspot.w}%`;
-      hot.style.height = `${step.hotspot.h}%`;
       hot.setAttribute('aria-label', `${nextText}: ${nameOf(step)}`.slice(0, 160));
     } else {
       hot.hidden = true;
@@ -633,12 +724,19 @@ function play(
     showSound();
     speak();
     layout();
+    // Fonts that come late move things.
+    if (entry?.web) void entry.done.then(() => ticket === waiting && layout());
     preload();
     schedule();
     if (!focus) return;
     if (form && !form.sent) form.focus();
     else
-      (step.hotspot ? hot : (choices.querySelector('button') ?? nextButton)).focus({
+      (hot.hidden
+        ? (choices.querySelector('button') ??
+          (alone ? links.querySelector<HTMLElement>('button:not([hidden])') : null) ??
+          nextButton)
+        : hot
+      ).focus({
         preventScroll: true,
       });
   }
@@ -653,7 +751,8 @@ function play(
     return found < 0 ? index + 1 : found;
   };
   /** Choices are the only way on: there is no hotspot beside them. */
-  const onlyChoices = () => !!steps[index]?.choices?.length && !steps[index]?.hotspot;
+  const onlyChoices = () =>
+    explores(steps[index]) || (!!steps[index]?.choices?.length && !steps[index]?.hotspot);
 
   function jump(target: number, focus: boolean) {
     trail = [...trail, index].slice(-500);
@@ -733,7 +832,8 @@ function play(
       if (root.hasAttribute('aria-busy')) return;
       const form = waitingForm();
       if (form) form.focus();
-      else if (onlyChoices()) choices.querySelector('button')?.focus();
+      else if (onlyChoices())
+        (choices.querySelector('button') ?? links.querySelector('button'))?.focus();
       else next(focus);
     });
 
@@ -758,17 +858,75 @@ function play(
   );
   pauseButton.addEventListener('click', togglePlay);
   retry.addEventListener('click', () => {
-    loaded.delete(index);
+    forget(index);
     render(true);
   });
   // A click beside the hotspot shows where to click instead of doing nothing.
   zoom.addEventListener('click', (event) => {
-    if (event.target === hot || hot.contains(event.target as Node) || hot.hidden) return;
+    const target = event.target as Node;
+    if (hot.contains(target) || links.contains(target)) return;
+    if (hot.hidden) {
+      links.classList.remove('kp-hint');
+      void links.offsetWidth;
+      links.classList.add('kp-hint');
+      return;
+    }
     hot.classList.remove('kp-hint');
     void hot.offsetWidth;
     hot.classList.add('kp-hint');
     hintTimer = setTimeout(() => hot.classList.remove('kp-hint'), 1200);
   });
+  // Without a guide the page can be scrolled like the real one.
+  /** The way in which there was nothing left to scroll: that is for the page around us. */
+  let edge: string | null = null;
+  const scrollAt = (x: number, y: number, dx: number, dy: number): boolean => {
+    const step = steps[shown];
+    const web = loaded.get(shown)?.web;
+    if (!web || !step?.page || step.page.guide) return false;
+    const box = zoom.getBoundingClientRect();
+    const scale = box.width / step.page.width;
+    const way = `${shown} ${Math.sign(dx)} ${Math.sign(dy)}`;
+    if (edge === way) return false;
+    void web
+      .scroll(
+        ((x - box.left) / box.width) * 100,
+        ((y - box.top) / box.height) * 100,
+        dx / scale,
+        dy / scale,
+      )
+      .then((moved) => {
+        edge = moved ? null : way;
+        if (moved) layout();
+      });
+    return true;
+  };
+  zoom.addEventListener(
+    'wheel',
+    (e) => {
+      if (!e.ctrlKey && scrollAt(e.clientX, e.clientY, e.deltaX, e.deltaY)) e.preventDefault();
+    },
+    { passive: false },
+  );
+  let finger: { x: number; y: number } | null = null;
+  zoom.addEventListener(
+    'touchstart',
+    (e) => {
+      const [t] = e.touches;
+      finger = e.touches.length === 1 && t ? { x: t.clientX, y: t.clientY } : null;
+    },
+    { passive: true },
+  );
+  zoom.addEventListener(
+    'touchmove',
+    (e) => {
+      const [t] = e.touches;
+      if (!finger || !t) return;
+      if (scrollAt(t.clientX, t.clientY, finger.x - t.clientX, finger.y - t.clientY))
+        e.preventDefault();
+      finger = { x: t.clientX, y: t.clientY };
+    },
+    { passive: false },
+  );
   root.addEventListener('keydown', (event) => {
     const target = event.target as HTMLElement;
     if (target.closest('input, textarea, select, [contenteditable="true"]')) return;

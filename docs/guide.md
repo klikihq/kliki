@@ -1,6 +1,6 @@
 # Making a demo
 
-A demo is a series of screenshots. Each screenshot is a step, with a caption and, if you like, a
+A demo is a series of steps. Each shows a screenshot, or a [saved web page](web-pages.md), with a caption and, if you like, a
 hotspot that shows the viewer where to click. Viewers click through it in their browser.
 
 ## 1. Start a demo
@@ -42,6 +42,31 @@ else private. Then choose **Blur** or **Cover with a box**.
 This changes the stored image for good. The original is deleted and can't be brought back by undo,
 by restoring a version, or by anyone else. Every step, version and published demo that uses the
 screenshot shows the changed image.
+
+## Saved web pages
+
+If you ticked **Save the web pages themselves** in the [browser recorder](extension.md), steps show the page
+itself instead of a picture of it. Click something on it, or find it by its text on the right. Then you can:
+
+- change its **text**, field hints and descriptions, or **replace a picture**;
+- **hide** it;
+- **point** the hotspot at it. The hotspot follows, even when a changed text moves it;
+- **make it a link** to a step, the end, another demo or a web address.
+
+**⋯ → Find and replace** changes a name or number in every step at once, also in captions.
+
+**Let viewers explore:** switch off **Point out where to click**. Viewers then scroll the page and find their way
+by the links you set. Steps with and without guidance can be mixed.
+
+**The whole page was saved, also the parts that aren't in view.** Look through it with **Find on this page**.
+Published demos and downloaded files never contain what you changed or hid. People who can edit the demo can still
+bring it back, until you choose **Remove the originals for good**.
+
+A step's recorded picture still shows the old words, so it is left out when you publish a changed page. Link previews
+and lists of demos then use the next step that has one. In the editor, the step list keeps showing it.
+
+How close the copies are, and what they can't show, is in [web-pages.md](web-pages.md). If one doesn't look right,
+**Use the picture instead**.
 
 ## 5. The end screen
 

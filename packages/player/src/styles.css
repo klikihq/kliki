@@ -65,6 +65,48 @@
   -webkit-user-drag: none;
 }
 
+/* A saved web page, laid out at its own size and scaled to the stage. */
+.kp-web {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+}
+.kp-web--on {
+  visibility: visible;
+}
+.kp-web iframe {
+  display: block;
+  border: 0;
+  background: #fff;
+  transform-origin: 0 0;
+}
+[dir='rtl'] .kp-web {
+  direction: ltr;
+}
+.kp-link {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  cursor: pointer;
+}
+.kp-link:focus-visible {
+  outline: 3px solid var(--kp-color);
+  outline-offset: 2px;
+}
+.kp-links.kp-hint .kp-link {
+  animation: kp-link-hint 1.2s ease-out;
+}
+@keyframes kp-link-hint {
+  0%,
+  60% {
+    box-shadow: 0 0 0 3px var(--kp-color);
+  }
+}
+
 /* Hotspot: the whole area is clickable, at least 44 px for fingers. */
 .kp-hot {
   position: absolute;

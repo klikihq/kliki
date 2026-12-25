@@ -35,6 +35,8 @@ import { FormSection, VariablesSection } from './form-editor';
 import type { Notice } from './editor';
 import type { DemoDoc, SignedImage } from './use-demo-doc';
 import { SharedTextarea } from './shared-text';
+import { PageSection } from './page-section';
+import type { LoadedPage, Spot } from './web-page';
 import { VoiceSection } from './voice-section';
 
 type Props = {
@@ -48,6 +50,11 @@ type Props = {
   demo: DemoDoc;
   themeStyle: HotspotStyle;
   image: SignedImage | null;
+  /** The step's saved web page, once it is loaded. */
+  webPage: LoadedPage | null;
+  chosen: number | null;
+  onChoose: (k: number | null) => void;
+  placeOf: (k: number) => Spot | undefined;
   blurAreas: Area[] | null;
   onBlurAreas: (areas: Area[] | null) => void;
   onImageReplaced: (image: SignedImage) => void;
@@ -103,6 +110,22 @@ function StepPanel(props: Props & { step: DraftStep }) {
           demoId={props.demoId}
           step={step}
           onImage={props.onImageReplaced}
+        />
+      ) : null}
+      {step.page && props.webPage ? (
+        <PageSection
+          key={`page-${step.id}`}
+          doc={doc}
+          demo={props.demo}
+          demoId={props.demoId}
+          step={step}
+          loaded={props.webPage}
+          chosen={props.chosen}
+          onChoose={props.onChoose}
+          placeOf={props.placeOf}
+          onImage={props.onImageReplaced}
+          onNotice={props.onNotice}
+          linkable={props.linkable}
         />
       ) : null}
       <Section title={t(chapter ? 'chapter.text' : 'editor.caption')}>
@@ -197,6 +220,8 @@ function StepPanel(props: Props & { step: DraftStep }) {
                 </Button>
               </div>
             </>
+          ) : step.page ? (
+            <p className="text-sm text-muted">{t('webPage.noHotspot')}</p>
           ) : (
             <>
               <p className="text-sm text-muted">{t('editor.noHotspot')}</p>
@@ -233,7 +258,7 @@ function StepPanel(props: Props & { step: DraftStep }) {
       />
       <FormSection key={step.id} doc={doc} place={step.id} form={step.form ?? null} />
       <VariablesSection doc={doc} variables={props.demo.variables} />
-      {chapter ? null : <BlurSection {...props} />}
+      {chapter || step.page ? null : <BlurSection {...props} />}
       <CommentsSection
         key={`comments-${step.id}`}
         demoId={props.demoId}

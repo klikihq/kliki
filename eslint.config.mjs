@@ -16,6 +16,7 @@ export default defineConfig([
     'packages/db/src/generated/**',
     'apps/web/next-env.d.ts',
     'e2e/test-results/**',
+    'e2e/test-results-sites/**',
     'apps/desktop/test-results/**',
     'e2e/playwright-report/**',
     'docs/brand/logo-options/**',

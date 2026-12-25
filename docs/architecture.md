@@ -23,6 +23,7 @@ worker to run. "Record with AI" can add a browser container.
 | `apps/sample-app`              | Harbour, a made-up product, and a stand-in AI, for tests                                         |
 | `packages/schema`              | Shape and limits of a demo, a demo file and a recording. MIT                                     |
 | `packages/player`              | Plays demos. Plain TypeScript without a framework, used by links, embeds and exported files. MIT |
+| `packages/page`                | Saved web pages: capturing, cleaning, changing and showing them. MIT                             |
 | `packages/doc`                 | The editor's data: one [Yjs](https://yjs.dev) document per demo                                  |
 | `packages/capture`             | What every recorder shares: naming elements, captions, hotspots, hiding private details          |
 | `packages/autopilot`           | Carries out a recording plan in a browser and decides what is safe. No database                  |
@@ -56,6 +57,13 @@ worker to run. "Record with AI" can add a browser container.
   sound.
 - **Files are private.** Every link to one is signed and expires.
 - **Demo pages** run only the player, under a strict content security policy. Captions are shown as text.
+- **Saved web pages are not trusted.** The server keeps only known elements, attributes and styles; scripts, forms
+  that send and addresses of other sites are dropped. A page is shown in a frame with `sandbox="allow-scripts"`
+  and **without** `allow-same-origin`, so it has no access to Kliki, its cookies or the page around it. Its own
+  content policy runs one script, ours, and loads only signed files. The two sides talk through a private
+  message channel, and every answer is checked. See [web-pages.md](web-pages.md).
+- **Publishing takes changes for real.** Before a version or a file is made, changed words and pictures are
+  written into a new copy of the page. Viewers never get what was there before.
 - **Blur is permanent.** It replaces the stored picture and deletes the original.
 - **Addresses people type in** (webhooks, AI, sites to record) are checked at the moment of connecting, on
   the real IP address.

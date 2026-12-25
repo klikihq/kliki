@@ -136,6 +136,7 @@ async function startView(account: Account) {
   const contacts = check(t('extension.maskContacts'), saved?.contacts ?? true);
   const typed = check(t('extension.maskTyped'), saved?.typed ?? true);
   const follow = check(t('extension.follow'), saved?.follow ?? false);
+  const pages = check(t('extension.pages'), saved?.pages ?? false);
   const begin = h(
     'button',
     {
@@ -145,13 +146,15 @@ async function startView(account: Account) {
           contacts: contacts.input.checked,
           typed: typed.input.checked,
           follow: follow.input.checked,
+          pages: pages.input.checked,
         };
         // Must be the first thing after the click, or Chrome won't show its question.
-        const allowed = options.follow
-          ? chrome.permissions.request({ origins: ['<all_urls>'] })
-          : Promise.resolve(true);
+        const allowed =
+          options.follow || options.pages
+            ? chrome.permissions.request({ origins: ['<all_urls>'] })
+            : Promise.resolve(true);
         void run(async () => {
-          if (!(await allowed)) options.follow = false;
+          if (!(await allowed)) options.follow = options.pages = false;
           await chrome.storage.local.set({ choices: { ...options, workspaceId: workspace.value } });
           const tabId = await currentTab();
           if (tabId === undefined) throw new Error('blocked_page');
@@ -166,6 +169,8 @@ async function startView(account: Account) {
     contacts.label,
     typed.label,
     follow.label,
+    pages.label,
+    h('p', { className: 'muted' }, t('extension.pagesNote')),
     h('p', { className: 'muted' }, t('extension.fieldsNote')),
     begin,
     footer(account, me.name),

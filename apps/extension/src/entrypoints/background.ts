@@ -1,4 +1,5 @@
 import { scrub, suggestCaption } from '@kliki/capture';
+import type { Captured } from '@kliki/page/capture';
 import { RECORDING_LIMITS } from '@kliki/schema';
 import { defineBackground } from 'wxt/utils/define-background';
 import { connect, disconnect, getAccount } from '../lib/api';
@@ -9,12 +10,14 @@ import {
   getFrame,
   getRecording,
   getStep,
+  savePage,
   saveFrame,
   saveRecording,
   saveStep,
   stepsOf,
   type StoredFrame,
 } from '../lib/store';
+import { forgetFetched, makeReady } from '../lib/pages';
 import { t } from '../lib/text';
 import type {
   Active,
@@ -60,6 +63,12 @@ type Pending = {
 
 const tabs = new Map<number, Tab>();
 const pending = new Map<string, Pending>();
+/** Copies of pages that belong to clicks not saved yet, and copies of embedded pages. */
+type Copy = { captured: Captured; frames: string[] };
+const copies = new Map<string, Copy>();
+const frameCopies = new Map<string, Captured>();
+/** Pages whose pictures and fonts are being fetched. */
+const preparing = new Set<Promise<unknown>>();
 let active: Active | null | undefined;
 let lastCapture = 0;
 let captureQueue: Promise<unknown> = Promise.resolve();
@@ -306,11 +315,37 @@ async function addStep(
     uncertain,
     image: frame.image,
   });
+  if (rec.options.pages) await keepCopy(rec.id, press.id);
   active.count += 1;
   await save();
   await broadcast();
   if (press.action === 'manual') await notice(tabId, 'captured');
   else if (uncertain) await notice(tabId, 'tooQuick');
+}
+
+/** Waits a moment for something a page is still sending. */
+async function arrived<T>(from: Map<string, T>, id: string): Promise<T | undefined> {
+  for (let i = 0; i < 30 && !from.has(id); i++) await sleep(100);
+  const found = from.get(id);
+  from.delete(id);
+  return found;
+}
+
+/** Stores the copy of the page with its step, then fetches what it shows. */
+async function keepCopy(recordingId: string, id: string) {
+  const copy = await arrived(copies, id);
+  if (!copy) return;
+  const frames: [string, Captured][] = [];
+  for (const name of copy.frames) {
+    const found = await arrived(frameCopies, name);
+    if (found) frames.push([name, found]);
+  }
+  const page = { id, recordingId, captured: copy.captured, frames };
+  await savePage(page);
+  // The upload page does it again for any that fail here.
+  const work = makeReady(page).catch(() => undefined);
+  preparing.add(work);
+  void work.then(() => preparing.delete(work));
 }
 
 /** The keyboard shortcut: saves the screen right now, such as an open hover menu. */
@@ -322,11 +357,13 @@ async function captureNow() {
   const tabId = tab.id;
   await tabState(tabId).capturing;
   const frame = await capture(tabId);
+  const id = crypto.randomUUID();
+  if (rec.options.pages) await toTab(tabId, { t: 'copy', id }, 0).catch(() => undefined);
   await inOrder(() =>
     addStep(
       rec,
       tabId,
-      { id: crypto.randomUUID(), action: 'manual', click: null, box: null, label: '', role: '' },
+      { id, action: 'manual', click: null, box: null, label: '', role: '' },
       frame,
       false,
     ),
@@ -382,10 +419,13 @@ async function start(tabId: number, workspaceId: string, options: Options) {
   if (!account) throw new Error('not_connected');
   if (await load()) throw new Error('busy');
   const id = crypto.randomUUID();
-  const follow = options.follow && (await everywhere());
+  const allowed = await everywhere();
+  const follow = options.follow && allowed;
+  // Pictures and fonts of a page often come from other addresses.
+  const pages = options.pages && allowed;
   const next: Active = {
     id,
-    options: { ...options, follow },
+    options: { ...options, follow, pages },
     tabs: [tabId],
     count: 0,
     nextIndex: 0,
@@ -396,6 +436,9 @@ async function start(tabId: number, workspaceId: string, options: Options) {
     channel: crypto.randomUUID(),
   };
   tabs.clear();
+  copies.clear();
+  frameCopies.clear();
+  forgetFetched();
   await clearFrames();
   active = next;
   try {
@@ -410,6 +453,7 @@ async function start(tabId: number, workspaceId: string, options: Options) {
     workspaceId,
     createdAt: Date.now(),
     finished: false,
+    pages,
   });
   if (follow) {
     await chrome.scripting.unregisterContentScripts({ ids: [SCRIPT] }).catch(() => undefined);
@@ -459,6 +503,7 @@ async function control(action: ControlAction) {
       return;
     case 'finish': {
       await saving;
+      await Promise.race([Promise.allSettled([...preparing]), sleep(15_000)]);
       if (!rec.count) {
         await stop();
         return deleteRecording(rec.id);
@@ -556,6 +601,16 @@ export default defineBackground(() => {
         entry.place();
         return;
       }
+      case 'copy':
+        if (sender.frameId !== 0 || !rec.options.pages) return;
+        copies.set(message.id, { captured: message.captured, frames: message.frames });
+        setTimeout(() => copies.delete(message.id), 15_000);
+        return;
+      case 'frame-copy':
+        if (!rec.options.pages) return;
+        frameCopies.set(message.id, message.captured);
+        setTimeout(() => frameCopies.delete(message.id), 15_000);
+        return;
       case 'commit':
         return commit(message.id);
       case 'double':

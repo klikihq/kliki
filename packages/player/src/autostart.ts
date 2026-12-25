@@ -6,6 +6,7 @@
  * In an exported file the images are stored once, in the demo file data
  * (id "demo-file"), and the player data points at them as "ref:<id>".
  */
+import type { SavedPage } from '@kliki/page';
 import { mount } from './player';
 import { track } from './track';
 import { PLAYER_DATA_ID, PLAYER_ROOT_ID, type PlayerData, type PlayerImage } from './types';
@@ -19,6 +20,8 @@ function resolveRefs(data: PlayerData): PlayerData {
   const file = JSON.parse(source.textContent || '{}') as {
     images?: Files;
     audio?: Files;
+    pages?: Record<string, SavedPage>;
+    pageFiles?: Files;
     theme?: { logo?: { type: string; data: string } | null };
   };
   const images = file.images || {};
@@ -39,8 +42,15 @@ function resolveRefs(data: PlayerData): PlayerData {
     steps: data.steps.map((s) => ({
       ...s,
       image: s.image && resolve(s.image),
+      ...(s.page ? { page: { ...s.page, data: file.pages![s.page.src.slice(4)]! } } : {}),
       voice: s.voice && { ...s.voice, src: sound(s.voice.src) },
     })),
+    files: Object.fromEntries(
+      Object.entries(file.pageFiles ?? {}).map(([name, f]) => [
+        name,
+        `data:${f.type};base64,${f.data}`,
+      ]),
+    ),
     theme: { ...data.theme, logo: data.theme.logo ? resolve(data.theme.logo) : null },
   };
 }

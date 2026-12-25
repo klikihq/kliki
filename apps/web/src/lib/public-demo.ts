@@ -193,7 +193,7 @@ export async function servePublicDemo(
     ogImage: !open || !content.steps.some((s) => s.assetId) ? null : `${url}/og`,
   });
   const response = htmlResponse(html, {
-    csp: playerCsp(ancestors, { sends: !!data.track }),
+    csp: playerCsp(ancestors, { sends: !!data.track, pages: data.steps.some((s) => s.page) }),
     headers: frame,
   });
   for (const c of cookies) response.headers.append('Set-Cookie', c);

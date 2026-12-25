@@ -76,7 +76,11 @@ export async function deleteWorkspace(actorId: string, workspaceId: string, conf
       where: { workspaceId },
       select: { key: true, variants: { select: { key: true } } },
     });
-    const keys = assets.flatMap((a) => [a.key, ...a.variants.map((v) => v.key)]);
+    const pageFiles = await tx.pageFile.findMany({ where: { workspaceId }, select: { key: true } });
+    const keys = [
+      ...assets.flatMap((a) => [a.key, ...a.variants.map((v) => v.key)]),
+      ...pageFiles.map((f) => f.key),
+    ];
     if (keys.length) {
       await tx.storageTombstone.createMany({
         data: keys.map((key) => ({ key })),

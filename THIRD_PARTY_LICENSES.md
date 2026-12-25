@@ -8,7 +8,7 @@ Every package below was checked against a list of licences that can be combined 
 Native packages built for one kind of computer are listed once, as `<platform>`.
 fsevents is only installed on macOS.
 
-## Used by the running app (404)
+## Used by the running app (405)
 
 | Package | Version | Licence | Source |
 | --- | --- | --- | --- |
@@ -366,6 +366,7 @@ fsevents is only installed on macOS.
 | rolldown | 1.5.1 | MIT | <https://rolldown.rs/> |
 | rou3 | 0.9.2 | MIT | <https://github.com/h3js/rou3#readme> |
 | rrule-temporal | 2.3.2 | MIT | <https://ggaabe.github.io/rrule-temporal/> |
+| rrweb-snapshot | 2.4.0 | MIT | <https://github.com/rrweb-io/rrweb/tree/main/packages/rrweb-snapshot#readme> |
 | safe-regex2 | 5.1.2 | MIT | <https://github.com/fastify/safe-regex2> |
 | safer-buffer | 2.1.2 | MIT | <https://github.com/ChALkeR/safer-buffer#readme> |
 | sax | 1.8.1 | BlueOak-1.0.0 | <https://github.com/isaacs/sax-js#readme> |

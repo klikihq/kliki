@@ -22,6 +22,7 @@ export {
   PlusIcon,
   RecordIcon,
   RedoIcon,
+  SearchIcon,
   SignOutIcon,
   TrashIcon,
   UndoIcon,

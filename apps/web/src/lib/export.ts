@@ -2,8 +2,15 @@ import 'server-only';
 import { createHash } from 'node:crypto';
 import { brand } from '@kliki/brand';
 import { db } from '@kliki/db';
+import { PageError, type SavedPage } from '@kliki/page';
 import { PLAYER_DATA_ID, PLAYER_ROOT_ID, type PlayerImage } from '@kliki/player';
-import { playerCss, playerJs, playerScriptHash } from '@kliki/player/bundle';
+import {
+  pageJs,
+  pageScriptHash,
+  playerCss,
+  playerJs,
+  playerScriptHash,
+} from '@kliki/player/bundle';
 import {
   DEMO_FILE_KIND,
   DEMO_FILE_SCRIPT_ID,
@@ -14,6 +21,7 @@ import {
   jsonForScript,
   readDemoFile,
   imageAssetIds,
+  pageAssetIds,
   voiceAssetIds,
   type DemoFile,
   type FileAudio,
@@ -25,6 +33,7 @@ import { audit } from './audit';
 import { createDemoFromContent, getDraft } from './demos';
 import { escapeHtml } from './html';
 import { getT } from './i18n';
+import { bakePages, importPage, pagesForFile, storePageFile } from './page-assets';
 import { toPlayerData } from './player-data';
 import { themeFor } from './theme';
 import { requireAccess } from './workspaces';
@@ -94,6 +103,7 @@ export function standaloneHtml(file: DemoFile): string {
   const logo = file.theme.logo
     ? { src: 'ref:logo', width: file.theme.logo.width, height: file.theme.logo.height }
     : null;
+  const hasPages = Object.keys(file.pages).length > 0;
   const data = toPlayerData(
     file.demo,
     { ...file.theme, logoAssetId: null },
@@ -102,13 +112,24 @@ export function standaloneHtml(file: DemoFile): string {
     'file',
     {},
     new Map(Object.keys(file.audio).map((id) => [id, `ref:${id}`])),
+    {
+      pages: new Map(
+        Object.entries(file.pages as Record<string, SavedPage>).map(([id, p]) => [
+          id,
+          { src: `ref:${id}`, width: p.width, height: p.height },
+        ]),
+      ),
+      files: {},
+    },
   );
+  if (hasPages) data.pageScript = { text: pageJs, hash: pageScriptHash };
   const csp = [
     "default-src 'none'",
     'img-src data:',
     ...(Object.keys(file.audio).length ? ['media-src data:'] : []),
+    ...(hasPages ? ['font-src data:', 'frame-src data:'] : []),
     `style-src ${sha256(playerCss)}`,
-    `script-src '${playerScriptHash}'`,
+    `script-src '${playerScriptHash}'${hasPages ? ` '${pageScriptHash}'` : ''}`,
     "base-uri 'none'",
     "form-action 'none'",
   ].join('; ');
@@ -138,7 +159,9 @@ export function standaloneHtml(file: DemoFile): string {
 
 /** The draft as a single offline HTML file. Anyone who can view the demo may export it. */
 export async function exportDemo(actorId: string, demoId: string) {
-  const { demo, content } = await getDraft(actorId, demoId);
+  const { demo, content: draft } = await getDraft(actorId, demoId);
+  // Whoever gets the file must not find what was changed or hidden in it.
+  const content = await bakePages(actorId, demo.workspaceId, draft);
   const theme = await themeFor(demo.workspaceId);
   const ids = imageAssetIds(content);
   const images = await fileImages(demo.workspaceId, ids);
@@ -158,6 +181,7 @@ export async function exportDemo(actorId: string, demoId: string) {
     theme: { ...themeValues, logo },
     images,
     audio,
+    ...(await pagesForFile(demo.workspaceId, pageAssetIds(content))),
   };
   await audit(db, {
     action: 'demo.export',
@@ -204,6 +228,24 @@ export async function importDemo(actorId: string, workspaceId: string, html: str
     const stored = await storeAudio(actorId, workspaceId, Buffer.from(audio.data, 'base64'));
     recordings.set(id, { assetId: stored.id, seconds: stored.seconds });
   }
+  const pages = new Map<string, string>();
+  if (pageAssetIds(file.demo).length) {
+    const names = new Map<string, string>();
+    for (const [name, f] of Object.entries(file.pageFiles)) {
+      const bytes = Buffer.from(f.data, 'base64');
+      // Named by what they hold, so a file under a wrong name is left out.
+      if (createHash('sha256').update(bytes).digest('hex') !== name) continue;
+      if (await storePageFile(workspaceId, bytes)) names.set(name, name);
+    }
+    for (const id of new Set(pageAssetIds(file.demo)))
+      pages.set(
+        id,
+        await importPage(actorId, workspaceId, file.pages[id], names).catch((error: unknown) => {
+          // Anything else is a fault of ours, not of the file.
+          throw error instanceof PageError ? new DemoFileError('invalid') : error;
+        }),
+      );
+  }
   // Demos have other addresses here. The editor asks for a new choice before publishing.
   const target = (t: Target | null): Target | null =>
     t?.to === 'demo' ? { to: 'demo', demo: '' } : t;
@@ -213,6 +255,16 @@ export async function importDemo(actorId: string, workspaceId: string, html: str
       ...s,
       assetId: s.assetId ? ids.get(s.assetId)! : null,
       voice: s.voice ? { ...s.voice, ...recordings.get(s.voice.assetId)! } : null,
+      page: s.page
+        ? {
+            ...s.page,
+            assetId: pages.get(s.page.assetId)!,
+            edits: s.page.edits.map((e) =>
+              e.type === 'image' ? { ...e, assetId: ids.get(e.assetId)! } : e,
+            ),
+            links: s.page.links.map((l) => ({ ...l, target: target(l.target)! })),
+          }
+        : null,
       next: target(s.next),
       choices: s.choices.map((c) => ({ ...c, target: target(c.target) })),
     })),

@@ -35,6 +35,9 @@ export const FileAudio = z.object({
 });
 export type FileAudio = z.infer<typeof FileAudio>;
 
+export const FilePageFile = z.object({ type: z.string().max(100), data: z.string() });
+export type FilePageFile = z.infer<typeof FilePageFile>;
+
 export const DemoFile = z.object({
   kind: z.literal(DEMO_FILE_KIND),
   version: z.literal(DEMO_FORMAT_VERSION),
@@ -43,6 +46,10 @@ export const DemoFile = z.object({
   theme: Theme.extend({ logo: FileImage.nullable() }),
   images: z.record(AssetId, FileImage),
   audio: z.record(AssetId, FileAudio).default({}),
+  /** Saved web pages (packages/page). Cleaned again when they are imported. */
+  pages: z.record(AssetId, z.unknown()).default({}),
+  /** What the pages show, by name. Shared, because pages of one demo use the same files. */
+  pageFiles: z.record(z.string().regex(/^[0-9a-f]{64}$/), FilePageFile).default({}),
 });
 export type DemoFile = z.infer<typeof DemoFile>;
 
@@ -59,6 +66,8 @@ const migrations: Record<number, (file: Record<string, unknown>) => Record<strin
   1: (file) => ({ ...file, version: 2 }),
   // Version 3 added chapters, branches, voiceover and translations, also with defaults.
   2: (file) => ({ ...file, version: 3 }),
+  // Version 4 added saved web pages.
+  3: (file) => ({ ...file, version: 4 }),
 };
 
 /** Upgrades and validates parsed file data. */
@@ -80,9 +89,12 @@ export function readDemoFile(data: unknown): DemoFile {
   }
   const parsed = DemoFile.safeParse(file);
   if (!parsed.success) throw new DemoFileError('invalid');
-  const { demo, images, audio } = parsed.data;
+  const { demo, images, audio, pages } = parsed.data;
   const missing = demo.steps.some(
-    (s) => (s.assetId && !images[s.assetId]) || (s.voice && !audio[s.voice.assetId]),
+    (s) =>
+      (s.assetId && !images[s.assetId]) ||
+      (s.voice && !audio[s.voice.assetId]) ||
+      (s.page && !pages[s.page.assetId]),
   );
   if (missing) throw new DemoFileError('invalid');
   return parsed.data;

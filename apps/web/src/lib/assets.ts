@@ -172,7 +172,7 @@ export async function signAssets(
   const unique = [...new Set(ids)].filter((id) => /^[0-9a-f-]{36}$/i.test(id));
   if (!unique.length) return [];
   const assets = await db.asset.findMany({
-    where: { workspaceId, kind: { not: 'audio' }, id: { in: unique } },
+    where: { workspaceId, kind: { notIn: ['audio', 'page'] }, id: { in: unique } },
     include: { variants: { orderBy: { width: 'asc' } } },
   });
   const storage = getStorage();

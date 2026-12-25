@@ -14,10 +14,12 @@ type PickerProps = {
   onChange: (target: Target | null) => void;
   steps: DraftStep[];
   demos: LinkableDemo[];
+  /** What it says when nothing is chosen. */
+  none?: string;
 };
 
 /** Chooses where a button leads: the next step, any step, the end, another demo or an address. */
-function TargetPicker({ label, value, onChange, steps, demos }: PickerProps) {
+export function TargetPicker({ label, value, onChange, steps, demos, none }: PickerProps) {
   const t = useT();
   const choose = (kind: string) => {
     if (kind === 'step') onChange({ to: 'step', step: steps[0]?.id ?? '' });
@@ -31,7 +33,7 @@ function TargetPicker({ label, value, onChange, steps, demos }: PickerProps) {
       <Field label={label}>
         {(p) => (
           <Select {...p} value={value?.to ?? ''} onChange={(e) => choose(e.target.value)}>
-            <option value="">{t('flow.below')}</option>
+            <option value="">{none ?? t('flow.below')}</option>
             {(['step', 'end', 'demo', 'url'] as const).map((k) => (
               <option key={k} value={k}>
                 {t(`flow.${k}`)}

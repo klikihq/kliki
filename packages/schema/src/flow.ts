@@ -74,13 +74,25 @@ type FlowStep = Flow['steps'][number];
 
 /** Every way on from a step. A step with choices still has its hotspot, if there is one. */
 export function waysOn(step: FlowStep): { target: Target | null; choice: Choice | null }[] {
-  const own = !step.choices.length || step.hotspot ? [{ target: step.next, choice: null }] : [];
-  return [...own, ...step.choices.map((choice) => ({ target: choice.target, choice }))];
+  const links = step.page?.links ?? [];
+  // Whoever explores goes on by the page's own links only.
+  const alone = step.choices.length > 0 || (step.page && !step.page.guide && links.length > 0);
+  const own =
+    !alone || (step.hotspot && step.page?.guide !== false)
+      ? [{ target: step.next, choice: null }]
+      : [];
+  return [
+    ...own,
+    ...links.map(({ target }) => ({ target, choice: null })),
+    ...step.choices.map((choice) => ({ target: choice.target, choice })),
+  ];
 }
 
 /** Whether steps do anything other than follow each other. */
 export function hasBranches(content: Flow): boolean {
-  return content.steps.some((s) => s.next !== null || s.choices.length > 0);
+  return content.steps.some(
+    (s) => s.next !== null || s.choices.length > 0 || !!s.page?.links.length,
+  );
 }
 
 /** Where a way leads: a step's id, 'end', 'away' (another demo or site), or null if it is broken. */
@@ -162,6 +174,7 @@ export const plainStep = {
   next: null,
   choices: [] as Choice[],
   voice: null,
+  page: null,
 };
 
 // ---------------------------------------------------------------------------

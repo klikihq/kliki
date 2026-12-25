@@ -35,6 +35,7 @@ import {
   PlayIcon,
   RecordIcon,
   RedoIcon,
+  SearchIcon,
   TrashIcon,
   UndoIcon,
 } from '@kliki/ui';
@@ -52,15 +53,18 @@ import { useComments } from './comments-section';
 import type { LinkableDemo } from './flow-section';
 import { Inspector } from './inspector';
 import { useLive } from './live';
+import { PageCanvas } from './page-canvas';
 import { People, useFollow } from './people';
 import { SharedInput } from './shared-text';
 import { MapDialog } from './map-dialog';
+import { ReplaceDialog } from './replace-dialog';
 import { ShareDialog, type Sharing } from './share-dialog';
 import { StepList } from './step-list';
 import { imageFiles, uploadImage, UploadError } from './upload';
 import { TranslateDialog } from './translate-dialog';
 import { useDemoDoc, useImages, type SignedImage } from './use-demo-doc';
 import { recordAgainAction } from '@/actions/recordings';
+import { useWebPage, type Spot } from './web-page';
 import { VersionsDialog } from './versions-dialog';
 
 export type EditorProps = {
@@ -69,6 +73,8 @@ export type EditorProps = {
   publicId: string;
   canDeletePeople: boolean;
   appUrl: string;
+  /** Our script for the frames that show saved web pages. */
+  pageScript: string;
   initialState: string;
   initialImages: SignedImage[];
   theme: { color: string; hotspotStyle: HotspotStyle };
@@ -92,6 +98,12 @@ const ClipboardSteps = z.object({
   steps: z.array(Step).min(1).max(DEMO_LIMITS.steps),
 });
 
+/** A step's picture, and pictures put into its web page. */
+export const stepImages = (s: DraftStep) => [
+  ...(s.assetId ? [s.assetId] : []),
+  ...(s.page?.edits ?? []).flatMap((e) => (e.type === 'image' ? [e.assetId] : [])),
+];
+
 function isTyping(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
   return target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName);
@@ -108,11 +120,7 @@ export function Editor(props: EditorProps) {
     images,
     add: addImage,
     refresh: refreshImage,
-  } = useImages(
-    props.workspaceId,
-    props.initialImages,
-    steps.flatMap((s) => (s.assetId ? [s.assetId] : [])),
-  );
+  } = useImages(props.workspaceId, props.initialImages, steps.flatMap(stepImages));
   const comments = useComments(props.demoId);
   const problems = useMemo(() => flowProblems({ steps }), [steps]);
 
@@ -126,8 +134,10 @@ export function Editor(props: EditorProps) {
   const [following, setFollowing] = useState<string | null>(null);
   const [ended, setEnded] = useState(false);
   const [dialog, setDialog] = useState<
-    'share' | 'versions' | 'shortcuts' | 'delete' | 'map' | 'translate' | null
+    'share' | 'versions' | 'shortcuts' | 'delete' | 'map' | 'translate' | 'replace' | null
   >(null);
+  /** The chosen element of the page on screen. */
+  const [chosen, setChosen] = useState<{ step: string; k: number } | null>(null);
   const [changedSincePublish, setChangedSincePublish] = useState(props.sharing.changed);
 
   // Focus and selection only point at steps that still exist (after undo, delete or restore).
@@ -193,6 +203,13 @@ export function Editor(props: EditorProps) {
     map.observe(onSteps);
     return () => map.unobserve(onSteps);
   }, [doc]);
+
+  const webPage = useWebPage(props.workspaceId, focusStep?.page?.assetId ?? null);
+  const chosenHere = chosen && chosen.step === focusStep?.id ? chosen.k : null;
+  /** Where elements of the page on screen are. */
+  const places = useRef(new Map<number, Spot>());
+  const choose = (k: number | null) =>
+    setChosen(k === null || !focusStep ? null : { step: focusStep.id, k });
 
   const focusImage = focusStep?.assetId ? (images.get(focusStep.assetId) ?? null) : null;
 
@@ -534,6 +551,10 @@ export function Editor(props: EditorProps) {
                 <LanguageIcon />
                 {t('translate.title')}
               </MenuItem>
+              <MenuItem onSelect={() => setDialog('replace')}>
+                <SearchIcon />
+                {t('replace.title')}
+              </MenuItem>
               <MenuItem onSelect={() => setDialog('shortcuts')}>
                 <KeyboardIcon />
                 {t('editor.shortcuts')}
@@ -635,6 +656,23 @@ export function Editor(props: EditorProps) {
           ) : null}
           {focusStep?.kind === 'chapter' ? (
             <ChapterCanvas step={focusStep} image={focusImage} />
+          ) : focusStep?.page ? (
+            <PageCanvas
+              key={focusStep.id}
+              step={focusStep}
+              loaded={webPage.page}
+              failed={webPage.failed}
+              onRetry={webPage.retry}
+              images={images}
+              scriptPath={props.pageScript}
+              index={focusIndex}
+              total={steps.length}
+              themeColor={props.theme.color}
+              live={live}
+              chosen={chosenHere}
+              onChoose={choose}
+              placesRef={places}
+            />
           ) : focusStep ? (
             <Canvas
               key={focusStep.id}
@@ -662,6 +700,10 @@ export function Editor(props: EditorProps) {
           demo={demo}
           themeStyle={props.theme.hotspotStyle}
           image={focusImage}
+          webPage={webPage.page}
+          chosen={chosenHere}
+          onChoose={choose}
+          placeOf={(k) => places.current.get(k)}
           workspaceId={props.workspaceId}
           demoId={props.demoId}
           linkable={props.linkable}
@@ -722,6 +764,14 @@ export function Editor(props: EditorProps) {
         onOpenChange={(open) => setDialog(open ? 'translate' : null)}
         doc={doc}
         version={demo.version}
+      />
+      <ReplaceDialog
+        open={dialog === 'replace'}
+        onOpenChange={(open) => setDialog(open ? 'replace' : null)}
+        doc={doc}
+        demo={demo}
+        workspaceId={props.workspaceId}
+        onNotice={setNotice}
       />
       <ShortcutsDialog
         open={dialog === 'shortcuts'}

@@ -88,7 +88,12 @@ export async function connectTo(
 
 export type UploadProgress = { sent: number; total: number; waiting: boolean };
 export type Upload = { id: string; server: string; workspaceId: string };
-export type UploadStep = { details: RecordedStep; image: () => Promise<Blob> | Blob };
+export type UploadStep = {
+  details: RecordedStep;
+  image: () => Promise<Blob> | Blob;
+  /** The saved web page: compressed JSON, and the files it shows by their SHA-256. */
+  page?: () => Promise<{ body: Blob; files: { hash: string; blob: Blob }[] } | null>;
+};
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -107,6 +112,8 @@ export async function uploadRecording(
   token: string,
   onProgress: (progress: UploadProgress) => void,
   wait: (ms: number) => Promise<unknown> = sleep,
+  /** This step's web page couldn't be stored, so it shows its picture. */
+  onPageLost: (stepId: string) => void = () => {},
 ): Promise<string> {
   const total = steps.length;
   let sent = 0;
@@ -125,8 +132,8 @@ export async function uploadRecording(
   };
   const api = <T>(path: string, init: RequestInit) => call<T>(recording.server, token, path, init);
 
-  const { received } = await persist(() =>
-    api<{ received: string[] }>('/recordings', {
+  const { received, pages } = await persist(() =>
+    api<{ received: string[]; pages?: string[] }>('/recordings', {
       method: 'POST',
       body: JSON.stringify({
         id: recording.id,
@@ -136,12 +143,40 @@ export async function uploadRecording(
     }),
   );
   const have = new Set(received);
-  for (const { details, image } of steps) {
+  /** Files first, so the page can name them. A page the server refuses costs no step. */
+  async function sendPage(stepId: string, page: NonNullable<UploadStep['page']>) {
+    const found = await page().catch(() => null);
+    // Servers from before saved pages don't list them.
+    if (!found || !pages) return false;
+    const path = `/recordings/${recording.id}`;
+    try {
+      const { missing } = await persist(() =>
+        api<{ missing: string[] }>(`${path}/files/check`, {
+          method: 'POST',
+          body: JSON.stringify({ hashes: found.files.map((f) => f.hash) }),
+        }),
+      );
+      const wanted = new Set(missing);
+      for (const { hash, blob } of found.files)
+        if (wanted.has(hash))
+          await persist(() => api(`${path}/files`, { method: 'POST', body: blob }));
+      await persist(() =>
+        api(`${path}/steps/${stepId}/page`, { method: 'POST', body: found.body }),
+      );
+      return true;
+    } catch (error) {
+      if (error instanceof ApiError && [404, 413, 422].includes(error.status)) return false;
+      throw error;
+    }
+  }
+  for (const { details, image, page } of steps) {
     if (!have.has(details.id)) {
       // Read outside `persist`: a picture that can't be read won't be readable later either.
       const body = await encodeStep(details, await image());
       await persist(() => api(`/recordings/${recording.id}/steps`, { method: 'POST', body }));
     }
+    if (page && !pages?.includes(details.id) && !(await sendPage(details.id, page)))
+      onPageLost(details.id);
     sent += 1;
     onProgress({ sent, total, waiting: false });
   }

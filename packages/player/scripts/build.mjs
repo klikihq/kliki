@@ -9,9 +9,11 @@ import { build, transform } from 'esbuild';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const dist = join(root, 'dist');
-const BUDGET = 40 * 1024; // gzipped, player script and styles together
+const BUDGET = 40 * 1024; // gzipped, scripts and styles together
 
 mkdirSync(dist, { recursive: true });
+
+const integrity = (s) => `sha256-${createHash('sha256').update(s).digest('base64')}`;
 
 async function bundle(entry) {
   const result = await build({
@@ -28,6 +30,8 @@ async function bundle(entry) {
 
 const playerJs = await bundle('autostart.ts');
 const embedJs = await bundle('embed.ts');
+/** Runs inside the frames that show saved web pages. */
+const pageJs = await bundle('page-agent.ts');
 const playerCss = (
   await transform(readFileSync(join(root, 'src/styles.css'), 'utf8'), {
     loader: 'css',
@@ -36,7 +40,7 @@ const playerCss = (
 ).code;
 
 const gz = (s) => gzipSync(Buffer.from(s), { level: 9 }).length;
-const size = gz(playerJs) + gz(playerCss);
+const size = gz(playerJs) + gz(pageJs) + gz(playerCss);
 console.log(`player: ${(size / 1024).toFixed(1)} KB gzipped (budget ${BUDGET / 1024} KB)`);
 if (size > BUDGET) {
   console.error('The player is over its size budget.');
@@ -45,7 +49,7 @@ if (size > BUDGET) {
 
 const hash = createHash('sha256').update(playerJs).update(playerCss).digest('hex').slice(0, 12);
 const embedHash = createHash('sha256').update(embedJs).digest('hex').slice(0, 12);
-const scriptIntegrity = `sha256-${createHash('sha256').update(playerJs).digest('base64')}`;
+const pageHash = createHash('sha256').update(pageJs).digest('hex').slice(0, 12);
 
 writeFileSync(join(dist, 'player.js'), playerJs);
 writeFileSync(join(dist, 'player.css'), playerCss);
@@ -57,9 +61,13 @@ export const playerJs = ${JSON.stringify(playerJs)};
 export const playerCss = ${JSON.stringify(playerCss)};
 export const embedJs = ${JSON.stringify(embedJs)};
 export const playerHash = ${JSON.stringify(hash)};
+export const pageJs = ${JSON.stringify(pageJs)};
+export const pageHash = ${JSON.stringify(pageHash)};
+/** CSP hash of pageJs when it is inlined in a frame. */
+export const pageScriptHash = ${JSON.stringify(integrity(pageJs))};
 export const embedHash = ${JSON.stringify(embedHash)};
 /** CSP hash of playerJs when it is inlined in a page. */
-export const playerScriptHash = ${JSON.stringify(scriptIntegrity)};
+export const playerScriptHash = ${JSON.stringify(integrity(playerJs))};
 export const playerGzipBytes = ${size};
 `,
 );
@@ -69,6 +77,9 @@ writeFileSync(
 export declare const playerCss: string;
 export declare const embedJs: string;
 export declare const playerHash: string;
+export declare const pageJs: string;
+export declare const pageHash: string;
+export declare const pageScriptHash: string;
 export declare const embedHash: string;
 export declare const playerScriptHash: string;
 export declare const playerGzipBytes: number;

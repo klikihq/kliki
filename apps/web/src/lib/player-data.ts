@@ -6,10 +6,12 @@ import type {
   PlayerMode,
   PlayerTarget,
 } from '@kliki/player';
+import { pageHash } from '@kliki/player/bundle';
 import {
   fontStacks,
   imageAssetIds,
   languageName,
+  pageAssetIds,
   textColorOn,
   voiceAssetIds,
   type DemoContent,
@@ -17,6 +19,7 @@ import {
 } from '@kliki/schema';
 import { signAssets, signAudio, type SignedImage } from './assets';
 import { getT } from './i18n';
+import { signPages, type SignedPages } from './page-assets';
 import type { WorkspaceTheme } from './theme';
 
 export function playerLabels(): PlayerLabels {
@@ -84,18 +87,33 @@ export function toPlayerData(
   mode: PlayerMode,
   values: Record<string, string> = {},
   audio: Map<string, string> = new Map(),
+  saved: SignedPages = { pages: new Map(), files: {} },
 ): PlayerData {
   const withForms = mode !== 'file';
   return {
     title: content.title,
     steps: content.steps.flatMap((step) => {
       const image = step.assetId ? (images.get(step.assetId) ?? null) : null;
-      if (!image && step.kind !== 'chapter') return [];
+      const page = step.page ? saved.pages.get(step.page.assetId) : undefined;
+      if (!image && !page && step.kind !== 'chapter') return [];
       return [
         {
           id: step.id,
           kind: step.kind,
           image,
+          ...(step.page && page
+            ? {
+                page: {
+                  ...page,
+                  ...(step.page.edits.length ? { edits: step.page.edits } : {}),
+                  links: step.page.links.map((l) => ({
+                    k: l.k,
+                    target: toTarget(l.target, mode)!,
+                  })),
+                  guide: step.page.guide,
+                },
+              }
+            : {}),
           heading: step.heading,
           next: toTarget(step.next, mode),
           choices: step.choices.map((c) => ({ ...c, target: toTarget(c.target, mode) })),
@@ -116,6 +134,8 @@ export function toPlayerData(
       ];
     }),
     end: withForms ? content.end : { ...content.end, form: null },
+    ...(Object.keys(saved.files).length ? { files: saved.files } : {}),
+    ...(saved.pages.size ? { pageScript: { src: `/player/page.${pageHash}.js` } } : {}),
     variables: Object.fromEntries(
       content.variables.map((v) => [v.name, values[v.name] || v.fallback]),
     ),
@@ -154,9 +174,10 @@ export async function signedPlayerData(
   values: Record<string, string> = {},
 ): Promise<PlayerData> {
   const ids = [...imageAssetIds(content), ...(theme.logoAssetId ? [theme.logoAssetId] : [])];
-  const [signed, audio] = await Promise.all([
+  const [signed, audio, pages] = await Promise.all([
     signAssets(workspaceId, ids, expiresInSeconds),
     signAudio(workspaceId, voiceAssetIds(content), expiresInSeconds),
+    signPages(workspaceId, pageAssetIds(content), expiresInSeconds),
   ]);
   const byId = new Map<string, SignedImage>(signed.map((s) => [s.id, s]));
   const logo = theme.logoAssetId ? (byId.get(theme.logoAssetId) ?? null) : null;
@@ -168,5 +189,19 @@ export async function signedPlayerData(
     mode,
     values,
     new Map(audio.map((a) => [a.id, a.src])),
+    {
+      ...pages,
+      // Pictures put in place of others, in the editor's own preview.
+      files: {
+        ...pages.files,
+        ...Object.fromEntries(
+          content.steps.flatMap((s) =>
+            (s.page?.edits ?? []).flatMap((e) =>
+              e.type === 'image' ? [[e.assetId, byId.get(e.assetId)?.src ?? '']] : [],
+            ),
+          ),
+        ),
+      },
+    },
   );
 }

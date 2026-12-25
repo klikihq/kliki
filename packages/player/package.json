@@ -18,6 +18,10 @@
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run"
   },
+  "dependencies": {
+    "@kliki/page": "workspace:*",
+    "@kliki/schema": "workspace:*"
+  },
   "devDependencies": {
     "esbuild": "^0.28.2",
     "happy-dom": "^21.0.4",

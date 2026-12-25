@@ -1,9 +1,10 @@
 import '../../lib/ui.css';
 import { ApiError, getAccount } from '../../lib/api';
-import { deleteRecording, getRecording, stepsOf } from '../../lib/store';
+import { makeReady } from '../../lib/pages';
+import { deleteRecording, getRecording, pagesOf, stepsOf } from '../../lib/store';
 import { t } from '../../lib/text';
 import { ask, h } from '../../lib/ui';
-import { uploadRecording } from '../../lib/upload';
+import { uploadRecording, type UploadProgress } from '../../lib/upload';
 
 /** Sends a finished recording, then opens it in the editor. */
 
@@ -38,24 +39,35 @@ async function start() {
 
   busy = true;
   try {
-    const url = await uploadRecording(recording, steps, account.token, (p) => {
+    status.textContent = t('extension.uploadPreparing');
+    // Left over when the browser stopped the recorder while it was fetching.
+    for (const page of await pagesOf(id)) await makeReady(page).catch(() => undefined);
+    const lost = new Set<string>();
+    const show = (p: UploadProgress) => {
       bar.max = p.total;
       bar.value = p.sent;
       status.textContent = p.waiting
         ? t('extension.uploadWaiting')
         : t('extension.uploadProgress', { done: p.sent, total: p.total });
-    });
+    };
+    const url = await uploadRecording(recording, steps, account.token, show, undefined, (s) =>
+      lost.add(s),
+    );
     await deleteRecording(id);
     busy = false;
     const unsure = steps.flatMap((s, i) => (s.uncertain ? [i + 1] : []));
-    if (!unsure.length) {
+    const pictures = steps.flatMap((s, i) => (lost.has(s.id) ? [i + 1] : []));
+    if (!unsure.length && !pictures.length) {
       status.textContent = t('extension.uploadDone');
       location.replace(url);
       return;
     }
     heading.textContent = t('extension.uploadDone');
     bar.hidden = true;
-    status.textContent = t('extension.uploadCheck', { steps: unsure.join(', ') });
+    status.textContent = [
+      unsure.length ? t('extension.uploadCheck', { steps: unsure.join(', ') }) : '',
+      pictures.length ? t('extension.uploadPictures', { steps: pictures.join(', ') }) : '',
+    ].join(' ');
     extra.replaceChildren(h('a', { className: 'button main', href: url }, t('extension.openDemo')));
   } catch (error) {
     busy = false;

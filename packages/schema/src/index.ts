@@ -74,6 +74,7 @@ export function fieldErrors(error: z.ZodError): Record<string, string> {
 
 export * from './demo';
 export * from './flow';
+export * from './page';
 export * from './translation';
 export * from './pages';
 export * from './theme';

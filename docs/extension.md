@@ -29,6 +29,9 @@ recorder can only make new demos as you. It can't read or change anything else.
   recorder says so, keeps the step and lists it after the upload so you can check the picture.
 - **Menus that close when you move away:** press **Alt+Shift+S** to save the screen without clicking.
   Change the keys at `chrome://extensions/shortcuts`.
+- **Save the web pages themselves** keeps each page besides its picture, so you can change words and pictures
+  later. It needs access to all sites, to fetch the pictures and fonts pages use. See
+  [web-pages.md](web-pages.md).
 - **Hide parts** leaves out anything you click, on this page and when you come back to it.
 - **When a page shows a pop-up window** that blocks the rest of the page, the on-page control can't be
   clicked either. Use the toolbar button instead.
@@ -48,6 +51,9 @@ recorder can only make new demos as you. It can't read or change anything else.
   left out of the pictures.
 - Page addresses, because they often hold private codes.
 
+**When web pages are saved,** covered details are saved as dots, and fields without what was typed. But the
+**whole page** is saved, also the parts further down that no picture shows. Look through it before you publish.
+
 **Always check your demo before you publish.** The recorder can't recognise:
 
 - names, amounts and other private text that you didn't type: use **Hide parts**, or blur in the editor;
@@ -56,13 +62,13 @@ recorder can only make new demos as you. It can't read or change anything else.
 
 ## Permissions
 
-| Permission               | Why                                                                        |
-| ------------------------ | -------------------------------------------------------------------------- |
-| `activeTab`              | See the current tab, only after you open the recorder on it                |
-| `scripting`              | Put the control on the page, hide private text, and notice clicks          |
-| `storage`                | Keep your connection and choices                                           |
-| `identity`               | Open the approval page on your server                                      |
-| All sites (**optional**) | Asked for only if you tick "Keep recording on other sites and in new tabs" |
+| Permission               | Why                                                                                                           |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| `activeTab`              | See the current tab, only after you open the recorder on it                                                   |
+| `scripting`              | Put the control on the page, hide private text, and notice clicks                                             |
+| `storage`                | Keep your connection and choices                                                                              |
+| `identity`               | Open the approval page on your server                                                                         |
+| All sites (**optional**) | Asked for only if you tick "Keep recording on other sites and in new tabs" or "Save the web pages themselves" |
 
 Recordings stay in the browser until they are uploaded, then they are deleted there. Nothing is sent
 anywhere except your own server.

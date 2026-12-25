@@ -121,6 +121,7 @@ model Workspace {
   invites        Invite[]
   demos          Demo[]
   assets         Asset[]
+  pageFiles PageFile[]
   theme          Theme?
   allowedDomains AllowedDomain[]
   recordings     Recording[]
@@ -300,8 +301,37 @@ model Asset {
   createdAt         DateTime       @default(now()) @db.Timestamptz(3)
   updatedAt         DateTime       @updatedAt @db.Timestamptz(3)
   variants          AssetVariant[]
+  pageFiles         PageFileUse[]
 
   @@index([workspaceId])
+}
+
+/// A picture, font or style file that saved web pages show. Kept once per
+/// workspace, named by its SHA-256, because every step of a recording uses the same ones.
+model PageFile {
+  workspaceId String
+  workspace   Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  hash        String
+  key         String
+  mime        String
+  bytes       Int
+  /// When a recorder last said it needs it. Unused ones are deleted a day later.
+  wantedAt    DateTime      @default(now()) @db.Timestamptz(3)
+  uses        PageFileUse[]
+
+  @@id([workspaceId, hash])
+}
+
+/// Which saved page (an asset of the kind "page") shows which file.
+model PageFileUse {
+  assetId     String
+  asset       Asset    @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  workspaceId String
+  hash        String
+  file        PageFile @relation(fields: [workspaceId, hash], references: [workspaceId, hash], onDelete: Cascade)
+
+  @@id([assetId, hash])
+  @@index([workspaceId, hash])
 }
 
 /// A resized copy of an asset, for fast loading on small screens.
@@ -412,6 +442,9 @@ model RecordingStep {
   data        Json
   /// Which step of an approved plan this picture belongs to. Only for prompt-based recordings.
   planKey     String?
+  /// The saved web page, if the recorder sent one, and the number of the clicked element in it.
+  pageAssetId String?
+  pageElement Int?
 
   @@unique([recordingId, index])
 }

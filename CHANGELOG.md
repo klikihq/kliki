@@ -9,6 +9,11 @@ you have to act on; they are marked **Action needed**.
 **Behind nginx**, pass WebSocket connections on, or changes from others only appear after a reload; the
 self-hosting guide has the lines.
 
+- **Save the web pages themselves.** Tick it in the browser recorder, and steps hold the page instead of only a
+  picture. Change texts and pictures, hide things, find and replace across the whole demo, and make anything a
+  link. Viewers can be guided, or explore freely. Published demos never contain what you changed or hid. Load the
+  recorder again to get it. `docs/web-pages.md` says how close the copies are on 15 well-known sites.
+- The demo file format is now version 4. Older files can still be imported.
 - **A desktop recorder for macOS and Windows** (Linux with X11: experimental). It records any program: a whole
   screen, an area or one window, on any monitor, with film if you like. You blur and delete before anything leaves
   your computer. Its installers aren't signed yet, so systems warn about them. See `docs/desktop.md`.

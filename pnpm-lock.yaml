@@ -152,6 +152,9 @@ importers:
       '@kliki/i18n':
         specifier: workspace:*
         version: link:../../packages/i18n
+      '@kliki/page':
+        specifier: workspace:*
+        version: link:../../packages/page
       '@kliki/schema':
         specifier: workspace:*
         version: link:../../packages/schema
@@ -205,6 +208,9 @@ importers:
       '@kliki/netguard':
         specifier: workspace:*
         version: link:../../packages/netguard
+      '@kliki/page':
+        specifier: workspace:*
+        version: link:../../packages/page
       '@kliki/player':
         specifier: workspace:*
         version: link:../../packages/player
@@ -453,7 +459,27 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.5)(happy-dom@21.0.4)(vite@8.4.5(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16))
 
+  packages/page:
+    dependencies:
+      '@kliki/schema':
+        specifier: workspace:*
+        version: link:../schema
+      rrweb-snapshot:
+        specifier: 2.4.0
+        version: 2.4.0
+    devDependencies:
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.5)(happy-dom@21.0.4)(vite@8.4.5(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16))
+
   packages/player:
+    dependencies:
+      '@kliki/page':
+        specifier: workspace:*
+        version: link:../page
+      '@kliki/schema':
+        specifier: workspace:*
+        version: link:../schema
     devDependencies:
       esbuild:
         specifier: ^0.28.2
@@ -5154,6 +5180,9 @@ packages:
 
   rrule-temporal@2.3.2:
     resolution: {integrity: sha512-NDvcBI/Xclxoih+UiPDfV/1cHeoJqyOa7B0Z0O4SqjVgixuwTR8K0mUCoQekEIEPUiTxac/OfaURzrevRpQK9Q==}
+
+  rrweb-snapshot@2.4.0:
+    resolution: {integrity: sha512-+6o10eOZLnFTqv/iFpjudFGCW9DEDjM6Nge9ItcrVLyjJzspaL941RKxH6sqzInLbe9dDxJ9fkDd4Ss9syPwUA==}
 
   run-parallel@1.2.0:
     resolution: {integrity: sha512-5l4VyZR86LZ/lDxZTR6jqL8AFE2S0IFLMP26AbjsLVADxHdhB/c0GUsH+y39UfCi3dzz8OlQuPmnaJOMoDHQBA==}
@@ -10800,6 +10829,10 @@ snapshots:
   rrule-temporal@2.3.2:
     dependencies:
       temporal-spec: 1.0.1
+
+  rrweb-snapshot@2.4.0:
+    dependencies:
+      postcss: 8.5.35
 
   run-parallel@1.2.0:
     dependencies:

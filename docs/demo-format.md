@@ -32,12 +32,14 @@ close the `<script>` element early. A normal JSON parser reads it unchanged.
 ```jsonc
 {
   "kind": "interactive-demo", // always this value
-  "version": 3, // format version, a whole number
+  "version": 4, // format version, a whole number
   "exportedAt": "2026-12-23T10:00:00.000Z", // ISO 8601 date and time
   "demo": {/* Demo */},
   "theme": {/* Theme */},
   "images": {/* asset id -> Image */},
   "audio": {/* asset id -> Audio */},
+  "pages": {/* asset id -> Page */},
+  "pageFiles": {/* SHA-256 -> Page file */},
 }
 ```
 
@@ -58,19 +60,20 @@ close the `<script>` element early. A normal JSON parser reads it unchanged.
 
 ### Step
 
-| Field        | Type              | Rules                                                                     |
-| ------------ | ----------------- | ------------------------------------------------------------------------- |
-| `id`         | string            | 1 to 64 characters, unique within the demo.                               |
-| `kind`       | string            | `"image"` or `"chapter"` (a title screen).                                |
-| `assetId`    | UUID or `null`    | Key into `images`. Only a chapter may have `null`.                        |
-| `heading`    | string            | A chapter's title, up to 120 characters.                                  |
-| `next`       | Target or `null`  | Where the next button and the hotspot lead. `null`: the step below.       |
-| `choices`    | array             | Up to 6 of `{ "id", "text", "target" }`, instead of the next button.      |
-| `voice`      | object or `null`  | `{ "assetId", "seconds", "text" }`: a key into `audio`, and what is said. |
-| `caption`    | string            | Plain text, up to 1000 characters. Line breaks are kept.                  |
-| `hotspot`    | Hotspot or `null` | Where to click. `null`: the viewer uses the Next button.                  |
-| `buttonText` | string or `null`  | Text of the Next button, up to 40. `null`: the default wording.           |
-| `form`       | Form or `null`    | Questions shown with the step.                                            |
+| Field        | Type              | Rules                                                                      |
+| ------------ | ----------------- | -------------------------------------------------------------------------- |
+| `id`         | string            | 1 to 64 characters, unique within the demo.                                |
+| `kind`       | string            | `"image"` or `"chapter"` (a title screen).                                 |
+| `assetId`    | UUID or `null`    | Key into `images`. `null` only for chapters and steps with a `page`.       |
+| `page`       | object or `null`  | A saved web page, shown instead of the image. See [Web pages](#web-pages). |
+| `heading`    | string            | A chapter's title, up to 120 characters.                                   |
+| `next`       | Target or `null`  | Where the next button and the hotspot lead. `null`: the step below.        |
+| `choices`    | array             | Up to 6 of `{ "id", "text", "target" }`, instead of the next button.       |
+| `voice`      | object or `null`  | `{ "assetId", "seconds", "text" }`: a key into `audio`, and what is said.  |
+| `caption`    | string            | Plain text, up to 1000 characters. Line breaks are kept.                   |
+| `hotspot`    | Hotspot or `null` | Where to click. `null`: the viewer uses the Next button.                   |
+| `buttonText` | string or `null`  | Text of the Next button, up to 40. `null`: the default wording.            |
+| `form`       | Form or `null`    | Questions shown with the step.                                             |
 
 ### Target
 
@@ -158,6 +161,24 @@ Every `assetId` used by a step must be in `images`. Exports use images at most 2
 `audio` maps an id to `{ "type": "audio/wav", "seconds", "data" }`, with `data` in base64. Always 16-bit mono
 PCM at up to 24,000 samples per second, at most 2 minutes. Every `voice.assetId` must be in it.
 
+### Web pages
+
+A step's `page` is `{ "assetId", "edits", "links", "guide" }`:
+
+- `assetId`: key into `pages`.
+- `edits`: always empty in exports, where changes are already part of the page. An importer accepts up to 2000 of
+  `{ "type": "text", "k", "n", "text" }`, `{ "type": "label", "k", "name", "text" }`,
+  `{ "type": "image", "k", "assetId" }` and `{ "type": "hide", "k" }`.
+- `links`: up to 200 of `{ "k", "target" }`. A click on that element leads to the [target](#target).
+- `guide`: `false` means viewers explore: no hotspot is shown.
+
+`k` is the number of an element in the page. A hotspot may have a `k` too; it then follows that element.
+
+A page is `{ "v": 1, "width", "height", "scroll", "quirks", "root", "problems" }`. `root` is a tree of texts
+(strings) and elements: `{ "k", "tag", "attrs", "children", "shadow", "frame", "svg", "top", "scroll" }`, all but
+the first two optional. The types are in `packages/page/src/types.ts` (MIT). Pictures and fonts are written as
+`file:` and a key of `pageFiles`, whose entries are `{ "type", "data" }` with base64 data.
+
 ### Links
 
 Links must be `https://`. While developing, `http://localhost`, `http://127.0.0.1` and
@@ -166,7 +187,7 @@ user name or password in them are refused.
 
 ## Versions and migrations
 
-`version` changes whenever the shape above changes, even by one field. Version 3 is the
+`version` changes whenever the shape above changes, even by one field. Version 4 is the
 current one.
 
 - A reader upgrades an older file one version at a time, using the migrations in
@@ -177,6 +198,8 @@ current one.
 
 ### Changes
 
+- **4** (December 2026): added saved web pages: `page` on steps, `k` on hotspots, `pages` and `pageFiles`. A
+  version 3 file has none of them.
 - **3** (December 2026): added chapters, `heading`, `next`, `choices` and `voice` on steps, `language`,
   `translations` and `audio`. A version 2 file has none of them.
 - **2** (December 2026): added `form` on steps, `end.form` and `variables`. A version 1 file has none
@@ -192,7 +215,9 @@ Importing treats the file as data. The importer:
 2. upgrades and checks it against the rules above, refusing anything that doesn't match;
 3. decodes each image and checks its real type and size, then re-encodes it, so only clean pixels
    are kept. Recordings are measured and get a new header, so only the sound is kept;
-4. creates a new draft demo in the chosen workspace, with new ids for the demo and its images.
+4. cleans each web page again, as if it had just been recorded, and keeps only its files that really are pictures
+   or fonts;
+5. creates a new draft demo in the chosen workspace, with new ids for the demo and its images.
    Nothing already there is changed.
 
 Files of up to 150 MB can be imported.
@@ -205,6 +230,9 @@ The exported page carries a strict Content Security Policy in a `<meta>` tag:
 default-src 'none'; img-src data:; style-src 'sha256-…'; script-src 'sha256-…';
 base-uri 'none'; form-action 'none'
 ```
+
+With saved web pages, fonts and frames inside the file (`data:`) are allowed too. Each page is shown in a closed
+frame; see [web-pages.md](web-pages.md).
 
 Only the player that came with the file can run, it can load nothing from the network, and it shows
 text as text, never as HTML. If you change the player's script or styles by hand, the hashes stop

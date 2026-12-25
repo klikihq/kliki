@@ -22,6 +22,7 @@
     "@kliki/doc": "workspace:*",
     "@kliki/i18n": "workspace:*",
     "@kliki/netguard": "workspace:*",
+    "@kliki/page": "workspace:*",
     "@kliki/player": "workspace:*",
     "@kliki/schema": "workspace:*",
     "@kliki/storage": "workspace:*",

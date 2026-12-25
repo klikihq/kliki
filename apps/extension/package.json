@@ -17,6 +17,7 @@
     "@kliki/brand": "workspace:*",
     "@kliki/capture": "workspace:*",
     "@kliki/i18n": "workspace:*",
+    "@kliki/page": "workspace:*",
     "@kliki/schema": "workspace:*",
     "@types/chrome": "^0.1.30",
     "fake-indexeddb": "^6.2.9",

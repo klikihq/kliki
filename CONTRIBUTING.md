@@ -51,7 +51,7 @@ change.
 ## Licence of your contribution
 
 By contributing you agree that your work is published under the licence of the package it is in: MIT for
-`packages/player` and `packages/schema`, AGPL-3.0 for the rest. You keep your copyright.
+`packages/player`, `packages/page` and `packages/schema`, AGPL-3.0 for the rest. You keep your copyright.
 
 ## Making a release
 

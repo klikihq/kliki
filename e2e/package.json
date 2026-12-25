@@ -9,6 +9,7 @@
     "install-browsers": "playwright install chromium",
     "screenshot": "playwright test -c screenshot.config.ts",
     "typecheck": "tsc -p tsconfig.json",
+    "test:sites": "pnpm --filter @kliki/extension run build:e2e && playwright test -c sites.config.ts",
     "test:recording": "playwright test -c recording.config.ts"
   },
   "devDependencies": {

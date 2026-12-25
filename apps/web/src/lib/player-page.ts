@@ -1,7 +1,7 @@
 import 'server-only';
 import { brand } from '@kliki/brand';
 import { PLAYER_DATA_ID, PLAYER_ROOT_ID, type PlayerData } from '@kliki/player';
-import { playerHash } from '@kliki/player/bundle';
+import { pageHash, playerHash } from '@kliki/player/bundle';
 import { jsonForScript } from '@kliki/schema';
 import { getEnv } from '@/env';
 import { escapeHtml } from './html';
@@ -17,23 +17,31 @@ export type PageMeta = {
   url?: string;
 };
 
+/** Our script for the frames that show saved web pages. */
+export const pageScriptPath = `/player/page.${pageHash}.js`;
+
 export function playerAssetPath(kind: 'js' | 'css'): string {
   return `/player/player.${playerHash}.${kind}`;
 }
 
 /** Policy for pages that show a demo. Only our own player runs; images and sound come from file storage. */
-export function playerCsp(frameAncestors: string, options = { sends: false }): string {
+export function playerCsp(
+  frameAncestors: string,
+  /** `pages`: it has saved web pages, which bring fonts and inline pictures. */
+  options: { sends?: boolean; pages?: boolean } = {},
+): string {
   const files = fileOrigin();
   const self = new URL(getEnv().APP_URL).origin;
   const img = files === self ? "'self'" : `'self' ${files}`;
   return [
     "default-src 'none'",
-    "script-src 'self'",
+    `script-src 'self'${options.pages ? ` ${self}` : ''}`,
     "style-src 'self'",
-    `img-src ${img}`,
+    `img-src ${img}${options.pages ? ` ${self} data:` : ''}`,
+    ...(options.pages ? [`font-src ${self} data:`, 'frame-src data:'] : []),
     `media-src ${img}`,
-    // Only pages that report visits or send forms may contact this server.
-    ...(options.sends ? ["connect-src 'self'"] : []),
+    // Only pages that report visits, send forms or fetch saved web pages may contact this server.
+    ...(options.sends || options.pages ? ["connect-src 'self'"] : []),
     "base-uri 'none'",
     "form-action 'self'",
     `frame-ancestors ${frameAncestors}`,

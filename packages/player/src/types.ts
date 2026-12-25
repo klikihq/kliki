@@ -1,3 +1,6 @@
+import type { PageScript, SavedPage } from '@kliki/page';
+import type { PageEdit } from '@kliki/schema';
+
 /**
  * What the player needs to show a demo. The server (or the export) resolves
  * asset ids to image addresses and the theme to concrete values first, so the
@@ -45,11 +48,26 @@ export type PlayerTarget =
   /** `here`: another demo of this server, opened in the same place. */
   | { to: 'url'; url: string; here?: boolean };
 
+/** A saved web page. The player fetches it from `src` when its step comes near. */
+export type PlayerWebPage = {
+  src: string;
+  /** The page itself, in downloaded files. */
+  data?: SavedPage;
+  width: number;
+  height: number;
+  /** Only in the editor's own preview; viewers get pages with the changes in them. */
+  edits?: PageEdit[];
+  links: { k: number; target: PlayerTarget }[];
+  /** false = nothing is pointed out; the viewer finds the way through the page's links. */
+  guide: boolean;
+};
+
 export type PlayerStep = {
   id: string;
   /** A chapter is a title screen, with or without a picture. */
   kind?: 'image' | 'chapter';
   image: PlayerImage | null;
+  page?: PlayerWebPage | null;
   heading?: string;
   /** null or absent = the step below. */
   next?: PlayerTarget | null;
@@ -63,6 +81,8 @@ export type PlayerStep = {
     h: number;
     style: HotspotStyle;
     side: CaptionSide;
+    /** On a saved page: the element it belongs to. */
+    k?: number | null | undefined;
   } | null;
   buttonText: string | null;
   form?: PlayerForm | null;
@@ -146,6 +166,10 @@ export type PlayerData = {
   /** Values for {{name}} in texts. Forms can change them while playing. */
   variables?: Record<string, string>;
   track?: TrackSettings;
+  /** Our script for the frames that show saved web pages. */
+  pageScript?: PageScript;
+  /** Addresses of what the saved pages show, by name. */
+  files?: Record<string, string>;
   /** Only when there is more than one. */
   languages?: PlayerLanguage[];
   settings: { autoplay: boolean; autoplaySeconds: number };

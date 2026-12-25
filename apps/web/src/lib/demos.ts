@@ -17,6 +17,7 @@ import { hashPassword, verifyPassword } from 'better-auth/crypto';
 import { getEnv } from '@/env';
 import { EDITOR_LINK_SECONDS, signAssets } from './assets';
 import { audit } from './audit';
+import { bakePages } from './page-assets';
 import type { Action } from './permissions';
 import { requireAccess, WorkspaceError } from './workspaces';
 
@@ -301,9 +302,18 @@ export async function publishDemo(actorId: string, demoId: string) {
   const linked = await linkedDemos(demo.workspaceId, parsed.data);
   if (targetsOf(parsed.data).some((x) => x.to === 'demo' && !linked.has(x.demo)))
     throw new DemoError('demo_target');
-  const assetIds = contentAssetIds(parsed.data);
-  await assertOwnAssets(db, demo.workspaceId, assetIds);
+  await assertOwnAssets(db, demo.workspaceId, contentAssetIds(parsed.data));
+  // Of the draft, not of what viewers get, so the editor can tell whether anything changed.
   const contentHash = hashContent(parsed.data);
+  const before = await db.demoVersion.findFirst({
+    where: { demoId },
+    orderBy: { number: 'desc' },
+    select: { contentHash: true },
+  });
+  const published =
+    before?.contentHash === contentHash
+      ? parsed.data
+      : await bakePages(actorId, demo.workspaceId, parsed.data);
 
   return db.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM "Demo" WHERE id = ${demoId} FOR UPDATE`;
@@ -320,9 +330,9 @@ export async function publishDemo(actorId: string, demoId: string) {
               workspaceId: demo.workspaceId,
               number: (latest?.number ?? 0) + 1,
               formatVersion: DEMO_FORMAT_VERSION,
-              content: parsed.data as unknown as Prisma.InputJsonObject,
+              content: published as unknown as Prisma.InputJsonObject,
               contentHash,
-              assetIds,
+              assetIds: contentAssetIds(published),
               createdById: actorId,
             },
           });

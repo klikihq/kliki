@@ -13,6 +13,7 @@ import {
 import { createImageAsset } from './assets';
 import { audit } from './audit';
 import { createDemoFromRecording } from './demos';
+import { createPageAsset, missingPageFiles, storePageFile, type PageUpload } from './page-assets';
 import { can } from './permissions';
 import { hashToken, requireAccess, WorkspaceError } from './workspaces';
 
@@ -156,9 +157,14 @@ export async function startRecording(actor: Actor, input: StartRecordingInput) {
   const recording = await recordingFor(actor, input.id);
   const steps = await db.recordingStep.findMany({
     where: { recordingId: recording.id },
-    select: { id: true },
+    select: { id: true, pageAssetId: true },
   });
-  return { demoId: recording.demoId, received: steps.map((s) => s.id) };
+  return {
+    demoId: recording.demoId,
+    received: steps.map((s) => s.id),
+    /** Steps whose saved web page has arrived too. */
+    pages: steps.flatMap((s) => (s.pageAssetId ? [s.id] : [])),
+  };
 }
 
 /** Stores one step. Sending the same step again changes nothing. */
@@ -190,6 +196,40 @@ export async function addRecordedStep(
   });
 }
 
+async function openRecording(actor: Actor, recordingId: string) {
+  const recording = await recordingFor(actor, recordingId);
+  if (recording.demoId) throw new RecorderError('finished');
+  return recording;
+}
+
+/** Of the files a recorder would send, those that aren't here yet. */
+export async function missingFiles(actor: Actor, recordingId: string, hashes: string[]) {
+  return missingPageFiles((await openRecording(actor, recordingId)).workspaceId, hashes);
+}
+
+/** Stores a picture or font of a saved web page. False if pages can't show it. */
+export async function addPageFile(actor: Actor, recordingId: string, bytes: Uint8Array) {
+  return !!(await storePageFile((await openRecording(actor, recordingId)).workspaceId, bytes));
+}
+
+/** Adds the saved web page to a step that has arrived. */
+export async function addRecordedPage(
+  actor: Actor,
+  recordingId: string,
+  stepId: string,
+  upload: PageUpload,
+) {
+  const recording = await openRecording(actor, recordingId);
+  const step = await db.recordingStep.findFirst({ where: { id: stepId, recordingId } });
+  if (!step) throw new WorkspaceError('not_found');
+  if (step.pageAssetId) return;
+  const { id, clicked } = await createPageAsset(actor.userId, recording.workspaceId, upload);
+  await db.recordingStep.updateMany({
+    where: { id: stepId, recordingId, pageAssetId: null },
+    data: { pageAssetId: id, pageElement: clicked },
+  });
+}
+
 /** Turns the uploaded steps into a draft. Asking twice returns the same demo. */
 export async function finishRecording(
   actor: Actor,
@@ -209,12 +249,16 @@ export async function finishRecording(
     ...emptyContent(recording.title),
     steps: rows.map((row) => {
       const step = RecordedStep.parse(row.data);
+      const hotspot = hotspotFor(step.click, step.box);
       return {
         ...plainStep,
         id: row.id,
         assetId: row.assetId,
         caption: step.caption,
-        hotspot: hotspotFor(step.click, step.box),
+        hotspot: hotspot && row.pageElement !== null ? { ...hotspot, k: row.pageElement } : hotspot,
+        page: row.pageAssetId
+          ? { assetId: row.pageAssetId, edits: [], links: [], guide: true }
+          : null,
       };
     }),
     end: { ...defaultEnd, message: endMessage },

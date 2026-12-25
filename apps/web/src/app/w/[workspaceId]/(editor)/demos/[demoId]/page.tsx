@@ -7,6 +7,7 @@ import { EDITOR_LINK_SECONDS, signAssets } from '@/lib/assets';
 import { demoFor, demosToLinkTo, readDocState } from '@/lib/demos';
 import { can } from '@/lib/permissions';
 import { canRecordAgain } from '@/lib/prompt-recording';
+import { pageScriptPath } from '@/lib/player-page';
 import { listEmbedDomains, themeFor } from '@/lib/theme';
 import { loadWorkspace } from '@/lib/workspace-context';
 import { WorkspaceError } from '@/lib/workspaces';
@@ -40,6 +41,7 @@ export default async function EditorPage(props: PageProps<'/w/[workspaceId]/demo
   if (!can(member.role, 'demos.edit'))
     return (
       <Watch
+        pageScript={pageScriptPath}
         workspaceId={workspaceId}
         demoId={demo.id}
         initialState={Buffer.from(state).toString('base64')}
@@ -57,6 +59,7 @@ export default async function EditorPage(props: PageProps<'/w/[workspaceId]/demo
 
   return (
     <Editor
+      pageScript={pageScriptPath}
       workspaceId={workspaceId}
       demoId={demo.id}
       publicId={demo.publicId}

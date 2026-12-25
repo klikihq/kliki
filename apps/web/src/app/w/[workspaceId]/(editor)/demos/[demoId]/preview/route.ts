@@ -38,7 +38,7 @@ export async function GET(
       EDITOR_LINK_SECONDS,
     );
     return htmlResponse(playerPage(data, { index: false }, t('publicDemo.previewBanner')), {
-      csp,
+      csp: playerCsp("'self'", { sends: false, pages: data.steps.some((s) => s.page) }),
       headers: { 'X-Frame-Options': 'SAMEORIGIN' },
     });
   } catch (error) {

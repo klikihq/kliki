@@ -156,6 +156,18 @@ export class Masks {
       }
   }
 
+  /** The same rules for a copy of the page: dots in place of what is covered. */
+  readonly cover = (text: string): string => {
+    let out = text;
+    for (const { start, end } of findPrivate(text, {
+      contacts: this.options.contacts,
+      typed: this.typed,
+    }))
+      out = out.slice(0, start) + '\u2022'.repeat(end - start) + out.slice(end);
+    return out;
+  };
+  readonly ownSheet = (sheet: CSSStyleSheet) => sheet === this.sheet || sheet === this.frameSheet;
+
   hideNow(el: Element) {
     el.setAttribute(HIDE, '');
   }
@@ -184,6 +196,8 @@ export class Masks {
   }
 }
 
+export const HIDDEN_PARTS = `[${HIDE}]`;
+export const frameIsMasked = (el: Element) => el.hasAttribute(FRAME_OK);
 export const isOurAttribute = (name: string | null) => name === HIDE || name === FRAME_OK;
 export const markFrame = (el: Element, ok: boolean) =>
   ok ? el.setAttribute(FRAME_OK, '') : el.removeAttribute(FRAME_OK);

@@ -103,12 +103,13 @@ async function popup(tab?: Page): Promise<Page> {
   return page;
 }
 
-async function startRecording(app: Page, options: { typed?: boolean } = {}) {
+async function startRecording(app: Page, options: { typed?: boolean; pages?: boolean } = {}) {
   const pop = await popup(app);
   await pop.getByLabel('Keep recording on other sites and in new tabs').check();
   await pop
     .getByLabel('Hide what I type wherever pages repeat it')
     .setChecked(options.typed ?? true);
+  await pop.getByLabel('Save the web pages themselves').setChecked(options.pages ?? false);
   await pop.getByRole('button', { name: 'Start recording' }).click();
   await expect.poll(() => count()).toBe(0);
   if (!pop.isClosed()) await pop.close();
@@ -183,6 +184,7 @@ async function finish(): Promise<{ page: Page; url: string }> {
 type PlayerData = {
   steps: {
     image: { src: string; width: number; height: number };
+    page?: { src: string; width: number; height: number };
     caption: string;
     hotspot: { x: number; y: number; w: number; h: number } | null;
   }[];
@@ -255,6 +257,64 @@ function checkSteps(
   });
 }
 
+/**
+ * Plays the draft and looks at the saved pages as a viewer sees them: each is the page
+ * from just before the click, with the hotspot on what was clicked. Returns their text.
+ */
+async function checkPages(
+  page: Page,
+  url: string,
+  steps: Awaited<ReturnType<typeof readDraft>>['steps'],
+  done: Done[],
+) {
+  const texts: string[] = [];
+  await page.goto(`${url}/preview`);
+  for (const [i, step] of steps.entries()) {
+    expect(step.page, `saved page of step ${i + 1}`).toBeTruthy();
+    const response = await page.request.get(new URL(step.page!.src, url).href);
+    texts.push(await response.text());
+    const frame = page.locator('.kp-web--on iframe').contentFrame();
+    const text = await frame.locator('body').innerText({ timeout: 10_000 });
+    texts.push(text);
+    await expect(page.locator('.kp-count')).toHaveText(`${i + 1} / ${steps.length}`);
+    // The same colour spot as in the picture, but exactly from this moment.
+    const mark = frame.locator('#mark');
+    expect(
+      await mark.evaluate((el) => getComputedStyle(el).backgroundColor),
+      `page of step ${i + 1}`,
+    ).toBe(`rgb(${markColour(done[i]!.state).join(', ')})`);
+    const spot = await page.evaluate(() => {
+      const stage = document.querySelector('.kp-zoom')!.getBoundingClientRect();
+      const hot = document.querySelector('.kp-hot')!.getBoundingClientRect();
+      const part = (v: number, from: number, size: number) => ((v - from) / size) * 100;
+      return {
+        left: part(hot.left, stage.left, stage.width),
+        right: part(hot.right, stage.left, stage.width),
+        top: part(hot.top, stage.top, stage.height),
+        bottom: part(hot.bottom, stage.top, stage.height),
+      };
+    });
+    const { x, y } = done[i]!;
+    expect(x, `page ${i + 1}`).toBeGreaterThanOrEqual(spot.left - 0.5);
+    expect(x, `page ${i + 1}`).toBeLessThanOrEqual(spot.right + 0.5);
+    expect(y, `page ${i + 1}`).toBeGreaterThanOrEqual(spot.top - 0.5);
+    expect(y, `page ${i + 1}`).toBeLessThanOrEqual(spot.bottom + 0.5);
+    // A form from another site is part of the copy, in a frame of its own.
+    if (done[i]!.caption.includes('card'))
+      await expect(
+        frame.frameLocator('iframe').getByRole('button', { name: 'Save card' }),
+      ).toBeAttached();
+    await page.locator('.kp-hot').click();
+  }
+  // The frames are closed boxes: only scripts, and no way to the app.
+  await page.goto(`${url}/preview`);
+  await expect(page.locator('.kp-web--on iframe')).toHaveAttribute('sandbox', 'allow-scripts');
+  expect(
+    await page.evaluate(() => document.querySelector('iframe')!.contentDocument === null),
+  ).toBe(true);
+  return texts;
+}
+
 /** Every value in the test database that isn't a picture. Not possible against a remote server. */
 async function wholeDatabase(): Promise<string | null> {
   if (process.env.E2E_BASE_URL || !process.env.E2E_DATABASE_URL) return null;
@@ -316,7 +376,7 @@ test('connects through the approval page', async () => {
 test('ten steps in an app made of separate pages', async () => {
   const page = await context.newPage();
   await page.goto(apps.hosts['desk']!);
-  await startRecording(page);
+  await startRecording(page, { pages: true });
   const done: Done[] = [];
   const click = recorder(done);
   const typed = ['ada.agent@desk.example', 'hunter2-Swordfish', 'Unplug it and stand well back'];
@@ -342,7 +402,8 @@ test('ten steps in an app made of separate pages', async () => {
   const { page: editor, url } = await finish();
   const draft = await readDraft(editor, url);
   checkSteps(draft.steps, done, stored);
-  await expectNowhere(typed, [saved, draft.json]);
+  const pages = await checkPages(editor, url, draft.steps, done);
+  await expectNowhere(typed, [saved, draft.json, ...pages]);
   await page.close();
   await editor.close();
 });
@@ -350,7 +411,7 @@ test('ten steps in an app made of separate pages', async () => {
 test('ten steps in a single-page app with shadow DOM, a dialog and a menu', async () => {
   const page = await context.newPage();
   await page.goto(apps.hosts['board']!);
-  await startRecording(page);
+  await startRecording(page, { pages: true });
   const done: Done[] = [];
   const click = recorder(done);
   const typed = ['Moonbase rollout', 'Order the good biscuits'];
@@ -375,7 +436,8 @@ test('ten steps in a single-page app with shadow DOM, a dialog and a menu', asyn
   const { page: editor, url } = await finish();
   const draft = await readDraft(editor, url);
   checkSteps(draft.steps, done, stored);
-  await expectNowhere(typed, [saved, draft.json]);
+  const pages = await checkPages(editor, url, draft.steps, done);
+  await expectNowhere(typed, [saved, draft.json, ...pages]);
   await page.close();
   await editor.close();
 });
@@ -383,7 +445,7 @@ test('ten steps in a single-page app with shadow DOM, a dialog and a menu', asyn
 test('ten steps in a shop with scrolling, a new tab and a card form from another site', async () => {
   const page = await context.newPage();
   await page.goto(apps.hosts['shop']!);
-  await startRecording(page);
+  await startRecording(page, { pages: true });
   const done: Done[] = [];
   const click = recorder(done);
   const typed = ['4242 4242 4242 4242', 'SPRINGTIME'];
@@ -414,7 +476,8 @@ test('ten steps in a shop with scrolling, a new tab and a card form from another
   const { page: editor, url } = await finish();
   const draft = await readDraft(editor, url);
   checkSteps(draft.steps, done, stored);
-  await expectNowhere([...typed, '4242424242424242'], [saved, draft.json]);
+  const pages = await checkPages(editor, url, draft.steps, done);
+  await expectNowhere([...typed, '4242424242424242'], [saved, draft.json, ...pages]);
   await page.close();
   await lamp.close();
   await editor.close();

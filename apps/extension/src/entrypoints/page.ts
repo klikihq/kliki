@@ -1,7 +1,15 @@
+import { capturePage } from '@kliki/page/capture';
 import { scrub } from '@kliki/capture';
 import { interactiveTarget, isTextField, nameOf, roleOf, shorten } from '@kliki/capture/dom';
 import { defineUnlistedScript } from 'wxt/utils/define-unlisted-script';
-import { isOurAttribute, markFrame, Masks, selectorFor } from '../lib/masks';
+import {
+  frameIsMasked,
+  HIDDEN_PARTS,
+  isOurAttribute,
+  markFrame,
+  Masks,
+  selectorFor,
+} from '../lib/masks';
 import { Panel } from '../lib/panel';
 import type { PageState, Prepared, Press, ToBackground, ToPage } from '../lib/types';
 
@@ -20,7 +28,7 @@ const DRAWN = 8000;
 
 type FrameMessage = {
   recorder: string;
-  kind: 'here' | 'ask' | 'place';
+  kind: 'here' | 'ask' | 'place' | 'copy';
   id?: string;
   click?: Press['click'];
   box?: Press['box'];
@@ -72,6 +80,9 @@ export default defineUnlistedScript(() => {
         return true;
       case 'release':
         reply(running?.release());
+        return;
+      case 'copy':
+        running?.copy(message.id);
         return;
       case 'notice':
         running?.notice(message.key);
@@ -199,6 +210,37 @@ export default defineUnlistedScript(() => {
     const clean = (text: string) =>
       scrub(text, { contacts: state.options.contacts, typed: [...state.typed, ...typedHere()] });
 
+    // ---- Copies of the page --------------------------------------------------
+    function copy(clicked: Element | null) {
+      const frames: string[] = [];
+      const captured = capturePage(
+        {
+          hidden: HIDDEN_PARTS,
+          text: masks.cover,
+          ownElement: panel?.host ?? null,
+          ownSheet: masks.ownSheet,
+          frame: frameIsMasked,
+          askFrame(frame) {
+            const id = crypto.randomUUID();
+            frames.push(id);
+            frame.contentWindow?.postMessage({ recorder: state.channel, kind: 'copy', id }, '*');
+            return id;
+          },
+        },
+        clicked,
+      );
+      return { captured, frames };
+    }
+    /** Taken at once: a moment later the page may already show what the click did. */
+    function copyFor(id: string, clicked: Element | null) {
+      if (!state.options.pages || !top) return;
+      try {
+        void send({ t: 'copy', id, ...copy(clicked) });
+      } catch (error) {
+        console.warn('This page could not be copied; the step shows its picture.', error);
+      }
+    }
+
     // ---- Clicks --------------------------------------------------------------
     type Current = { id: string; x: number; y: number; at: number; el: Element; sent: boolean };
     let current: Current | null = null;
@@ -242,6 +284,7 @@ export default defineUnlistedScript(() => {
           click: { x, y },
           box: { x: rect.left, y: rect.top, w: rect.width, h: rect.height },
         });
+      copyFor(id, el);
       return { id, x, y, at: event.timeStamp, el, sent: false };
     }
 
@@ -361,6 +404,14 @@ export default defineUnlistedScript(() => {
           toParent({ kind: 'here' });
           return;
         }
+        if (data.kind === 'copy' && event.source === window.parent && !top && data.id) {
+          try {
+            void send({ t: 'frame-copy', id: data.id, captured: copy(null).captured });
+          } catch {
+            // It stays empty in the copy, which says so.
+          }
+          return;
+        }
         const frame = framesIn().find((f) => f.contentWindow === event.source);
         if (!frame) return;
         if (data.kind === 'here') {
@@ -384,6 +435,7 @@ export default defineUnlistedScript(() => {
             },
           });
           void send({ t: 'place', id: data.id, ...percent });
+          copyFor(data.id, frame);
         }
       },
       { capture: true, signal: stop.signal },
@@ -462,6 +514,7 @@ export default defineUnlistedScript(() => {
         masks.hideFrames(false);
         return describe();
       },
+      copy: (id: string) => copyFor(id, null),
       notice(key: string) {
         panel?.notice(state.strings[key] ?? '');
       },

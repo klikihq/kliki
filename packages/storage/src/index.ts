@@ -127,12 +127,26 @@ export class LocalStorage implements Storage {
   }
 
   async signedUrl(key: string, options?: { expiresInSeconds?: number }): Promise<string> {
-    assertValidKey(key);
-    const expires = Math.floor(Date.now() / 1000) + (options?.expiresInSeconds ?? 300);
-    const signature = signKey(this.options.signingSecret, key, expires);
-    const base = this.options.publicBaseUrl.replace(/\/$/, '');
-    return `${base}/api/files/${key}?expires=${expires}&signature=${signature}`;
+    return signedAppUrl(
+      this.options.publicBaseUrl,
+      this.options.signingSecret,
+      key,
+      options?.expiresInSeconds ?? 300,
+    );
   }
+}
+
+/** A link to a file that the app itself hands out, whichever storage it is in. */
+export function signedAppUrl(
+  publicBaseUrl: string,
+  secret: string,
+  key: string,
+  expiresInSeconds: number,
+): string {
+  assertValidKey(key);
+  const expires = Math.floor(Date.now() / 1000) + expiresInSeconds;
+  const base = publicBaseUrl.replace(/\/$/, '');
+  return `${base}/api/files/${key}?expires=${expires}&signature=${signKey(secret, key, expires)}`;
 }
 
 function signKey(secret: string, key: string, expires: number): string {

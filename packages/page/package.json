@@ -1,0 +1,25 @@
+{
+  "name": "@kliki/page",
+  "version": "0.2.1",
+  "private": true,
+  "license": "MIT",
+  "description": "Saved copies of web pages: cleaning, editing and showing them.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./agent": "./src/agent.ts",
+    "./capture": "./src/capture.ts",
+    "./prepare": "./src/prepare.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@kliki/schema": "workspace:*",
+    "rrweb-snapshot": "2.4.0"
+  },
+  "devDependencies": {
+    "vitest": "^5.1.2"
+  }
+}

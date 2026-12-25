@@ -1,3 +1,4 @@
+import type { Captured } from '@kliki/page/capture';
 import type { RecordedAction, RecordedBox, RecordedStep } from '@kliki/schema';
 
 export type Options = {
@@ -7,6 +8,8 @@ export type Options = {
   typed: boolean;
   /** Keep recording on other sites and in new tabs. */
   follow: boolean;
+  /** Save the page itself with every step, not only a picture of it. */
+  pages: boolean;
 };
 
 export type HiddenPart = { origin: string; path: string | null; selector: string };
@@ -33,9 +36,21 @@ export type StoredRecording = {
   workspaceId: string;
   createdAt: number;
   finished: boolean;
+  /** Its steps have copies of the pages. */
+  pages?: boolean;
 };
 
 export type StoredStep = RecordedStep & { recordingId: string; image: Blob };
+
+/** A copied page before its files are fetched. */
+export type StoredPage = {
+  id: string;
+  recordingId: string;
+  captured: Captured;
+  frames: [string, Captured][];
+};
+/** A page that is ready to be sent. */
+export type ReadyPage = { id: string; recordingId: string; body: Blob; hashes: string[] };
 
 export type PageState = Pick<
   Active,
@@ -59,6 +74,9 @@ export type ToBackground =
   | { t: 'press'; press: Press }
   | { t: 'place'; id: string; click: Press['click']; box: Press['box'] }
   | { t: 'commit'; id: string }
+  /** A copy of the page for a step, or of an embedded page under the name it was asked for by. */
+  | { t: 'copy'; id: string; captured: Captured; frames: string[] }
+  | { t: 'frame-copy'; id: string; captured: Captured }
   | { t: 'double'; first: string; second: string }
   | { t: 'typed'; values: string[] }
   | { t: 'hide'; part: HiddenPart }
@@ -76,6 +94,7 @@ export type ToPage =
   | { t: 'state'; state: PageState | null }
   | { t: 'prepare' }
   | { t: 'release' }
+  | { t: 'copy'; id: string }
   | { t: 'notice'; key: string }
   | { t: 'pick'; on: boolean };
 

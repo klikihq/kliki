@@ -1,4 +1,4 @@
-import { playerCss, playerHash, playerJs } from '@kliki/player/bundle';
+import { pageHash, pageJs, playerCss, playerHash, playerJs } from '@kliki/player/bundle';
 import { pageCss } from '@/lib/page-styles';
 import { pageStylesPath } from '@/lib/public-page';
 
@@ -8,6 +8,7 @@ export async function GET(_request: Request, context: RouteContext<'/player/[fil
   const files: Record<string, string> = {
     [`player.${playerHash}.js`]: playerJs,
     [`player.${playerHash}.css`]: playerCss,
+    [`page.${pageHash}.js`]: pageJs,
     [pageStylesPath.slice('/player/'.length)]: pageCss,
   };
   const body = Object.hasOwn(files, file) ? files[file]! : null;
@@ -16,6 +17,8 @@ export async function GET(_request: Request, context: RouteContext<'/player/[fil
     headers: {
       'Content-Type': `text/${file.endsWith('.js') ? 'javascript' : 'css'}; charset=utf-8`,
       'Cache-Control': 'public, max-age=31536000, immutable',
+      // Asked for by frames without an origin.
+      'Cross-Origin-Resource-Policy': 'cross-origin',
       'X-Content-Type-Options': 'nosniff',
     },
   });

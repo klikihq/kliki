@@ -77,14 +77,17 @@ existing ones. Send it as `Authorization: Bearer …`. People see and disconnect
 
 **Recording:**
 
-| Request                                   | Body                               | Answer                                                   |
-| ----------------------------------------- | ---------------------------------- | -------------------------------------------------------- |
-| `GET /api/recorder/me`                    |                                    | `{ "name", "workspaces" }`: where this person may record |
-| `POST /api/recorder/recordings`           | `{ "id", "workspaceId", "title" }` | Which steps have already arrived                         |
-| `POST /api/recorder/recordings/ID/steps`  | One step, see below                | `204`                                                    |
-| `POST /api/recorder/recordings/ID/finish` | `{ "steps": 10 }`                  | `{ "url" }` of the new draft                             |
-| `DELETE /api/recorder/recordings/ID`      |                                    | `204`: thrown away                                       |
-| `DELETE /api/recorder/session`            |                                    | `204`: this recorder is disconnected                     |
+| Request                                   | Body                                                   | Answer                                                   |
+| ----------------------------------------- | ------------------------------------------------------ | -------------------------------------------------------- |
+| `GET /api/recorder/me`                    |                                                        | `{ "name", "workspaces" }`: where this person may record |
+| `POST /api/recorder/recordings`           | `{ "id", "workspaceId", "title" }`                     | Which steps have already arrived                         |
+| `POST /api/recorder/recordings/ID/steps`  | One step, see below                                    | `204`                                                    |
+| `POST …/ID/files/check`                   | `{ "hashes": [] }` (SHA-256)                           | `{ "missing" }`: which files of saved pages to send      |
+| `POST …/ID/files`                         | One picture or font, at most 8 MB                      | `{ "stored" }`: its SHA-256, or `null` if it isn't one   |
+| `POST …/ID/steps/STEP/page`               | A saved web page: JSON packed with gzip, at most 20 MB | `204`. Send the step first                               |
+| `POST /api/recorder/recordings/ID/finish` | `{ "steps": 10 }`                                      | `{ "url" }` of the new draft                             |
+| `DELETE /api/recorder/recordings/ID`      |                                                        | `204`: thrown away                                       |
+| `DELETE /api/recorder/session`            |                                                        | `204`: this recorder is disconnected                     |
 
 You choose the recording's and steps' `id` (UUIDs), so sending something twice stores it once. A step's body
 is a 4-byte big-endian length, that many bytes of JSON (at most 16 KB), then the picture (PNG, JPEG or WebP,

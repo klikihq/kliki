@@ -11,9 +11,10 @@
 import { z } from 'zod';
 import { Choice, flowProblems, isAllowedLink, Target } from './flow';
 import { DemoForm, FORM_LIMITS, formProblem, Variable, variablesIn } from './forms';
+import { StepPage } from './page';
 import { DemoLanguage, LanguageCode, TRANSLATION_LIMITS } from './translation';
 
-export const DEMO_FORMAT_VERSION = 3;
+export const DEMO_FORMAT_VERSION = 4;
 
 export const DEMO_LIMITS = {
   steps: 300,
@@ -53,6 +54,8 @@ export const Hotspot = z
     /** null = the workspace theme's style. */
     style: HotspotStyle.nullable(),
     side: CaptionSide,
+    /** On a saved page: the element it belongs to, wherever that ends up. */
+    k: z.number().int().min(0).nullable().optional(),
   })
   .refine((h) => h.x + h.w <= 100.001 && h.y + h.h <= 100.001, 'demo.hotspotOutside');
 export type Hotspot = z.infer<typeof Hotspot>;
@@ -93,8 +96,10 @@ export const Step = z
     /** Buttons shown instead of the next button, each with its own way on. */
     choices: z.array(Choice).max(DEMO_LIMITS.choices).default([]),
     voice: Voice.nullable().default(null),
+    /** A saved web page, shown instead of the picture. The picture stays for lists and previews. */
+    page: StepPage.nullable().default(null),
   })
-  .refine((s) => s.kind === 'chapter' || s.assetId !== null, 'demo.noImage');
+  .refine((s) => s.kind === 'chapter' || s.assetId !== null || s.page !== null, 'demo.noImage');
 export type Step = z.infer<typeof Step>;
 
 export const EndScreen = z.object({
@@ -192,11 +197,19 @@ export function emptyContent(title = ''): DemoContent {
 
 /** Every file a demo refers to (pictures and recordings), in step order, without repeats. */
 export function contentAssetIds(content: Pick<DemoContent, 'steps'>): string[] {
-  return [...new Set([...imageAssetIds(content), ...voiceAssetIds(content)])];
+  return [
+    ...new Set([...imageAssetIds(content), ...voiceAssetIds(content), ...pageAssetIds(content)]),
+  ];
 }
 
 export const imageAssetIds = (content: Pick<DemoContent, 'steps'>): string[] =>
-  content.steps.flatMap((s) => (s.assetId ? [s.assetId] : []));
+  content.steps.flatMap((s) => [
+    ...(s.assetId ? [s.assetId] : []),
+    ...(s.page?.edits.flatMap((e) => (e.type === 'image' ? [e.assetId] : [])) ?? []),
+  ]);
+
+export const pageAssetIds = (content: Pick<DemoContent, 'steps'>): string[] =>
+  content.steps.flatMap((s) => (s.page ? [s.page.assetId] : []));
 
 export const voiceAssetIds = (content: Pick<DemoContent, 'steps'>): string[] =>
   content.steps.flatMap((s) => (s.voice ? [s.voice.assetId] : []));

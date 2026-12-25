@@ -65,6 +65,13 @@ export const UndoIcon = (p: ComponentProps<'svg'>) => (
   </Icon>
 );
 
+export const SearchIcon = (p: ComponentProps<'svg'>) => (
+  <Icon {...p}>
+    <circle cx="7" cy="7" r="4.25" />
+    <path d="M10.25 10.25L13.5 13.5" />
+  </Icon>
+);
+
 export const RedoIcon = (p: ComponentProps<'svg'>) => (
   <Icon {...p}>
     <path d="M10.5 3.5L13 6l-2.5 2.5M13 6H6.5a3.5 3.5 0 0 0 0 7H9" />
