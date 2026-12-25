@@ -3,7 +3,7 @@
 Versions follow [Semantic Versioning](https://semver.org). Until 1.0, a new middle number can bring changes
 you have to act on; they are marked **Action needed**.
 
-## Unreleased
+## 0.4.0 (2026-12-25)
 
 **Action needed when upgrading from source:** run `pnpm install` and `pnpm db:deploy`. The Docker image does this by itself.
 

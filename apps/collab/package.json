@@ -1,6 +1,6 @@
 {
   "name": "@kliki/collab",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "private": true,
   "license": "AGPL-3.0-only",
   "description": "Passes changes between people who edit the same demo. Started by the web app.",

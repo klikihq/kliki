@@ -209,7 +209,7 @@ volumes:
 | `AUTH_SECRET`       | `openssl rand -hex 32`                                                         |
 | `POSTGRES_PASSWORD` | Another `openssl rand -hex 32`. Only letters and digits.                       |
 | `SETUP_TOKEN`       | A code of your choice, so nobody else creates the administrator before you do. |
-| `KLIKI_VERSION`     | Optional: a certain version, such as `0.3.1`, instead of the latest.           |
+| `KLIKI_VERSION`     | Optional: a certain version, such as `0.4.0`, instead of the latest.           |
 
 - **Updates:** each deploy fetches the latest published version. An update can change the database, and only a backup
   brings the old one back. So have Coolify back up the database regularly, and look in the changelog for
