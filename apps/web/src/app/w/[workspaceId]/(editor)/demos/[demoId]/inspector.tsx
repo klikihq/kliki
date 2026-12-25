@@ -182,7 +182,7 @@ function StepPanel(props: Props & { step: DraftStep }) {
         {props.pictureText.on ? pictureText : null}
         {chapter ? (
           <ChapterSection
-            key={step.id}
+            key={`chapter-${step.id}`}
             doc={doc}
             demoId={props.demoId}
             step={step}
@@ -330,7 +330,7 @@ function StepPanel(props: Props & { step: DraftStep }) {
           </Section>
         )}
 
-        <FormSection key={step.id} doc={doc} place={step.id} form={step.form ?? null} />
+        <FormSection key={`form-${step.id}`} doc={doc} place={step.id} form={step.form ?? null} />
         <VariablesSection doc={doc} variables={props.demo.variables} />
         {chapter || step.page ? null : step.video ? (
           <Section title={t('editor.hide')}>
