@@ -839,3 +839,4 @@ export function createUndoManager(doc: Y.Doc): Y.UndoManager {
 }
 
 export const REMOTE = 'remote';
+export { applyChanges, textLimit, type Change } from './changes';

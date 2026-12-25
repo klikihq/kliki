@@ -143,7 +143,7 @@ export async function createDemoFromRecording(
 
 export type DemoStatus = 'draft' | 'published' | 'changed';
 
-function statusOf(
+export function statusOf(
   demo: { publishedVersionId: string | null; draftHash: string },
   liveHash: string | null,
 ): DemoStatus {

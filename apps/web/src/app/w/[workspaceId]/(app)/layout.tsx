@@ -16,6 +16,7 @@ export default async function AppLayout(props: LayoutProps<'/w/[workspaceId]'>) 
         user={{ name: user.name, email: user.email }}
         showLeads={can(member.role, 'leads.view')}
         showSettings={can(member.role, 'workspace.rename')}
+        showApi={can(member.role, 'api.use')}
       />
       <main id="main" className="mx-auto max-w-5xl px-4 py-8 sm:py-12">
         {props.children}

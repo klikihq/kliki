@@ -52,7 +52,7 @@ const nextConfig: NextConfig = {
       { source: '/:path*', headers: securityHeaders },
       // The editor records voiceover and film. Pages that visitors see never get a microphone or camera.
       {
-        source: '/:path((?!d/|embed/|p/).*)',
+        source: '/:path((?!a/|d/|embed/|p/).*)',
         headers: [
           { key: 'Permissions-Policy', value: 'camera=(self), microphone=(self), geolocation=()' },
         ],

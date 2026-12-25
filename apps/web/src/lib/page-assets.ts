@@ -193,7 +193,7 @@ const ImportedPage = z.object({
   problems: z.array(z.enum(['frames', 'media', 'files', 'styles'])),
 });
 
-async function pageOf(workspaceId: string, assetId: string): Promise<SavedPage> {
+export async function pageOf(workspaceId: string, assetId: string): Promise<SavedPage> {
   const asset = await db.asset.findFirst({ where: { id: assetId, workspaceId, kind: 'page' } });
   if (!asset) throw new WorkspaceError('not_found');
   return JSON.parse((await expand(await readAssetBytes(asset.key))).toString('utf8')) as SavedPage;

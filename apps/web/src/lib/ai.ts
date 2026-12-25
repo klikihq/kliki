@@ -234,7 +234,8 @@ export class OverBudget extends CostLimit {
  */
 export async function aiFor(
   workspaceId: string,
-  use: { userId: string; purpose: string; runId?: string },
+  /** userId null: a visitor asked. */
+  use: { userId: string | null; purpose: string; runId?: string },
 ): Promise<AiProvider> {
   const row = await db.aiSettings.findUnique({ where: { workspaceId } });
   if (!row) throw new RuleError('ai.errors.notSetUp');

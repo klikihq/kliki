@@ -20,7 +20,17 @@ import {
   type TextField,
   type Translation,
 } from '@kliki/schema';
-import { Button, cn, Dialog, DialogContent, Field, PlusIcon, Select, TrashIcon } from '@kliki/ui';
+import {
+  Button,
+  cn,
+  Dialog,
+  DialogContent,
+  Field,
+  PlusIcon,
+  Select,
+  SparkIcon,
+  TrashIcon,
+} from '@kliki/ui';
 import { useMemo, useState } from 'react';
 import { useT } from '@/components/i18n';
 import { Textarea } from '@/components/textarea';
@@ -31,12 +41,15 @@ export function TranslateDialog({
   onOpenChange,
   doc,
   version,
+  onAi,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   doc: Y.Doc;
   /** Changes with every edit. */
   version: number;
+  /** Opens the AI for this language. */
+  onAi: (lang: string) => void;
 }) {
   const t = useT();
   return (
@@ -47,13 +60,21 @@ export function TranslateDialog({
         closeLabel={t('common.close')}
         className="max-w-5xl"
       >
-        <Translations doc={doc} version={version} />
+        <Translations doc={doc} version={version} onAi={onAi} />
       </DialogContent>
     </Dialog>
   );
 }
 
-function Translations({ doc, version }: { doc: Y.Doc; version: number }) {
+function Translations({
+  doc,
+  version,
+  onAi,
+}: {
+  doc: Y.Doc;
+  version: number;
+  onAi: (lang: string) => void;
+}) {
   const t = useT();
   const { demo, original, fields } = useMemo(() => {
     void version;
@@ -183,6 +204,12 @@ function Translations({ doc, version }: { doc: Y.Doc; version: number }) {
             <p className="flex h-11 items-center text-sm text-muted" role="status">
               {t('translate.progress', { done, total: fields.length })}
             </p>
+            {done < fields.length ? (
+              <Button variant="secondary" onClick={() => onAi(lang)}>
+                <SparkIcon />
+                {t('writing.translate')}
+              </Button>
+            ) : null}
             {removing ? null : (
               <Button variant="ghost" className="ml-auto" onClick={() => setRemoving(true)}>
                 <TrashIcon />

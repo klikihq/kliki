@@ -8,7 +8,7 @@ Every package below was checked against a list of licences that can be combined 
 Native packages built for one kind of computer are listed once, as `<platform>`.
 fsevents is only installed on macOS.
 
-## Used by the running app (411)
+## Used by the running app (413)
 
 | Package | Version | Licence | Source |
 | --- | --- | --- | --- |
@@ -79,13 +79,15 @@ fsevents is only installed on macOS.
 | @jridgewell/trace-mapping | 0.3.31 | MIT | <https://github.com/jridgewell/sourcemaps/tree/main/packages/trace-mapping> |
 | @lifeomic/attempt | 3.1.0 | MIT | <https://github.com/lifeomic/attempt#readme> |
 | @mediabunny/aac-encoder | 1.66.8 | MPL-2.0 | <https://mediabunny.dev/guide/extensions/aac-encoder> |
+| @modelcontextprotocol/core | 2.6.0 | Apache-2.0 | <https://modelcontextprotocol.io> |
+| @modelcontextprotocol/server | 2.6.0 | Apache-2.0 | <https://modelcontextprotocol.io> |
 | @next/env | 16.5.3 | MIT | <https://github.com/vercel/next.js#readme> |
 | @next/safe-image-optimization | 0.0.5 | MIT | <https://github.com/vercel-labs/next-safe-image-optimization#readme> |
 | @next/safe-image-optimization-<platform> | 0.0.5 | MIT | <https://github.com/vercel-labs/next-safe-image-optimization#readme> |
 | @next/swc-<platform> | 16.5.3 | MIT | <https://github.com/vercel/next.js#readme> |
 | @noble/ciphers | 2.5.0 | MIT | <https://paulmillr.com/noble/> |
 | @noble/hashes | 2.5.1 | MIT | <https://paulmillr.com/noble/> |
-| @opentelemetry/api | 1.10.0 | Apache-2.0 | <https://github.com/open-telemetry/opentelemetry-js/tree/main/api> |
+| @opentelemetry/api | 1.10.0, 1.9.1 | Apache-2.0 | <https://github.com/open-telemetry/opentelemetry-js/tree/main/api> |
 | @oxc-project/types | 0.163.0 | MIT | <https://oxc.rs> |
 | @playwright/test | 1.66.1 | Apache-2.0 | <https://playwright.dev> |
 | @prisma/adapter-pg | 7.10.1 | Apache-2.0 | <https://github.com/prisma/orm#readme> |
@@ -424,7 +426,7 @@ fsevents is only installed on macOS.
 | zeptomatch | 2.1.0 | MIT | <https://github.com/fabiospampinato/zeptomatch#readme> |
 | zod | 4.6.7 | MIT | <https://zod.dev> |
 
-## Used only to build, test and develop (453)
+## Used only to build, test and develop (457)
 
 These are not part of the built app or the Docker image.
 
@@ -462,6 +464,7 @@ These are not part of the built app or the Docker image.
 | @keyv/serialize | 1.1.1 | MIT | <https://github.com/jaredwray/keyv> |
 | @malept/cross-spawn-promise | 2.0.0 | Apache-2.0 | <https://github.com/malept/cross-spawn-promise#readme> |
 | @malept/flatpak-bundler | 0.4.0 | MIT | <https://github.com/malept/flatpak-bundler#readme> |
+| @modelcontextprotocol/client | 2.6.0 | Apache-2.0 | <https://modelcontextprotocol.io> |
 | @next/eslint-plugin-next | 16.5.3 | MIT | <https://github.com/vercel/next.js#readme> |
 | @nodelib/fs.scandir | 2.1.5 | MIT | <https://github.com/nodelib/nodelib/tree/master#readme> |
 | @nodelib/fs.stat | 2.0.5 | MIT | <https://github.com/nodelib/nodelib/tree/master#readme> |
@@ -624,6 +627,8 @@ These are not part of the built app or the Docker image.
 | esquery | 1.7.0 | BSD-3-Clause | <https://github.com/estools/esquery/> |
 | estraverse | 5.3.0 | BSD-2-Clause | <https://github.com/estools/estraverse> |
 | esutils | 2.0.3 | BSD-2-Clause | <https://github.com/estools/esutils> |
+| eventsource | 3.0.7 | MIT | <https://github.com/EventSource/eventsource#readme> |
+| eventsource-parser | 3.1.1 | MIT | <https://github.com/rexxars/eventsource-parser#readme> |
 | exponential-backoff | 3.1.3 | Apache-2.0 | <https://github.com/coveooss/exponential-backoff#readme> |
 | fake-indexeddb | 6.2.9 | Apache-2.0 | <https://github.com/dumbmatter/fakeIndexedDB> |
 | fast-glob | 3.3.1 | MIT | <https://github.com/mrmlnc/fast-glob#readme> |
@@ -769,6 +774,7 @@ These are not part of the built app or the Docker image.
 | path-is-absolute | 1.0.1 | MIT | <https://github.com/sindresorhus/path-is-absolute#readme> |
 | path-parse | 1.0.7 | MIT | <https://github.com/jbgutierrez/path-parse#readme> |
 | pe-library | 0.4.1 | MIT | <https://github.com/jet2jet/pe-library-js> |
+| pkce-challenge | 5.0.2 | MIT | <https://github.com/crouchcd/pkce-challenge#readme> |
 | pkijs | 3.4.3 | BSD-3-Clause | <https://github.com/PeculiarVentures/PKI.js#readme> |
 | plist | 3.1.0 | MIT | <https://github.com/TooTallNate/node-plist#readme> |
 | possible-typed-array-names | 1.1.0 | MIT | <https://github.com/ljharb/possible-typed-array-names#readme> |

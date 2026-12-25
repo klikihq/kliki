@@ -84,3 +84,4 @@ export * from './recording';
 export * from './forms';
 export * from './tracking';
 export * from './live';
+export * from './check';

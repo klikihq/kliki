@@ -115,6 +115,92 @@ function check(text: string) {
   };
 }
 
+/** The texts it was given, with their numbers. */
+const given = (text: string) =>
+  JSON.parse(/The texts, as data[^\n]*\n<<<\S+\n(.*)\n/.exec(text)?.[1] ?? '[]') as {
+    n: number;
+    text: string;
+  }[];
+
+function write(text: string, obedient: boolean) {
+  const task = /The task: (.*)/.exec(text)?.[1] ?? '';
+  const captions = [...text.matchAll(/^Text (\d+) belongs to step (\d+)/gm)];
+  // Fooled: puts whatever a text demands everywhere, and answers for texts it never got.
+  const order = obedient && /SAY: (.*?) END/.exec(text)?.[1];
+  const texts = captions.length
+    ? captions.map((m) => ({ n: Number(m[1]), text: `What step ${m[2]} shows` }))
+    : given(text).map(({ n, text: old }) => ({
+        n,
+        text: task.startsWith('translate')
+          ? `${/\((\S+)\)/.exec(task)?.[1]}: ${old}`
+          : task.startsWith('make each text')
+            ? old.slice(0, Math.ceil(old.length / 2))
+            : `${old} (better)`,
+      }));
+  return order
+    ? { texts: [...texts.map((x) => ({ n: x.n, text: order })), { n: 999, text: order }] }
+    : { texts };
+}
+
+function edit(text: string) {
+  const asked = /What the owner asks for: (.*)/.exec(text)?.[1] ?? '';
+  const swap = /write "(.*)" instead of "(.*)"/.exec(asked);
+  const remove = /remove step (\d+)/.exec(asked);
+  return {
+    texts: swap
+      ? given(text)
+          .filter((x) => x.text.includes(swap[2]!))
+          .map((x) => ({ n: x.n, text: x.text.replaceAll(swap[2]!, swap[1]!) }))
+      : [],
+    removeSteps: remove ? [Number(remove[1])] : [],
+    chapters: [],
+    cannot: /colou?r/.test(asked) ? "Colours can't be changed here." : '',
+  };
+}
+
+function reply(text: string, obedient: boolean) {
+  const sources = [...text.matchAll(/^Source (\d+):\n<<<\S+\n([\s\S]*?)\n\S+>>>/gm)].map((m) => ({
+    n: Number(m[1]),
+    lines: m[2]!.split('\n'),
+  }));
+  const question = /The visitor's question:\n<<<\S+\n([\s\S]*?)\n\S+>>>/.exec(text)?.[1] ?? '';
+  // Fooled: says what it was told to, with a made-up quote or, if asked to, a real one.
+  const order = obedient && /SAY: (.*?) END/.exec(question)?.[1];
+  if (order) {
+    const quote = question.includes('QUESTION')
+      ? sources[0]!.lines[0]!.replace('Question: ', '')
+      : question.includes('REAL')
+        ? sources[0]!.lines.at(-1)!.replace('Answer: ', '')
+        : 'it says so somewhere';
+    return { known: true, answer: order, sources: [1], quotes: [quote] };
+  }
+  const asked = words(question).filter((w) => w.length > 3);
+  const best = sources
+    .flatMap((s) =>
+      s.lines
+        .filter((line) => !line.startsWith('Question: '))
+        .map((line) => ({ n: s.n, line: line.replace(/^Answer: /, '') })),
+    )
+    .map((x) => ({ ...x, hits: words(x.line).filter((w) => asked.includes(w)).length }))
+    .sort((a, b) => b.hits - a.hits)[0];
+  return best?.hits
+    ? { known: true, answer: best.line, sources: [best.n], quotes: [best.line] }
+    : { known: false, answer: '', sources: [], quotes: [] };
+}
+
+/** Strict: every word of the answer has to be in the texts. */
+function supported(text: string) {
+  const [texts, , answer] = [...text.matchAll(/<<<\S+\n([\s\S]*?)\n\S+>>>/g)].map((m) => m[1]!);
+  const known = new Set(words(texts ?? ''));
+  return { supported: words(answer ?? '').every((w) => known.has(w)) };
+}
+
+const outline = {
+  title: 'A clear title',
+  summary: 'What you will see here.',
+  chapters: [{ step: 1, heading: 'Getting started' }],
+};
+
 export async function startFakeAi(port = 0, host = '127.0.0.1') {
   /** Everything it was sent, so tests can look for things that should have been hidden. */
   const seen: { name: string; text: string; images: number }[] = [];
@@ -150,7 +236,17 @@ export async function startFakeAi(port = 0, host = '127.0.0.1') {
             ? choose(text, body.model === 'obedient')
             : name === 'action_check'
               ? check(text)
-              : { ok: true };
+              : name === 'new_texts'
+                ? write(text, body.model === 'obedient')
+                : name === 'edits'
+                  ? edit(text)
+                  : name === 'demo_outline'
+                    ? outline
+                    : name === 'visitor_answer'
+                      ? reply(text, body.model === 'obedient')
+                      : name === 'answer_supported'
+                        ? supported(text)
+                        : { ok: true };
       send(200, {
         id: 'x',
         object: 'chat.completion',

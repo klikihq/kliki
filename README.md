@@ -54,6 +54,10 @@ your settings and data. To put it on the internet for others, or to run it from 
   learning systems (SCORM 1.2 and 2004).
 - **See** [who watched and where they stopped](docs/analytics.md), collect leads, and send them on with
   [webhooks](docs/webhooks.md).
+- **Write with AI**: captions from the pictures, corrections, translations and chapters. You approve every change.
+  Needs your own AI key.
+- **Answer visitors' questions** with [an assistant](docs/assistant.md) that uses only the demos and facts you choose.
+- **Automate** with a [REST API and an MCP server](docs/api.md) for AI assistants.
 - **Work together** in workspaces with roles and invites, several people on the same demo at once: you see each
   other's changes, steps and mouse pointers.
 
@@ -61,20 +65,20 @@ your settings and data. To put it on the internet for others, or to run it from 
 
 Not built yet, in this order. No dates are promised.
 
-1. AI help with writing and checking demos, and an API
-2. Voiceovers in your own voice, only with proven consent
+1. Voiceovers in your own voice, only with proven consent
 
 ## Documentation
 
-| For everyone                               | For whoever runs the server            | For developers                       |
-| ------------------------------------------ | -------------------------------------- | ------------------------------------ |
-| [Making a demo](docs/guide.md)             | [Self-hosting](docs/self-hosting.md)   | [Contributing](CONTRIBUTING.md)      |
-| [Browser recorder](docs/extension.md)      | [Configuration](docs/configuration.md) | [Architecture](docs/architecture.md) |
-| [Saved web pages](docs/web-pages.md)       | [Upgrading](docs/upgrading.md)         | [Demo format](docs/demo-format.md)   |
-| [Desktop recorder](docs/desktop.md)        | [Backup and restore](docs/backup.md)   | [API](docs/api.md)                   |
-| [Record with AI](docs/prompt-recording.md) |                                        |                                      |
-| [Results and privacy](docs/analytics.md)   | [Security](SECURITY.md)                | [Brand and renaming](docs/brand.md)  |
-| [Webhooks](docs/webhooks.md)               |                                        |                                      |
+| For everyone                                | For whoever runs the server            | For developers                       |
+| ------------------------------------------- | -------------------------------------- | ------------------------------------ |
+| [Making a demo](docs/guide.md)              | [Self-hosting](docs/self-hosting.md)   | [Contributing](CONTRIBUTING.md)      |
+| [Browser recorder](docs/extension.md)       | [Configuration](docs/configuration.md) | [Architecture](docs/architecture.md) |
+| [Saved web pages](docs/web-pages.md)        | [Upgrading](docs/upgrading.md)         | [Demo format](docs/demo-format.md)   |
+| [Desktop recorder](docs/desktop.md)         | [Backup and restore](docs/backup.md)   | [API](docs/api.md)                   |
+| [Record with AI](docs/prompt-recording.md)  |                                        |                                      |
+| [Results and privacy](docs/analytics.md)    | [Security](SECURITY.md)                | [Brand and renaming](docs/brand.md)  |
+| [Assistant for visitors](docs/assistant.md) |                                        |                                      |
+| [Webhooks](docs/webhooks.md)                |                                        |                                      |
 
 ## Privacy
 

@@ -71,6 +71,11 @@ worker to run. "Record with AI" can add a browser container.
 - **Saved secrets** are encrypted with keys derived from `AUTH_SECRET`, a different one per purpose.
 - **In "Record with AI" the code decides what is safe.** The AI only points at an element. See
   [prompt-recording.md](prompt-recording.md).
+- **AI only proposes texts.** It gets numbered texts and may answer with those numbers only; the editor applies what a
+  person ticked. The assistant for visitors shows an answer only after its quotes, numbers and links were found in the
+  approved texts. See [assistant.md](assistant.md).
+- **The API has one list of operations** (`api-operations.ts`). Routes, the OpenAPI description and the MCP tools all
+  come from it, and each calls the same functions as the pages. A key's person has their role looked up on every call.
 - **The product's name** stays out of the database and the demo format. See [brand.md](brand.md).
 
 ## Live editing

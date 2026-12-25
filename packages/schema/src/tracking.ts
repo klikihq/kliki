@@ -89,7 +89,12 @@ export const PrivacyInput = z.object({
 });
 export type PrivacyInput = z.infer<typeof PrivacyInput>;
 
-export const webhookEvents = ['demo.viewed', 'demo.finished', 'form.submitted'] as const;
+export const webhookEvents = [
+  'demo.viewed',
+  'demo.finished',
+  'form.submitted',
+  'assistant.contact',
+] as const;
 export const WebhookEvent = z.enum(webhookEvents);
 export type WebhookEvent = z.infer<typeof WebhookEvent>;
 

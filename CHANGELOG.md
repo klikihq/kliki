@@ -9,6 +9,15 @@ you have to act on; they are marked **Action needed**.
 **Behind nginx**, pass WebSocket connections on, or changes from others only appear after a reload; the
 self-hosting guide has the lines.
 
+- **Write with AI.** It suggests captions from the pictures, corrects, shortens, changes the tone, translates, suggests
+  a title and chapters, or does what you ask in your own words. You see every change beside the old text and choose.
+- **Check the demo** finds missing and long captions, steps without a way on, and addresses, phone and card numbers in
+  your texts. It runs on your server, without AI.
+- **An assistant for your visitors** answers questions from the demos and facts you choose, and from nothing else. When
+  it doesn't know, it says so and offers a person. `docs/assistant.md` says what is checked and what can still go wrong.
+- **An API, and an MCP server** so AI assistants such as Claude can make and change demos. Keys do only what you tick,
+  and never more than you may do yourself. See `docs/api.md`.
+- A new webhook event, `assistant.contact`.
 - **Save the web pages themselves.** Tick it in the browser recorder, and steps hold the page instead of only a
   picture. Change texts and pictures, hide things, find and replace across the whole demo, and make anything a
   link. Viewers can be guided, or explore freely. Published demos never contain what you changed or hid. Load the

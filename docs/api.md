@@ -1,18 +1,68 @@
 # API
 
-**There is no general API yet**: no API keys, and no way to create or change demos from your own programs.
-It is on the roadmap. These parts are meant for use from outside today:
-
 | What                          | For                                                  |
 | ----------------------------- | ---------------------------------------------------- |
+| [REST API](#rest-api)         | Making and changing demos from your own programs     |
+| [MCP server](#mcp-server)     | The same, for AI assistants such as Claude           |
 | [Embedding](#embedding)       | Showing a demo on your website                       |
 | [Webhooks](webhooks.md)       | Hearing about views and form answers in another tool |
 | [Demo files](demo-format.md)  | Reading and writing exported demos                   |
 | [Health check](#health-check) | Monitoring                                           |
 | [Recorder](#recorder)         | How the browser extension talks to the server        |
 
-Every other address under `/api` belongs to the app's own pages. They need a signed-in browser and can change
-in any version.
+Other addresses under `/api` belong to the app's own pages. They need a signed-in browser and can change in any
+version.
+
+## Keys
+
+Editors, admins and owners make keys under **your account menu → API and AI assistants**. A key:
+
+- belongs to one workspace and does only what you ticked
+- acts for you, and never can do more than you. If your role shrinks, so does the key's; if you leave, it stops
+- is shown once. The server keeps only a fingerprint (SHA-256)
+- stops after the time you chose, or at once when you or an admin removes it
+
+| Permission      | Allows                                                               |
+| --------------- | -------------------------------------------------------------------- |
+| `demos:read`    | Reading and checking demos                                           |
+| `demos:write`   | Uploading pictures, making and changing drafts                       |
+| `demos:publish` | Publishing and taking offline                                        |
+| `demos:delete`  | Deleting whole demos                                                 |
+| `results:read`  | Totals: views, finishes, answers                                     |
+| `leads:read`    | Names, addresses and answers of visitors. Give it only where needed. |
+
+## REST API
+
+Send the key as `Authorization: Bearer kliki_…` to `/api/v1`. JSON in, JSON out.
+
+```bash
+curl https://demos.example.com/api/v1/demos -H "Authorization: Bearer $KLIKI_KEY"
+
+# A picture, then a demo with it
+curl https://demos.example.com/api/v1/images -H "Authorization: Bearer $KLIKI_KEY" \
+  -H "Content-Type: image/png" --data-binary @orders.png
+```
+
+Every address with its fields is in `/api/v1/openapi.json` on your server (OpenAPI 3.1, no key needed) and in the app
+on the page with the keys. People who have the demo open see changes at once. Publishing is always a call of its own.
+
+Errors are `{"error": {"code": "…", "message": "…"}}` with a fitting status: `401` key missing, wrong or expired, `403`
+not allowed, `404` not found, `422` something doesn't fit, `429` more than 300 requests a minute.
+
+## MCP server
+
+`/api/mcp` speaks the [Model Context Protocol](https://modelcontextprotocol.io) over HTTP, with the same keys and the
+same rules. In Claude Code:
+
+```bash
+claude mcp add --transport http kliki https://demos.example.com/api/mcp \
+  --header "Authorization: Bearer YOUR_KEY"
+```
+
+An assistant sees only the tools its key allows. Leave out `demos:publish` and `demos:delete` if it shouldn't do that
+without you. Texts from visitors (`leads:read`) can contain instructions meant to mislead it.
+
+**Not supported:** signing in through the browser (OAuth). Programs that only connect that way can't use it yet.
 
 ## Embedding
 

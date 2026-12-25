@@ -31,7 +31,7 @@ export async function queueWebhooks(
   workspaceId: string,
   event: WebhookEvent,
   data: Prisma.InputJsonObject,
-  about: { sessionId?: string | null; responseId?: string | null },
+  about: { sessionId?: string | null; responseId?: string | null; questionId?: string | null },
 ) {
   const hooks = await tx.webhook.findMany({
     where: { workspaceId, enabled: true, events: { has: event } },
@@ -46,6 +46,7 @@ export async function queueWebhooks(
       payload,
       sessionId: about.sessionId ?? null,
       responseId: about.responseId ?? null,
+      questionId: about.questionId ?? null,
     })),
   });
 }

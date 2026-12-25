@@ -20,7 +20,8 @@ type Purpose =
   | 'demo-email'
   | 'webhook-secret'
   | 'ai-key'
-  | 'browser-session';
+  | 'browser-session'
+  | 'assistant';
 
 const keys = new Map<string, Buffer>();
 

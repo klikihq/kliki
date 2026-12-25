@@ -3,12 +3,13 @@
 A webhook sends a message to another tool when something happens in your demos. Admins add them under
 **Settings → Webhooks**.
 
-| Event            | When                                       |
-| ---------------- | ------------------------------------------ |
-| `demo.viewed`    | Someone opens a published demo.            |
-| `demo.finished`  | They reach the end screen, once per visit. |
-| `form.submitted` | They send a form.                          |
-| `test`           | You press **Send test**. `data` is empty.  |
+| Event               | When                                                       |
+| ------------------- | ---------------------------------------------------------- |
+| `demo.viewed`       | Someone opens a published demo.                            |
+| `demo.finished`     | They reach the end screen, once per visit.                 |
+| `form.submitted`    | They send a form.                                          |
+| `assistant.contact` | A visitor asks the [assistant](assistant.md) for a person. |
+| `test`              | You press **Send test**. `data` is empty.                  |
 
 Visits that aren't counted in Results (bots, people who ask not to be tracked, signed-in members)
 send no `demo.*` events.
@@ -35,6 +36,8 @@ A `POST` with a JSON body:
   }
 }
 ```
+
+`assistant.contact` carries `name` (may be `null`), `email` and `questions`, a list of what they asked.
 
 `demo.viewed` and `demo.finished` carry `data.demo` and `data.visit` with `startedAt`, `device`,
 `referrer`, `embedded` and `link`. `visit` is `null` for a form sent by someone who didn't want their

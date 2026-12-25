@@ -45,6 +45,7 @@ model User {
   recordingRuns   RecordingRun[]
   browserSessions BrowserSession[]
   comments        Comment[]        @relation("CommentAuthor")
+  apiKeys         ApiKey[]
 }
 
 model Session {
@@ -121,7 +122,7 @@ model Workspace {
   invites        Invite[]
   demos          Demo[]
   assets         Asset[]
-  pageFiles PageFile[]
+  pageFiles      PageFile[]
   theme          Theme?
   allowedDomains AllowedDomain[]
   recordings     Recording[]
@@ -144,6 +145,10 @@ model Workspace {
 
   comments Comment[]
   pages    DemoPage[]
+
+  apiKeys   ApiKey[]
+  assistant Assistant?
+  questions AssistantQuestion[]
 }
 
 model Member {
@@ -581,6 +586,7 @@ model WebhookDelivery {
   /// Who it is about, so deleting a person also deletes it.
   sessionId  String?
   responseId String?
+  questionId String?
   createdAt  DateTime  @default(now()) @db.Timestamptz(3)
   sentAt     DateTime? @db.Timestamptz(3)
 
@@ -588,6 +594,7 @@ model WebhookDelivery {
   @@index([status, nextAt])
   @@index([sessionId])
   @@index([responseId])
+  @@index([questionId])
 }
 
 // ---------------------------------------------------------------------------
@@ -741,4 +748,66 @@ model DemoPage {
   updatedAt   DateTime  @updatedAt @db.Timestamptz(3)
 
   @@index([workspaceId, updatedAt])
+}
+
+// ---------------------------------------------------------------------------
+// API and assistant
+// ---------------------------------------------------------------------------
+
+/// Lets a program act for the person who made it: never with more rights than
+/// that person has at the moment, and only within its scopes.
+model ApiKey {
+  id          String    @id @default(uuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name        String
+  /// SHA-256 of the key. The key itself is never stored.
+  tokenHash   String    @unique
+  /// Its last characters, to tell keys apart.
+  hint        String
+  scopes      String[]
+  expiresAt   DateTime? @db.Timestamptz(3)
+  lastUsedAt  DateTime? @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+
+  @@index([workspaceId])
+  @@index([userId])
+}
+
+/// Answers visitors' questions from chosen demos and written facts, and nothing else.
+model Assistant {
+  workspaceId String    @id
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  publicId    String    @unique
+  enabled     Boolean   @default(false)
+  title       String
+  greeting    String
+  /// Demos it may use. Only their published versions count.
+  demoIds     String[]
+  /// [{ id, question, answer }]
+  facts       Json
+  /// Most questions it answers in a day, for all visitors together.
+  dailyLimit  Int       @default(200)
+  updatedAt   DateTime  @updatedAt @db.Timestamptz(3)
+}
+
+/// What visitors asked. Kept as long as visits are.
+model AssistantQuestion {
+  id          String    @id @default(uuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  question    String
+  /// null = it said that it doesn't know.
+  answer      String?
+  /// Titles of what the answer came from.
+  sources     Json
+  /// Left by a visitor who wants a person to answer.
+  name        String?
+  email       String?
+  handledAt   DateTime? @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+
+  @@index([workspaceId, createdAt])
 }

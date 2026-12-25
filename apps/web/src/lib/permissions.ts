@@ -14,6 +14,8 @@ export type Action =
   | 'privacy.manage'
   | 'webhooks.manage'
   | 'ai.manage'
+  | 'api.use'
+  | 'assistant.manage'
   | 'theme.manage'
   | 'embed.manage'
   | 'members.manage'
@@ -35,6 +37,9 @@ const minimumRole: Record<Action, Role> = {
   'privacy.manage': 'admin',
   'webhooks.manage': 'admin',
   'ai.manage': 'admin',
+  // A key never does more than the person who made it may do.
+  'api.use': 'editor',
+  'assistant.manage': 'admin',
   'theme.manage': 'admin',
   'embed.manage': 'admin',
   'members.manage': 'admin',

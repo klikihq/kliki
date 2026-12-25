@@ -29,5 +29,18 @@ form button{margin-top:0}
 .answers{color:#5b5a66;margin:8px 0 0}
 .top{display:flex;align-items:center;min-height:48px;padding:0 16px;border-bottom:1px solid #e4e4e9}
 .frame{display:block;width:100%;height:calc(100vh - 49px);border:0}
+input[type=text],input[type=email],textarea{display:block;width:100%;min-height:44px;padding:10px 12px;font:inherit;border:1px solid #8c8b96;border-radius:8px;resize:vertical}
+label{display:block;font-weight:600;margin-bottom:6px}
+.chat{max-width:680px}
+.turns{list-style:none;padding:0;margin:28px 0 0;display:flex;flex-direction:column;gap:20px}
+.turns .q{font-weight:600;overflow-wrap:anywhere}
+.turns .a{margin-top:6px;white-space:pre-wrap;overflow-wrap:anywhere}
+.turns .from{margin:8px 0 0;font-size:.875rem;color:#5b5a66}
+.question,.person{margin-top:28px;display:flex;flex-direction:column;gap:14px;align-items:flex-start}
+.question>div,.person>div{width:100%}
+.person{padding:20px;border:1px solid #e4e4e9;border-radius:var(--radius)}
+.person h2{margin:0}.person p{margin:0;color:#5b5a66}
+.note{font-size:.875rem;color:#5b5a66;margin-top:24px}
+.said{margin-top:24px;padding:14px 16px;border:1px solid #e4e4e9;border-radius:var(--radius);background:#f7f7f9}
 .none{color:#5b5a66;margin-top:28px}
 `;

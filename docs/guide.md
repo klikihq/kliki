@@ -145,6 +145,26 @@ the original language. Viewers get the language of their browser and can switch;
 choose for them. Recordings stay in the original language, with their words translated. A few small labels of
 the player, such as "Full screen", are in English only.
 
+## Write with AI
+
+An admin sets up AI once under **Settings → AI**. Then **More → Write with AI** can:
+
+- write captions from the pictures (blurred places are blurred before a picture is sent)
+- correct, shorten or change the tone of your texts
+- translate into a language you added
+- suggest a title, a summary and chapters
+- do what you describe, such as "call it 'workspace' everywhere"
+
+Nothing changes by itself. You see each suggestion beside the old text, untick what you don't want, and can undo it.
+AI makes mistakes: read what it wrote, above all in languages you don't speak. The dialog says who gets the texts and
+pictures, and what was spent this month.
+
+## Check the demo
+
+**More → Check the demo** lists things worth another look: missing or long captions, steps that lead nowhere, and
+email addresses, phone and card numbers in your texts. It runs on your server and sends nothing anywhere. **It can't
+read text inside pictures**: look for names and addresses there yourself.
+
 ## Edit together
 
 Open the same demo as your colleagues: everyone sees the others' changes at once. At the top right is who else is

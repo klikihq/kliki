@@ -27,6 +27,15 @@ export async function deleteVisits(
   return { visits: sessionIds.length, answers: responseIds.length };
 }
 
+/** Deletes questions to the assistant, and every webhook message about them. */
+export async function deleteQuestions(tx: Tx, where: Prisma.AssistantQuestionWhereInput) {
+  const ids = (await tx.assistantQuestion.findMany({ where, select: { id: true } })).map(
+    (q) => q.id,
+  );
+  await tx.webhookDelivery.deleteMany({ where: { questionId: { in: ids } } });
+  await tx.assistantQuestion.deleteMany({ where: { id: { in: ids } } });
+}
+
 /**
  * Deletes everything known about the person behind a visit or an answer: all
  * visits from the same browsers and all answers with the same email address.
@@ -83,6 +92,7 @@ export async function deletePerson(
           ],
         },
       );
+      await deleteQuestions(tx, { workspaceId, email: { in: [...emails] } });
       // The log says that someone was deleted, never who.
       await audit(tx, { action: 'person.delete', actorId, workspaceId, metadata: deleted });
       return deleted;
@@ -118,8 +128,21 @@ export async function runRetention(now = new Date()) {
   const none = { id: { in: [] } };
   for (const w of workspaces) {
     await db.$transaction(
-      (tx) =>
-        deleteVisits(
+      async (tx) => {
+        // A question with an address is a request to be called back, so it counts as an answer.
+        if (w.keepVisitsDays !== null)
+          await deleteQuestions(tx, {
+            workspaceId: w.id,
+            email: null,
+            createdAt: { lt: before(w.keepVisitsDays) },
+          });
+        if (w.keepLeadsDays !== null)
+          await deleteQuestions(tx, {
+            workspaceId: w.id,
+            email: { not: null },
+            createdAt: { lt: before(w.keepLeadsDays) },
+          });
+        await deleteVisits(
           tx,
           w.keepVisitsDays === null
             ? none
@@ -127,7 +150,8 @@ export async function runRetention(now = new Date()) {
           w.keepLeadsDays === null
             ? none
             : { workspaceId: w.id, createdAt: { lt: before(w.keepLeadsDays) } },
-        ),
+        );
+      },
       { timeout: 60_000 },
     );
   }

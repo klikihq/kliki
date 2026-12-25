@@ -1,4 +1,5 @@
 import type { Prisma, PrismaClient } from '@kliki/db';
+import { keyInUse } from './api-context';
 
 type Client = PrismaClient | Prisma.TransactionClient;
 
@@ -17,6 +18,7 @@ export type AuditAction =
   | 'demo.create'
   | 'demo.import'
   | 'demo.record'
+  | 'demo.edit'
   | 'demo.publish'
   | 'demo.unpublish'
   | 'demo.version_live'
@@ -46,7 +48,10 @@ export type AuditAction =
   | 'theme.update'
   | 'embed.domains'
   | 'recorder.connect'
-  | 'recorder.revoke';
+  | 'recorder.revoke'
+  | 'api_key.create'
+  | 'api_key.revoke'
+  | 'assistant.update';
 
 export type AuditEntry = {
   action: AuditAction;
@@ -59,6 +64,10 @@ export type AuditEntry = {
 
 /** Records who did what. Never pass passwords, tokens or IP addresses in metadata. */
 export async function audit(client: Client, entry: AuditEntry): Promise<void> {
+  const key = keyInUse.getStore();
+  const metadata = key
+    ? { ...entry.metadata, apiKey: key.id, apiKeyName: key.name }
+    : entry.metadata;
   await client.auditLog.create({
     data: {
       action: entry.action,
@@ -66,7 +75,7 @@ export async function audit(client: Client, entry: AuditEntry): Promise<void> {
       workspaceId: entry.workspaceId ?? null,
       targetType: entry.targetType ?? null,
       targetId: entry.targetId ?? null,
-      ...(entry.metadata ? { metadata: entry.metadata } : {}),
+      ...(metadata ? { metadata } : {}),
     },
   });
 }

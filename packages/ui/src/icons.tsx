@@ -167,3 +167,17 @@ export const LanguageIcon = (p: ComponentProps<'svg'>) => (
     <path d="M2.5 8h11M8 2.5c-3.3 3.3-3.3 7.7 0 11M8 2.5c3.3 3.3 3.3 7.7 0 11" />
   </Icon>
 );
+
+export const SparkIcon = (p: ComponentProps<'svg'>) => (
+  <Icon {...p}>
+    <path d="M7 3c.5 3 1.5 4 4.5 4.5C8.5 8 7.5 9 7 12c-.5-3-1.5-4-4.5-4.5C5.5 7 6.5 6 7 3Z" />
+    <path d="M12.5 1.5v3M11 3h3M12.5 11v3M11 12.5h3" />
+  </Icon>
+);
+
+export const KeyIcon = (p: ComponentProps<'svg'>) => (
+  <Icon {...p}>
+    <circle cx="5.5" cy="10.5" r="3" />
+    <path d="M7.7 8.3 13.5 2.5M11 5l2 2" />
+  </Icon>
+);

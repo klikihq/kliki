@@ -4,6 +4,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { features, getEnv } from '@/env';
 import { EDITOR_LINK_SECONDS, signAssets } from '@/lib/assets';
+import { aiSummary } from '@/lib/ai';
 import { demoFor, demosToLinkTo, readDocState } from '@/lib/demos';
 import { can } from '@/lib/permissions';
 import { canRecordAgain } from '@/lib/prompt-recording';
@@ -57,6 +58,7 @@ export default async function EditorPage(props: PageProps<'/w/[workspaceId]/demo
       })
     : null;
 
+  const ai = await aiSummary(workspaceId);
   return (
     <Editor
       pageScript={pageScriptPath}
@@ -83,6 +85,15 @@ export default async function EditorPage(props: PageProps<'/w/[workspaceId]/demo
       canRecordAgain={await canRecordAgain(demo.id)}
       canManageEmbed={can(member.role, 'embed.manage')}
       linkable={await demosToLinkTo(user.id, workspaceId, demo.id)}
+      ai={
+        ai && {
+          recipient: ai.recipient,
+          spent: ai.spent,
+          monthlyLimit: ai.monthlyLimit,
+          priced: ai.inputPrice + ai.outputPrice > 0,
+        }
+      }
+      canManageAi={can(member.role, 'ai.manage')}
       embedDomains={await listEmbedDomains(workspaceId)}
     />
   );

@@ -8,6 +8,7 @@ import { VideoError } from './video';
 import { DemoError } from './demos';
 import { ImageError } from './images';
 import { RecorderError } from './recorder';
+import { RuleError } from './rule-error';
 import { WorkspaceError } from './workspaces';
 
 /**
@@ -82,6 +83,11 @@ export function errorResponse(error: unknown) {
   if (error instanceof BodyTooLarge) return jsonError('too_large', 413);
   if (error instanceof BadJson) return jsonError('invalid', 400);
   if (error instanceof DemoFileError) return jsonError(`file_${error.code}`, 422);
+  if (error instanceof RuleError)
+    return NextResponse.json(
+      { error: 'rule', message: error.key },
+      { status: 422, headers: { 'Cache-Control': 'no-store' } },
+    );
   if (error instanceof ZodError) return jsonError('invalid', 422);
   throw error;
 }

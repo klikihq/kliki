@@ -18,6 +18,7 @@ import { DEMO_LIMITS, flowProblems, Step, waysOn, type HotspotStyle } from '@kli
 import {
   Alert,
   ArrowLeftIcon,
+  CheckIcon,
   Button,
   buttonVariants,
   Dialog,
@@ -36,6 +37,7 @@ import {
   RecordIcon,
   RedoIcon,
   SearchIcon,
+  SparkIcon,
   TrashIcon,
   UndoIcon,
 } from '@kliki/ui';
@@ -57,6 +59,7 @@ import { PageCanvas } from './page-canvas';
 import { People, useFollow } from './people';
 import { SharedInput } from './shared-text';
 import { MapDialog } from './map-dialog';
+import { CheckDialog } from './check-dialog';
 import { ReplaceDialog } from './replace-dialog';
 import { ShareDialog, type Sharing } from './share-dialog';
 import { StepList } from './step-list';
@@ -66,6 +69,7 @@ import { TranslateDialog } from './translate-dialog';
 import { useDemoDoc, useImages, type SignedImage } from './use-demo-doc';
 import { recordAgainAction } from '@/actions/recordings';
 import { useWebPage, type Spot } from './web-page';
+import { WritingDialog, type AiInfo, type WritingTask } from './writing-dialog';
 import { VersionsDialog } from './versions-dialog';
 
 export type EditorProps = {
@@ -88,6 +92,9 @@ export type EditorProps = {
   embedDomains: string[];
   /** Published demos of this workspace that steps can lead to. */
   linkable: LinkableDemo[];
+  /** null = AI isn't set up. */
+  ai: AiInfo | null;
+  canManageAi: boolean;
 };
 
 export type Notice = { tone: 'error' | 'success' | 'info'; key: MessageKey; vars?: Vars } | null;
@@ -135,8 +142,21 @@ export function Editor(props: EditorProps) {
   const [following, setFollowing] = useState<string | null>(null);
   const [ended, setEnded] = useState(false);
   const [dialog, setDialog] = useState<
-    'share' | 'film' | 'versions' | 'shortcuts' | 'delete' | 'map' | 'translate' | 'replace' | null
+    | 'share'
+    | 'film'
+    | 'versions'
+    | 'shortcuts'
+    | 'delete'
+    | 'map'
+    | 'translate'
+    | 'replace'
+    | 'writing'
+    | 'check'
+    | null
   >(null);
+  const [writing, setWriting] = useState<{ task: WritingTask; lang?: string }>({
+    task: 'captions',
+  });
   /** The chosen element of the page on screen. */
   const [chosen, setChosen] = useState<{ step: string; k: number } | null>(null);
   const [changedSincePublish, setChangedSincePublish] = useState(props.sharing.changed);
@@ -565,6 +585,19 @@ export function Editor(props: EditorProps) {
               <MoreIcon />
             </MenuTrigger>
             <MenuContent align="end">
+              <MenuItem
+                onSelect={() => {
+                  setWriting({ task: 'captions' });
+                  setDialog('writing');
+                }}
+              >
+                <SparkIcon />
+                {t('writing.title')}
+              </MenuItem>
+              <MenuItem onSelect={() => setDialog('check')}>
+                <CheckIcon />
+                {t('check.title')}
+              </MenuItem>
               <MenuItem onSelect={() => setDialog('map')}>
                 <MapIcon />
                 {t('flow.map')}
@@ -794,6 +827,33 @@ export function Editor(props: EditorProps) {
         onOpenChange={(open) => setDialog(open ? 'translate' : null)}
         doc={doc}
         version={demo.version}
+        onAi={(lang) => {
+          setWriting({ task: 'translate', lang });
+          setDialog('writing');
+        }}
+      />
+      <WritingDialog
+        open={dialog === 'writing'}
+        onOpenChange={(open) => setDialog(open ? 'writing' : null)}
+        doc={doc}
+        demo={demo}
+        demoId={props.demoId}
+        workspaceId={props.workspaceId}
+        ai={props.ai}
+        canManageAi={props.canManageAi}
+        selected={selected}
+        start={writing}
+        onNotice={setNotice}
+      />
+      <CheckDialog
+        open={dialog === 'check'}
+        onOpenChange={(open) => setDialog(open ? 'check' : null)}
+        doc={doc}
+        workspaceId={props.workspaceId}
+        onOpenStep={(place) => {
+          setDialog(null);
+          select(place);
+        }}
       />
       <ReplaceDialog
         open={dialog === 'replace'}

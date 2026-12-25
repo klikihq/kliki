@@ -24,6 +24,9 @@ For each visit: the time, the demo and version, steps seen, choices, clicks, tim
 the host name of the referring site, and the tracked link. Never an IP address. Form answers are
 stored with the question as it was asked.
 
+The [assistant](assistant.md) stores each question with its answer, and a name and email address only if the visitor
+leaves them to hear from a person.
+
 Rate limits count requests per IP address. They keep a keyed hash of it, deleted after a day. Sign-in
 for workspace members is separate and does record the address of each session.
 

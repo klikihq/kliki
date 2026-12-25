@@ -5,6 +5,7 @@ import {
   CheckIcon,
   ChevronDownIcon,
   cn,
+  KeyIcon,
   Menu,
   MenuContent,
   MenuItem,
@@ -26,9 +27,10 @@ type Props = {
   user: { name: string; email: string };
   showLeads: boolean;
   showSettings: boolean;
+  showApi: boolean;
 };
 
-export function AppHeader({ current, workspaces, user, showLeads, showSettings }: Props) {
+export function AppHeader({ current, workspaces, user, showLeads, showSettings, showApi }: Props) {
   const t = useT();
   const router = useRouter();
   const pathname = usePathname();
@@ -36,7 +38,12 @@ export function AppHeader({ current, workspaces, user, showLeads, showSettings }
   const links = [
     { href: base, label: t('nav.home') },
     { href: `${base}/pages`, label: t('nav.pages') },
-    ...(showLeads ? [{ href: `${base}/leads`, label: t('nav.leads') }] : []),
+    ...(showLeads
+      ? [
+          { href: `${base}/leads`, label: t('nav.leads') },
+          { href: `${base}/assistant`, label: t('nav.assistant') },
+        ]
+      : []),
     { href: `${base}/members`, label: t('nav.members') },
     ...(showSettings ? [{ href: `${base}/settings`, label: t('nav.settings') }] : []),
   ];
@@ -116,6 +123,12 @@ export function AppHeader({ current, workspaces, user, showLeads, showSettings }
                 <RecordIcon />
                 {t('nav.recorder')}
               </MenuItem>
+              {showApi ? (
+                <MenuItem onSelect={() => router.push(`${base}/api`)}>
+                  <KeyIcon />
+                  {t('nav.api')}
+                </MenuItem>
+              ) : null}
               <MenuItem onSelect={signOut}>
                 <SignOutIcon />
                 {t('common.signOut')}
