@@ -33,7 +33,7 @@
     "@tesseract.js-data/eng": "1.0.0",
     "better-auth": "^1.7.31",
     "fflate": "0.8.4",
-    "geist": "1.7.0",
+    "geist": "1.10.0",
     "gifenc": "1.0.3",
     "mediabunny": "1.66.8",
     "next": "16.5.3",
