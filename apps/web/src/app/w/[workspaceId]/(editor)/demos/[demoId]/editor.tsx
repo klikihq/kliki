@@ -65,6 +65,7 @@ import { Inspector, type InspectorTab } from './inspector';
 import { useLive } from './live';
 import { PageCanvas } from './page-canvas';
 import { People, useFollow } from './people';
+import { usePictureText } from './picture-text';
 import { SharedInput } from './shared-text';
 import { MapDialog } from './map-dialog';
 import { CheckDialog } from './check-dialog';
@@ -251,6 +252,19 @@ export function Editor(props: EditorProps) {
 
   const focusImage = focusStep?.assetId ? (images.get(focusStep.assetId) ?? null) : null;
 
+  const pictureText = usePictureText({
+    doc,
+    demoId: props.demoId,
+    step: focusStep,
+    image: focusImage,
+    onImage: addImage,
+    onNotice: setNotice,
+  });
+  const stopText = useRef(pictureText.stop);
+  useEffect(() => {
+    stopText.current = pictureText.stop;
+  });
+
   // Load the neighbouring screenshots ahead, so moving between steps doesn't flash.
   const nearby = useRef<HTMLImageElement[]>([]);
   useEffect(() => {
@@ -271,6 +285,7 @@ export function Editor(props: EditorProps) {
   const go = useCallback(
     (id: string | 'end', how: 'only' | 'toggle' | 'range' = 'only') => {
       setBlurAreas(null);
+      stopText.current();
       if (id === 'end') {
         setFocus('end');
         setSelected([]);
@@ -443,8 +458,9 @@ export function Editor(props: EditorProps) {
       } else if (event.key === '?') {
         event.preventDefault();
         setDialog('shortcuts');
-      } else if (event.key === 'Escape' && blurAreas) {
+      } else if (event.key === 'Escape') {
         setBlurAreas(null);
+        stopText.current();
       }
     };
 
@@ -756,6 +772,7 @@ export function Editor(props: EditorProps) {
               live={live}
               chosen={chosenHere}
               onChoose={choose}
+              doc={doc}
               placesRef={places}
             />
           ) : focusStep ? (
@@ -769,6 +786,7 @@ export function Editor(props: EditorProps) {
               themeColor={props.theme.color}
               blurAreas={blurAreas}
               onBlurAreas={setBlurAreas}
+              text={pictureText}
               live={live}
               demoId={props.demoId}
               onImage={addImage}
@@ -801,6 +819,8 @@ export function Editor(props: EditorProps) {
           comments={comments}
           blurAreas={blurAreas}
           onBlurAreas={setBlurAreas}
+          pictureText={pictureText}
+          images={images}
           onImageReplaced={addImage}
           onNotice={setNotice}
           onDuplicate={duplicateSelected}

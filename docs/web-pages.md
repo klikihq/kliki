@@ -9,7 +9,8 @@ hide a part, replace a picture, or make things links. How to edit them is in the
    to all sites, because pages load pictures and fonts from many places.
 2. Record as usual. Every step keeps its picture too, so you can go back to it with **Use the picture instead**.
 
-Only the browser recorder can do this. "Record with AI", the desktop recorder and uploads make pictures.
+[Record with AI](prompt-recording.md) always saves the pages, beside the pictures. The desktop recorder and uploads
+make pictures; in those you can [change words](guide.md#change-words-in-a-screenshot) too.
 
 ## What is in a copy
 
@@ -18,7 +19,8 @@ pages embedded in it. Its scripts are left out, so nothing on it does anything u
 
 - **The whole page is saved, also what isn't in view.** Look through it with **Find on this page** and hide what
   others shouldn't see.
-- What you typed and what you covered while recording are saved as dots.
+- What you typed and what you covered while recording are saved as dots. "Record with AI" keeps the texts of the
+  approved plan in fields; everything else in fields is left out.
 - A copy is always laid out at the window size it was recorded in and scaled to fit, also on phones.
 
 ## How close copies are

@@ -330,7 +330,7 @@ const CHECK_SYSTEM = `You check one action in a browser while a product demo is 
 
 - "worked": the page reacted as you would expect from pressing that. An error message, or nothing relevant changing, means it did not work.
 - "finished": the plan's step is now complete. If it needs another click, such as an item in the menu that just opened, it is not finished.
-- "found": one short sentence saying what the page shows now.
+- "found": one short, friendly sentence saying what the page shows now, in the language of the demo. It can become the caption of the next picture, so write it for the people who watch the demo, without private details.
 
 Judge only by what the page shows. Never assume.
 
@@ -338,7 +338,14 @@ ${DATA_RULE}`;
 
 export async function askForCheck(
   ai: AiProvider,
-  input: { step: PlanStep; pressed: string; before: View; after: View; jpeg: Buffer },
+  input: {
+    step: PlanStep;
+    pressed: string;
+    language: string;
+    before: View;
+    after: View;
+    jpeg: Buffer;
+  },
   signal?: AbortSignal,
 ) {
   const before = new Set(input.before.text.split('\n').map(plainLine));
@@ -357,6 +364,7 @@ export async function askForCheck(
         text: [
           `The step: ${input.step.text}`,
           `Pressed: ${input.pressed}`,
+          `Language of the demo: ${input.language || 'English'}`,
           `New lines on the page: ${added.length}`,
           `Address before: ${new URL(input.before.url).pathname}`,
         ].join('\n'),

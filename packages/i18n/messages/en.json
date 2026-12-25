@@ -1331,7 +1331,7 @@
   "webPage": {
     "title": "Web page",
     "frame": "Saved web page",
-    "help": "Click something on the page to change it, hide it, point at it or link it.",
+    "help": "Click something on the page to change it, hide it, point at it or link it. Double-click a text to change it right there.",
     "loading": "Loading the page…",
     "failed": "This page couldn't be loaded.",
     "element": "Chosen element",
@@ -1379,9 +1379,55 @@
     "permanentDone": "The changes are part of the page now.",
     "usePicture": "Use the picture instead"
   },
+  "pictureText": {
+    "title": "Text in the picture",
+    "intro": "Change words in the screenshot itself. You can also double-click a text in the picture.",
+    "start": "Edit text",
+    "help": "Click a text to change it. If one isn't marked, draw a box around it.",
+    "reading": "Reading the text in the picture… The first time takes a little longer.",
+    "found": "Texts found: {count}. Click one, or draw a box around another.",
+    "failed": "The picture couldn't be read. Draw a box around a text and type the new one.",
+    "typing": "Type the new text next to the old one. Here you can change how it looks.",
+    "change": "Change “{text}”",
+    "newText": "New text",
+    "size": "Size",
+    "colour": "Colour",
+    "font": "Font",
+    "fonts": {
+      "sans": "Plain",
+      "arial": "Arial",
+      "serif": "With serifs",
+      "mono": "Typewriter"
+    },
+    "align": "Line up",
+    "aligns": {
+      "left": "Left",
+      "center": "Centre",
+      "right": "Right"
+    },
+    "bold": "Bold",
+    "done": "Done",
+    "privacy": "Your browser reads the picture; nothing is sent anywhere. Viewers only get the changed picture. Undo and earlier versions keep the old one for your team, so use Hide information for anything secret."
+  },
+  "elsewhere": {
+    "title": "Do the same in other steps",
+    "open": "Do the same in other steps",
+    "looking": "Looking through the other steps…",
+    "reading": "Reading picture {done} of {total}…",
+    "found": "Found in other steps: {count}. Nothing changes until you press the button below.",
+    "none": "This isn't in any other step, or it is changed there already.",
+    "incomplete": "Some steps couldn't be looked at.",
+    "step": "Step {n}",
+    "change": "“{before}” becomes “{after}”",
+    "hide": "Hide it",
+    "picture": "Replace the picture",
+    "apply": "Change {count}",
+    "failed": "That didn't work, so nothing was changed. Try again.",
+    "done": "Changed in other steps: {count}."
+  },
   "replace": {
     "title": "Find and replace",
-    "intro": "Searches captions, chapter titles and saved web pages in every step. It can't change words inside pictures.",
+    "intro": "Searches captions, chapter titles and saved web pages in every step. For words inside pictures, use Edit text on the picture.",
     "find": "Find",
     "with": "Replace with",
     "exact": "Match upper and lower case",

@@ -1,9 +1,12 @@
 'use client';
 
-import type { DraftStep } from '@kliki/doc';
+import { removePageEdits, setPageEdits, type DraftStep, type Y } from '@kliki/doc';
+import { elementOf, textsOf } from '@kliki/page';
+import { editKey, PAGE_EDIT_LIMITS, type PageEdit } from '@kliki/schema';
 import { Button } from '@kliki/ui';
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useT } from '@/components/i18n';
+import { InlineText } from './inline-text';
 import type { Live } from './live';
 import { Cursors } from './people';
 import type { SignedImage } from './use-demo-doc';
@@ -34,6 +37,8 @@ export function PageCanvas(props: {
   /** null for people who may only watch. */
   chosen: number | null;
   onChoose?: (k: number | null) => void;
+  /** For changing a text right where it stands. */
+  doc?: Y.Doc;
   /** Told where things are, for the panel beside it. */
   placesRef?: React.RefObject<Map<number, Spot>>;
 }) {
@@ -49,6 +54,34 @@ export function PageCanvas(props: {
       [spot?.k, chosen, hover, ...page.links.map((l) => l.k)].filter((k) => typeof k === 'number'),
     ),
   ];
+  /** The text someone double-clicked, and what it said then. */
+  const [typing, setTyping] = useState<{ k: number; n: number; before: string } | null>(null);
+  const texts = useMemo(
+    () => (loaded ? textsOf(loaded.page).filter((x) => x.type === 'text') : []),
+    [loaded],
+  );
+  const now = (k: number, n: number) => {
+    const edit = page.edits.find((e) => e.type === 'text' && e.k === k && e.n === n);
+    if (edit?.type === 'text') return edit.text;
+    return texts.find((x) => x.k === k && x.n === n)?.text ?? '';
+  };
+  function write(k: number, n: number, text: string) {
+    const edit: PageEdit = { type: 'text', k, n, text };
+    if (texts.some((x) => x.k === k && x.n === n && x.text === text))
+      removePageEdits(props.doc!, step.id, [editKey(edit)]);
+    else setPageEdits(props.doc!, step.id, [edit]);
+  }
+  /** With more than one text in it, the panel beside it has a field for each. */
+  function type(k: number | null) {
+    const inside = new Set(k !== null && loaded ? elementOf(loaded.page, k)?.inside : []);
+    const own = texts.filter((x) => x.k === k);
+    const all = own.length ? own : texts.filter((x) => inside.has(x.k));
+    const [only] = all;
+    if (all.length !== 1 || !only) return;
+    if (page.edits.some((e) => e.type === 'hide' && e.k === k)) return;
+    onChoose?.(only.k);
+    setTyping({ k: only.k, n: only.n, before: now(only.k, only.n) });
+  }
   const point = (event: React.PointerEvent | React.MouseEvent) => {
     const box = event.currentTarget.getBoundingClientRect();
     return {
@@ -104,7 +137,13 @@ export function PageCanvas(props: {
                   onClick={(event) => {
                     if (!onChoose) return;
                     const p = point(event);
+                    setTyping(null);
                     void find.current(p.x, p.y).then(onChoose);
+                  }}
+                  onDoubleClick={(event) => {
+                    if (!props.doc) return;
+                    const p = point(event);
+                    void find.current(p.x, p.y).then(type);
                   }}
                 >
                   {page.links.map((l) => {
@@ -138,6 +177,20 @@ export function PageCanvas(props: {
                       data-chosen=""
                       className="absolute bg-ink/10 outline-2 outline-offset-1 outline-ink outline-dashed"
                       style={style(places.get(chosen)!)}
+                    />
+                  ) : null}
+                  {typing && typing.k === chosen && places.has(typing.k) ? (
+                    <InlineText
+                      key={`${typing.k} ${typing.n}`}
+                      place={places.get(typing.k)!}
+                      value={now(typing.k, typing.n)}
+                      maxLength={PAGE_EDIT_LIMITS.text}
+                      onChange={(text) => write(typing.k, typing.n, text)}
+                      onDone={() => setTyping(null)}
+                      onCancel={() => {
+                        write(typing.k, typing.n, typing.before);
+                        setTyping(null);
+                      }}
                     />
                   ) : null}
                 </div>

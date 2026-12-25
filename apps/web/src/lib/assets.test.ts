@@ -5,7 +5,7 @@ import sharp from 'sharp';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { makeUser, resetDatabase } from '../../test/db';
 import { makePng, meanColour, readAll, setupTempStorage } from '../../test/files';
-import { createImageAsset, redactAsset } from './assets';
+import { createImageAsset, readPicture, redactAsset } from './assets';
 import { runFileCleanup, UNUSED_GRACE_HOURS } from './cleanup';
 import { applyDocUpdate, createDemo, getVersionContent, publishDemo, readDocState } from './demos';
 import { deleteForGood, trashDemo } from './organise';
@@ -181,6 +181,31 @@ describe('blur and cover', () => {
     const [after] = await allKeys(image.id);
     expect(await spread(await readAll(storage, after!))).toBeLessThan(10);
     expect(await storage.exists(before!)).toBe(false);
+  });
+
+  it('blurs the copies from before and after a text was changed too', async () => {
+    const owner = await makeUser('Owner');
+    const workspace = await createWorkspace(owner.id, 'Team');
+    const png = await makePng();
+    const add = (from: string | null) => createImageAsset(owner.id, workspace.id, png, from);
+    const first = await add(null);
+    const second = await add(first.id);
+    const third = await add(second.id);
+    const other = await add(null);
+    await redactAsset(owner.id, second.id, [{ x: 0, y: 0, w: 12, h: 12 }], 'redact');
+    const marked = await db.asset.findMany({ where: { redactedAt: { not: null } } });
+    expect(marked.map((a) => a.id).sort()).toEqual([first.id, second.id, third.id].sort());
+    expect(marked.some((a) => a.id === other.id)).toBe(false);
+
+    // Nobody can tie a picture to one of another workspace, or read it.
+    const outsider = await makeUser('Outsider');
+    const theirs = await createWorkspace(outsider.id, 'Theirs');
+    const missing = (e: unknown) => e instanceof WorkspaceError && e.code === 'not_found';
+    await expect(createImageAsset(outsider.id, theirs.id, png, first.id)).rejects.toSatisfy(
+      missing,
+    );
+    await expect(readPicture(outsider.id, first.id)).rejects.toSatisfy(missing);
+    expect((await readPicture(owner.id, first.id)).mime).toBe('image/png');
   });
 
   it('refuses people outside the workspace', async () => {

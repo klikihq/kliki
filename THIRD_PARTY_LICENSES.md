@@ -8,7 +8,7 @@ Every package below was checked against a list of licences that can be combined 
 Native packages built for one kind of computer are listed once, as `<platform>`.
 fsevents is only installed on macOS.
 
-## Used by the running app (415)
+## Used by the running app (429)
 
 | Package | Version | Licence | Source |
 | --- | --- | --- | --- |
@@ -173,6 +173,7 @@ fsevents is only installed on macOS.
 | @stablelib/base64 | 1.0.1 | MIT | <https://github.com/StableLib/stablelib/tree/master/packages/base64> |
 | @standard-schema/spec | 1.1.0 | MIT | <https://standardschema.dev> |
 | @swc/helpers | 0.5.24 | Apache-2.0 | <https://swc.rs> |
+| @tesseract.js-data/eng | 1.0.0 | MIT | <https://github.com/naptha/tessdata> |
 | @types/chai | 5.2.3 | MIT | <https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/chai> |
 | @types/d3-array | 3.0.3 | MIT | <https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/d3-array> |
 | @types/d3-color | 3.1.0 | MIT | <https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/d3-color> |
@@ -217,6 +218,7 @@ fsevents is only installed on macOS.
 | better-auth | 1.7.31 | MIT | <https://better-auth.com> |
 | better-call | 1.4.6 | MIT | <https://github.com/better-auth/better-call#readme> |
 | better-result | 2.10.0 | MIT | <https://better-result.dev> |
+| bmp-js | 0.1.0 | MIT | <https://github.com/shaozilee/bmp-js#readme> |
 | bowser | 2.15.1 | MIT | <https://github.com/bowser-js/bowser> |
 | browserslist | 4.30.0 | MIT | <https://github.com/browserslist/browserslist#readme> |
 | buffer-image-size | 0.6.4 | MIT | <https://github.com/evidentpoint/buffer-image-size#readme> |
@@ -292,9 +294,11 @@ fsevents is only installed on macOS.
 | happy-dom | 21.0.4 | MIT | <https://github.com/capricorn86/happy-dom> |
 | has-flag | 4.0.0 | MIT | <https://github.com/sindresorhus/has-flag#readme> |
 | iconv-lite | 0.7.3 | MIT | <https://github.com/pillarjs/iconv-lite> |
+| idb-keyval | 6.3.0 | Apache-2.0 | <https://github.com/jakearchibald/idb-keyval#readme> |
 | internmap | 2.0.3 | ISC | <https://github.com/mbostock/internmap/> |
 | ipaddr.js | 2.5.0 | MIT | <https://github.com/whitequark/ipaddr.js#readme> |
 | is-property | 1.0.2 | MIT | <https://github.com/mikolalysenko/is-property#readme> |
+| is-url | 1.2.4 | MIT | <https://github.com/segmentio/is-url#readme> |
 | isexe | 2.0.0 | ISC | <https://github.com/isaacs/isexe#readme> |
 | isomorphic.js | 0.2.5 | MIT | <https://github.com/dmonad/isomorphic.js#readme> |
 | jiti | 2.7.0 | MIT | <https://github.com/unjs/jiti#readme> |
@@ -328,12 +332,14 @@ fsevents is only installed on macOS.
 | nanoid | 3.3.20 | MIT | <https://github.com/ai/nanoid#readme> |
 | nanostores | 1.5.5 | MIT | <https://github.com/nanostores/nanostores#readme> |
 | next | 16.5.3 | MIT | <https://nextjs.org> |
+| node-fetch | 2.7.0 | MIT | <https://github.com/bitinn/node-fetch> |
 | node-releases | 2.0.70 | MIT | <https://github.com/chicoxyzzy/node-releases#readme> |
 | nodemailer | 11.1.0 | MIT-0 | <https://nodemailer.com/> |
 | non-error | 0.1.0 | MIT | <https://github.com/sindresorhus/non-error#readme> |
 | obug | 3.0.0 | MIT | <https://github.com/sxzz/obug#readme> |
 | ohash | 2.0.12 | MIT | <https://github.com/unjs/ohash#readme> |
 | openai | 7.81.0 | Apache-2.0 | <https://github.com/openai/openai-node#readme> |
+| opencollective-postinstall | 2.0.3 | MIT | <https://github.com/opencollective/opencollective-postinstall#readme> |
 | path-key | 3.1.1 | MIT | <https://github.com/sindresorhus/path-key#readme> |
 | pathe | 2.0.3 | MIT | <https://github.com/unjs/pathe#readme> |
 | perfect-debounce | 2.1.0 | MIT | <https://github.com/unjs/perfect-debounce#readme> |
@@ -368,6 +374,7 @@ fsevents is only installed on macOS.
 | react-remove-scroll-bar | 2.3.9 | MIT | <https://github.com/theKashey/react-remove-scroll-bar#readme> |
 | react-style-singleton | 2.2.3 | MIT | <https://github.com/theKashey/react-style-singleton#readme> |
 | readdirp | 5.1.1 | MIT | <https://github.com/paulmillr/readdirp> |
+| regenerator-runtime | 0.13.11 | MIT | <https://github.com/facebook/regenerator/tree/main#readme> |
 | remeda | 2.33.4 | MIT | <https://remedajs.com/> |
 | require-from-string | 2.0.2 | MIT | <https://github.com/floatdrop/require-from-string#readme> |
 | ret | 0.5.1 | MIT | <https://github.com/fent/ret.js#readme> |
@@ -399,10 +406,13 @@ fsevents is only installed on macOS.
 | tagged-tag | 1.0.0 | MIT | <https://github.com/sindresorhus/tagged-tag#readme> |
 | tailwind-merge | 3.7.3 | MIT | <https://github.com/dcastil/tailwind-merge> |
 | temporal-spec | 1.0.1 | Apache-2.0 | <https://github.com/fullcalendar/temporal-polyfill#readme> |
+| tesseract.js | 7.0.0 | Apache-2.0 | <https://github.com/naptha/tesseract.js> |
+| tesseract.js-core | 7.0.0 | Apache-2.0 | <https://github.com/naptha/tesseract.js-core> |
 | tiny-typed-emitter | 2.1.0 | MIT | <https://github.com/binier/tiny-typed-emitter#readme> |
 | tinybench | 6.2.6 | MIT | <https://github.com/tinylibs/tinybench#readme> |
 | tinyexec | 1.6.0 | MIT | <https://github.com/tinylibs/tinyexec#readme> |
 | tinyglobby | 0.2.17 | MIT | <https://superchupu.dev/tinyglobby> |
+| tr46 | 0.0.3 | MIT | <https://github.com/Sebmaster/tr46.js#readme> |
 | ts-algebra | 2.0.0 | MIT | <https://github.com/ThomasAribart/ts-algebra#readme> |
 | tslib | 2.9.1 | 0BSD | <https://www.typescriptlang.org/> |
 | tsx | 4.23.16 | MIT | <https://tsx.hirok.io> |
@@ -417,7 +427,10 @@ fsevents is only installed on macOS.
 | valibot | 1.4.2 | MIT | <https://valibot.dev> |
 | vite | 8.4.5 | MIT | <https://vite.dev> |
 | vitest | 5.1.2 | MIT | <https://vitest.dev> |
+| wasm-feature-detect | 1.10.1 | Apache-2.0 | <https://github.com/GoogleChromeLabs/wasm-feature-detect#readme> |
+| webidl-conversions | 3.0.1 | BSD-2-Clause | <https://github.com/jsdom/webidl-conversions#readme> |
 | whatwg-mimetype | 3.0.0 | MIT | <https://github.com/jsdom/whatwg-mimetype#readme> |
+| whatwg-url | 5.0.0 | MIT | <https://github.com/jsdom/whatwg-url#readme> |
 | which | 2.0.2 | ISC | <https://github.com/isaacs/node-which#readme> |
 | why-is-node-running | 3.2.1 | MIT | <https://github.com/mafintosh/why-is-node-running> |
 | ws | 8.23.4 | MIT | <https://github.com/websockets/ws> |
@@ -426,6 +439,7 @@ fsevents is only installed on macOS.
 | yallist | 3.1.1 | ISC | <https://github.com/isaacs/yallist#readme> |
 | yjs | 13.6.33 | MIT | <https://docs.yjs.dev> |
 | zeptomatch | 2.1.0 | MIT | <https://github.com/fabiospampinato/zeptomatch#readme> |
+| zlibjs | 0.3.1 | MIT | <https://github.com/imaya/zlib.js> |
 | zod | 4.6.7 | MIT | <https://zod.dev> |
 
 ## Used only to build, test and develop (458)

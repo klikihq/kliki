@@ -50,6 +50,7 @@ import {
   Sparkles,
   Split,
   SquarePlay,
+  TextCursorInput,
   Trash2,
   Undo2,
   Upload,
@@ -132,6 +133,7 @@ export const PlugIcon = icon(Plug);
 export const PencilIcon = icon(Pencil);
 export const LinkIcon = icon(ExternalLink);
 export const ReplaceIcon = icon(Replace);
+export const EditTextIcon = icon(TextCursorInput);
 export const CheckListIcon = icon(ListChecks);
 export const InfoIcon = icon(Info);
 export const ErrorIcon = icon(CircleAlert);

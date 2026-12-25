@@ -152,7 +152,23 @@ test('a prompt becomes a plan, a watched recording and an unpublished draft', as
   await page.getByRole('link', { name: 'Open the draft' }).click();
   await page.waitForURL(/\/demos\//);
   demoUrl = page.url();
-  await expect(page.getByRole('listbox').getByRole('option')).toHaveCount(7);
+  const steps = page.getByRole('listbox').getByRole('option');
+  await expect(steps).toHaveCount(7);
+  // The steps are the pages themselves, so their words can be changed.
+  const frame = page.getByRole('group').frameLocator('iframe');
+  await steps.nth(5).click();
+  const name = frame.getByText('Sam Okoro').first();
+  await expect(name).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('textbox', { name: /What should the viewer do/ })).not.toHaveValue(
+    '',
+  );
+  const box = (await name.boundingBox())!;
+  await page.mouse.dblclick(box.x + 10, box.y + box.height / 2);
+  await page.getByLabel('New text').fill('Lee Example');
+  await expect(frame.getByText('Lee Example').first()).toBeVisible();
+  await page.screenshot({ path: 'test-results/record-page.png' });
+  await page.getByLabel('New text').press('Enter');
+  await expect(page.getByRole('status').first()).toHaveText(/Saved/);
   await page.goto(workspace);
   await expect(page.getByRole('link', { name: /Adding a contact/ }).first()).toContainText('Draft');
   await context.close();

@@ -73,6 +73,8 @@ export type Result = {
   asks: Ask[];
   log: LogEntry[];
   shots: RecordedShot[];
+  /** The saved pages, by the id of their step. */
+  pages: Map<string, { json: string; files: Map<string, Uint8Array> }>;
   /** What the last recorded screen says, fields included. */
   lastScreen: string;
   /** Without a plan: what was seen, and the sign-in for the recording that follows. */
@@ -101,6 +103,7 @@ export async function record(
   const asks: Ask[] = [];
   const log: LogEntry[] = [];
   const shots: RecordedShot[] = [];
+  const pages: Result['pages'] = new Map();
   let lastScreen = '';
   let answered: Ask | null = null;
   const recording: Recording = new Recording({
@@ -132,6 +135,7 @@ export async function record(
           )) ?? '';
         options.onStep?.(shot, recording);
       },
+      onPage: async (id, page) => void pages.set(id, page),
       onLog: (entry) => log.push(entry),
       onUsage: (usage) => {
         world.usage.input += usage.input;
@@ -156,7 +160,7 @@ export async function record(
   });
   try {
     const end = await recording.run();
-    return { end, asks, log, shots, lastScreen, seen: recording.seen, kept: recording.kept };
+    return { end, asks, log, shots, pages, lastScreen, seen: recording.seen, kept: recording.kept };
   } finally {
     await browser.close();
   }

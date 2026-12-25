@@ -19,17 +19,34 @@ import {
 import { AiError } from '@kliki/ai';
 import { hotspotFor } from '@kliki/capture';
 import { db, type Prisma } from '@kliki/db';
-import { docFromUpdate, readSteps, setHotspot, setStepImage, Y } from '@kliki/doc';
+import {
+  docFromUpdate,
+  readSteps,
+  setHotspot,
+  setStepImage,
+  setStepPage,
+  type DraftStep,
+  Y,
+} from '@kliki/doc';
 import { BlockedAddress, checkUrl } from '@kliki/netguard';
-import { RecordedStep, RECORDING_LIMITS } from '@kliki/schema';
+import { PAGE_LIMITS, sameEdits, sameElement } from '@kliki/page';
+import { RecordedStep, RECORDING_LIMITS, type StepPage } from '@kliki/schema';
 import { z } from 'zod';
 import { getEnv } from '@/env';
 import { aiFor, aiMessages, aiSummary, OverBudget, spentOnRun } from './ai';
 import { EDITOR_LINK_SECONDS, signAssets } from './assets';
 import { audit } from './audit';
 import { applyDocUpdate, demoFor, readDocState } from './demos';
+import { PageUpload, pageOf } from './page-assets';
 import { rateLimit } from './rate-limit';
-import { addRecordedStep, finishRecording, startRecording } from './recorder';
+import {
+  addPageFile,
+  addRecordedPage,
+  addRecordedStep,
+  finishRecording,
+  missingFiles,
+  startRecording,
+} from './recorder';
 import { type RunEnd, type RunState, type RunStatus } from './recording-view';
 import { RuleError } from './rule-error';
 import { seal, unseal } from './secrets';
@@ -495,6 +512,13 @@ async function launch(
       },
       hooks: {
         onStep: ({ step, image, planKey }) => addRecordedStep(actor, runId, step, image, planKey),
+        onPage: async (stepId, { json, files }) => {
+          if (json.length > PAGE_LIMITS.bytes) return;
+          const missing = new Set(await missingFiles(actor, runId, [...files.keys()]));
+          for (const [hash, bytes] of files)
+            if (missing.has(hash)) await addPageFile(actor, runId, bytes);
+          await addRecordedPage(actor, runId, stepId, PageUpload.parse(JSON.parse(json)));
+        },
         onLog: ({ code, detail }) => {
           const data = { runId, n: n++, code, detail: detail ?? null };
           entry.writes = entry.writes
@@ -854,6 +878,35 @@ async function pairs(actorId: string, runId: string) {
   return { run, demoId, doc, steps };
 }
 
+/**
+ * The newly recorded page for a step, with the changes and links of the old one wherever the
+ * same element is there again. null if the step shows its picture, by choice or for want of a page.
+ */
+async function nextPage(
+  workspaceId: string,
+  { step, origin, fresh }: Awaited<ReturnType<typeof pairs>>['steps'][number],
+): Promise<{ page: StepPage; lost: boolean } | null> {
+  if (!fresh?.pageAssetId || (origin?.pageAssetId && !step.page)) return null;
+  const page = { assetId: fresh.pageAssetId, edits: [], links: [], guide: true };
+  const old: DraftStep['page'] = step.page;
+  if (!old) return { page, lost: false };
+  if (!old.edits.length && !old.links.length)
+    return { page: { ...page, guide: old.guide }, lost: false };
+  const [from, to] = [
+    await pageOf(workspaceId, old.assetId),
+    await pageOf(workspaceId, fresh.pageAssetId),
+  ];
+  const edits = sameEdits(from, old.edits, to);
+  const links = old.links.flatMap((link) => {
+    const k = sameElement(from, link.k, to);
+    return k === null ? [] : [{ ...link, k }];
+  });
+  return {
+    page: { ...page, guide: old.guide, edits, links },
+    lost: edits.length < old.edits.length || links.length < old.links.length,
+  };
+}
+
 /** Old and new pictures side by side. */
 export async function compareRun(actorId: string, runId: string) {
   const { run, demoId, steps } = await pairs(actorId, runId);
@@ -869,6 +922,9 @@ export async function compareRun(actorId: string, runId: string) {
     ],
     EDITOR_LINK_SECONDS,
   );
+  const lost = new Set<string>();
+  for (const pair of steps)
+    if (pair.fresh && (await nextPage(run.workspaceId, pair))?.lost) lost.add(pair.step.id);
   const byId = new Map(images.map((i) => [i.id, i]));
   const src = (id: string) => {
     const image = byId.get(id);
@@ -882,8 +938,8 @@ export async function compareRun(actorId: string, runId: string) {
       caption: step.heading || step.caption,
       before: step.assetId ? src(step.assetId) : null,
       after: fresh && src(fresh.assetId),
-      /** The picture was blurred or replaced after recording. The new one wouldn't have that. */
-      edited,
+      /** Changed by hand after recording, in a way the new one wouldn't have. */
+      edited: edited || lost.has(step.id),
     })),
   };
 }
@@ -893,23 +949,42 @@ export async function applyRun(actorId: string, runId: string, stepIds: string[]
   const { run, demoId, doc, steps } = await pairs(actorId, runId);
   const chosen = new Set(stepIds);
   const before = Y.encodeStateVector(doc);
-  const replaced: { id: string; assetId: string }[] = [];
-  for (const { step, origin, fresh } of steps) {
+  const replaced: {
+    id: string;
+    assetId: string;
+    pageAssetId: string | null;
+    pageElement: number | null;
+  }[] = [];
+  for (const pair of steps) {
+    const { step, origin, fresh } = pair;
     if (!origin || !fresh || !chosen.has(step.id)) continue;
     const data = RecordedStep.parse(fresh.data);
+    const next = await nextPage(run.workspaceId, pair);
     const spot = hotspotFor(data.click, data.box);
     setStepImage(doc, step.id, fresh.assetId);
+    if (next) setStepPage(doc, step.id, next.page);
+    // Without a new page the old one would go on showing the old look.
+    else if (step.page) setStepPage(doc, step.id, null);
     // A hotspot someone removed stays removed; a moved one follows the new picture.
     if (step.hotspot && spot)
-      setHotspot(doc, step.id, { ...spot, style: step.hotspot.style, side: step.hotspot.side });
-    replaced.push({ id: origin.id, assetId: fresh.assetId });
+      setHotspot(doc, step.id, {
+        ...spot,
+        k: next ? fresh.pageElement : null,
+        style: step.hotspot.style,
+        side: step.hotspot.side,
+      });
+    replaced.push({
+      id: origin.id,
+      assetId: fresh.assetId,
+      pageAssetId: fresh.pageAssetId,
+      pageElement: fresh.pageElement,
+    });
   }
   const count = replaced.length;
   if (count) await applyDocUpdate(actorId, demoId, Y.encodeStateAsUpdate(doc, before), null);
   await db.$transaction(async (tx) => {
     // So the next "Record again" doesn't take these for pictures changed by hand.
-    for (const { id, assetId } of replaced)
-      await tx.recordingStep.update({ where: { id }, data: { assetId } });
+    for (const { id, ...data } of replaced) await tx.recordingStep.update({ where: { id }, data });
     await tx.recordingRun.delete({ where: { id: runId } });
     await tx.recording.deleteMany({ where: { id: runId } });
     await audit(tx, {

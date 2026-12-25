@@ -26,6 +26,8 @@ import type {
   Page,
 } from 'playwright-core';
 import type { GuardProxy, ProxyPass } from '@kliki/netguard/proxy';
+import type { Prepared } from '@kliki/page/prepare';
+import { copyPage, fileFetcher, prepareCopy, type PageCopy } from './copy';
 import { judge, mayLook, neverTyped, riskInText, wouldChange } from './guard';
 import { LiveScreen } from './live';
 import {
@@ -36,6 +38,8 @@ import {
   maskedShot,
   readFacts,
   readPage,
+  restingPlace,
+  samePlace,
   selectorAt,
   settle,
   wallOn,
@@ -129,8 +133,16 @@ export type RecordedShot = {
   planKey: string;
 };
 
+/** A step on its way. The page goes separately, because fetching what it shows takes a while. */
+type Draft = Omit<RecordedShot, 'planKey'> & { copy?: PageCopy | null };
+
+/** How long a finished recording waits for the pictures and fonts of its pages. */
+const COPIES_MS = 45_000;
+
 export type EngineHooks = {
   onStep: (shot: RecordedShot) => Promise<void>;
+  /** The page of a step that was handed over before, to be stored beside its picture. */
+  onPage?: (stepId: string, page: Prepared) => Promise<void>;
   onLog: (entry: LogEntry) => void;
   onChange: () => void;
   /** Called with what each question cost. */
@@ -272,6 +284,11 @@ export class Recording {
     this.live = new LiveScreen(screens[options.request.screen]);
   }
 
+  private copies: Promise<void> = Promise.resolve();
+  /** What the page showed after the last click, in words for viewers. */
+  private shows = '';
+  private fetchBytes: ReturnType<typeof fileFetcher> | null = null;
+
   private get exploring() {
     return !this.options.plan;
   }
@@ -329,12 +346,22 @@ export class Recording {
         await this.doStep(this.steps[this.current]!);
       }
       // The last picture shows the result, not the button before it.
-      if (!this.lastWasShow && this.recorded) await this.show('end');
+      if (!this.lastWasShow && this.recorded)
+        await this.show('end', this.shows || (this.options.plan?.endText ?? ''));
       reason = 'finished';
     } catch (error) {
       reason = this.reasonFor(error);
     }
     this.pauseClock();
+    // Pictures and fonts of the last pages may still be on their way.
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    await Promise.race([
+      this.copies,
+      new Promise((resolve) => {
+        timer = setTimeout(resolve, reason === 'browser_lost' ? 0 : COPIES_MS);
+      }),
+    ]);
+    clearTimeout(timer);
     this.mode = 'ended';
     this.ask = null;
     this.endReason = reason;
@@ -621,7 +648,7 @@ export class Recording {
     for (let actions = 0; ;) {
       try {
         await this.ready();
-        if (step.kind === 'show') return await this.show(step.id);
+        if (step.kind === 'show') return await this.show(step.id, step.text);
         const used = await this.act(step, problem, allowance);
         if (used.risky) allowance = null; // Allowed once, not for ever.
         problem = null;
@@ -772,6 +799,18 @@ export class Recording {
     return { locator: handle, facts: await readFacts(handle) };
   }
 
+  /** The picture, and where the element stands in it. The page may still be moving. */
+  private async shotOf(target: Locator | ElementHandle<Element>) {
+    for (let tries = 0; ; tries++) {
+      const before = await restingPlace(target);
+      const shot = await this.shot();
+      const place = await target.boundingBox();
+      // Otherwise the hotspot would point at whatever stands there now.
+      if (samePlace(before, place) || tries === 3) return { shot, place };
+      await settle(this.page, 2000);
+    }
+  }
+
   private async perform(
     step: PlanStep,
     choice: { action: string; caption: string },
@@ -781,8 +820,7 @@ export class Recording {
     const { facts } = target;
     const locator = target.locator as Locator;
     await locator.scrollIntoViewIfNeeded();
-    const shot = await this.shot();
-    const place = await locator.boundingBox();
+    const { shot, place } = await this.shotOf(locator);
     if (!place) throw new Problem(step.text, `${facts.label || 'It'} can't be seen on the page.`);
     // The page may have swapped it for something else while we were looking.
     const now = await readFacts(locator);
@@ -790,6 +828,7 @@ export class Recording {
       if (now.tag !== facts.tag || judge(now).risk !== judge(facts).risk)
         throw new Problem(step.text, 'The page changed just before the click.');
     const draft = this.draft(shot, place, facts, choice.caption);
+    draft.copy = await this.copy(locator);
     const label = facts.label || facts.role;
 
     if (choice.action === 'type') {
@@ -800,6 +839,7 @@ export class Recording {
       if (kept.trim() !== step.value!.trim())
         throw new Problem(step.text, 'The field did not keep the text.');
       await this.commit(step.id, draft);
+      this.shows = '';
       this.log('typed', label);
       return { finished: true };
     }
@@ -809,6 +849,7 @@ export class Recording {
         .catch(() => []);
       if (!chosen.length) throw new Problem(step.text, `"${step.value}" is not in the list.`);
       await this.commit(step.id, draft);
+      this.shows = '';
       this.log('chose', label);
       await settle(this.page);
       return { finished: true };
@@ -838,12 +879,20 @@ export class Recording {
     const check = await this.paid(
       askForCheck(
         this.options.ai,
-        { step, pressed: `${facts.role} "${this.clean(facts.label)}"`, before, after, jpeg },
+        {
+          step,
+          pressed: `${facts.role} "${this.clean(facts.label)}"`,
+          language: this.options.request.language,
+          before,
+          after,
+          jpeg,
+        },
         this.stopper.signal,
       ),
     );
     if (!check.worked) throw new Problem(step.text, check.found || 'It did not work.');
     await this.commit(step.id, draft);
+    this.shows = check.found;
     this.log('clicked', label);
     return { finished: check.finished };
   }
@@ -858,7 +907,7 @@ export class Recording {
     facts: { label: string; role: string } | null,
     caption: string,
     click?: { x: number; y: number },
-  ): Omit<RecordedShot, 'planKey'> {
+  ): Draft {
     const { width, height } = this.page.viewportSize()!;
     const pct = (n: number, of: number) =>
       Math.round(Math.max(0, Math.min(100, (n / of) * 100)) * 100) / 100;
@@ -889,7 +938,37 @@ export class Recording {
     return { step, image: shot.png };
   }
 
-  private async commit(key: string, draft: Omit<RecordedShot, 'planKey'>) {
+  /** Taken right after the picture, before the click changes the page. */
+  private async copy(clicked: Locator | ElementHandle<Element> | null) {
+    if (!this.options.hooks.onPage) return null;
+    const element =
+      clicked && 'elementHandle' in clicked
+        ? await clicked.elementHandle({ timeout: 2000 }).catch(() => null)
+        : clicked;
+    return copyPage(
+      this.page,
+      { ...this.mask, known: this.known },
+      element as ElementHandle<Element> | null,
+    );
+  }
+
+  /** Stored while the recording goes on, one after the other. */
+  private keep(stepId: string, copy: PageCopy) {
+    const { onPage } = this.options.hooks;
+    this.fetchBytes ??= fileFetcher(this.context!);
+    const fetchBytes = this.fetchBytes;
+    this.copies = this.copies
+      .then(async () => onPage!(stepId, await prepareCopy(copy, fetchBytes)))
+      .catch((error: unknown) => {
+        // The step still has its picture.
+        console.warn(
+          'Prompt recording, saving a page:',
+          error instanceof Error ? error.message.split('\n')[0] : error,
+        );
+      });
+  }
+
+  private async commit(key: string, { copy, ...draft }: Draft) {
     if (this.recorded >= Math.min(RECORDING_LIMITS.steps, this.options.request.maxSteps * 3))
       throw new Ended('step_limit');
     const n = this.counts.get(key) ?? 0;
@@ -901,15 +980,19 @@ export class Recording {
       console.error('Prompt recording, saving a step:', error);
       throw new Ended('failed');
     }
+    if (copy) this.keep(draft.step.id, copy);
     this.recorded++;
     this.lastWasShow = draft.step.action === 'manual';
     this.options.hooks.onChange();
   }
 
-  private async show(key: string) {
+  /** `caption`: what the plan says about it. */
+  private async show(key: string, caption: string) {
     await this.ready();
     const shot = await this.shot();
-    await this.commit(key, this.draft(shot, null, null, ''));
+    const draft = this.draft(shot, null, null, caption);
+    draft.copy = await this.copy(null);
+    await this.commit(key, draft);
     this.log('shown');
   }
 
@@ -1159,10 +1242,11 @@ export class Recording {
       if (!handle) return;
       const facts = await readFacts(handle);
       if (neverTyped(facts)) return;
-      const shot = await this.shot();
-      const box = await handle.boundingBox();
+      const { shot, place: box } = await this.shotOf(handle);
       const key = this.steps[this.current]?.id ?? 'end';
-      await this.commit(key, this.draft(shot, box, facts, '', { x, y }));
+      const draft = this.draft(shot, box, facts, '', { x, y });
+      draft.copy = await this.copy(handle);
+      await this.commit(key, draft);
       this.log('by_hand', facts.label || facts.role);
     } catch (error) {
       if (error instanceof Ended) throw error;

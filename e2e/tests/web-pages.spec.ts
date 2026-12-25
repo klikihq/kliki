@@ -146,6 +146,18 @@ test('changes a saved web page and links it', async ({ browser }) => {
   await panel.getByLabel('Find on this page').fill('far below');
   await expect(panel.getByRole('button', { name: 'Northwind terms, far below' })).toBeVisible();
 
+  // A double click changes a text right where it stands, and Escape puts it back.
+  const orders = (await frame.getByText('Northwind has 12 open orders.').boundingBox())!;
+  await page.mouse.dblclick(orders.x + 20, orders.y + orders.height / 2);
+  const field = page.getByLabel('New text');
+  await expect(field).toHaveValue('Northwind has 12 open orders.');
+  await field.fill('Northwind has 3 open orders.');
+  await expect(frame.getByText('Northwind has 3 open orders.')).toBeVisible();
+  await page.screenshot({ path: 'test-results/page-double-click.png' });
+  await field.press('Escape');
+  await expect(frame.getByText('Northwind has 12 open orders.')).toBeVisible();
+  await expect(field).toHaveCount(0);
+
   // The hotspot sits on an element.
   await pick(page, 'Welcome back');
   await panel.getByRole('button', { name: 'Point here' }).click();
@@ -246,6 +258,39 @@ async function play(page: Page) {
 }
 
 const ORIGINALS = ['Dana', 'Kowalski', 'ending 9911', 'Northwind'];
+
+test('a change is made in the other steps too, once the person agrees', async ({ browser }) => {
+  const context = await browser.newContext(asVisitor({ storageState: adminState }));
+  const page = await context.newPage();
+  await page.goto(demoUrl);
+  const frame = inFrame(page);
+  const panel = page.getByRole('complementary');
+  const steps = page.getByRole('listbox', { name: 'Steps' }).getByRole('option');
+  await steps.nth(1).click();
+  const now = (await frame.getByText('Sales went up.').boundingBox())!;
+  await page.mouse.dblclick(now.x + 10, now.y + now.height / 2);
+  await page.getByLabel('New text').fill('Sales doubled.');
+  await page.getByLabel('New text').press('Enter');
+  await panel.getByRole('button', { name: 'Do the same in other steps' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Do the same in other steps' });
+  // The start page doesn't have it.
+  await expect(dialog.getByRole('checkbox')).toHaveCount(1);
+  await expect(dialog.getByText('“Sales went up.” becomes “Sales doubled.”')).toBeVisible();
+  await page.screenshot({ path: 'test-results/page-elsewhere.png' });
+  await dialog.getByRole('button', { name: 'Change 1' }).click();
+  await expect(page.getByText('Changed in other steps: 1.')).toBeVisible();
+  await steps.nth(2).click();
+  await expect(frame.getByText('Sales doubled.')).toBeVisible();
+  await page.getByRole('button', { name: 'Undo', exact: true }).first().click();
+  await expect(frame.getByText('Sales went up.')).toBeVisible();
+  await steps.nth(1).click();
+  await expect(frame.getByText('Sales doubled.')).toBeVisible();
+  // Nothing left to do there once it is done: the next test expects the demo as it was.
+  await page.getByRole('button', { name: 'Undo', exact: true }).first().click();
+  await expect(frame.getByText('Sales went up.')).toBeVisible();
+  await expect(page.getByRole('status').first()).toHaveText(/Saved/);
+  await context.close();
+});
 
 test('viewers get the page without what was changed or hidden', async ({ browser }) => {
   const context = await browser.newContext(asVisitor());

@@ -188,6 +188,9 @@ export function cleanPage(
       const type = (out.type ?? 'text').toLowerCase();
       const value = source('value');
       if (BUTTONS.has(type) && value) out.value = value.slice(0, 200);
+      // Only what the recorder says may be shown: text of a plan that a person approved.
+      else if (type !== 'password' && source('rr_typed'))
+        out.value = source('rr_typed').slice(0, 2000);
       if (type === 'file') out.disabled = '';
     }
     if (tag === 'progress' || tag === 'meter' || tag === 'li') {
@@ -259,8 +262,12 @@ export function cleanPage(
       else if (!/^(0px|1px)$/.test(String(n.attributes?.rr_shown))) problems.add('frames');
       return [made];
     }
-    // What a person wrote there is not for others.
-    if (tag === 'textarea') return [made];
+    // What a person wrote there is not for others, unless the recorder says so.
+    if (tag === 'textarea') {
+      const typed = n.attributes?.rr_typed;
+      if (typeof typed === 'string' && typed) made.children = [typed.slice(0, 10_000)];
+      return [made];
+    }
     const plain = (n.childNodes ?? []).filter((c) => !c.isShadow);
     const shadow = (n.childNodes ?? []).filter((c) => c.isShadow);
     const kids = plain.flatMap((c) => convert(c, svg && tag !== 'foreignObject'));
@@ -318,6 +325,8 @@ export function recleanPage(page: SavedPage, file: (id: string) => string | null
       throw new PageError('invalid');
     const attributes: Record<string, unknown> = { ...node.attrs };
     if (node.tag === 'canvas' || node.tag === 'video') attributes.rr_dataURL = attributes.src;
+    if (node.tag === 'input') attributes.rr_typed = attributes.value;
+    if (node.tag === 'textarea') attributes.rr_typed = node.children?.[0];
     if (node.top) attributes.rr_top = node.top;
     if (node.scroll) [attributes.rr_scrollLeft, attributes.rr_scrollTop] = node.scroll;
     const inside = (node.shadow ?? []).map((n) => ({ ...back(n, depth + 1), isShadow: true }));

@@ -11,13 +11,16 @@ export class UploadError extends Error {
   }
 }
 
-/** Uploads one screenshot. The server checks the real file type; this only saves a wasted upload. */
-export async function uploadImage(demoId: string, file: Blob): Promise<SignedImage> {
+/**
+ * Uploads one screenshot. The server checks the real file type; this only saves a wasted upload.
+ * `from` is the picture it is a changed copy of.
+ */
+export async function uploadImage(demoId: string, file: Blob, from?: string): Promise<SignedImage> {
   if (file.type && !accepted.has(file.type)) throw new UploadError('apiErrors.imageUnsupported');
   if (file.size > MAX_UPLOAD_BYTES) throw new UploadError('apiErrors.imageTooBig');
   let response: Response;
   try {
-    response = await fetch(`/api/demos/${demoId}/assets`, {
+    response = await fetch(`/api/demos/${demoId}/assets${from ? `?from=${from}` : ''}`, {
       method: 'POST',
       body: file,
       headers: { 'Content-Type': file.type || 'application/octet-stream' },

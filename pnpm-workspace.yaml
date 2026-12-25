@@ -10,6 +10,8 @@ allowBuilds:
   electron-winstaller: false
   esbuild: true
   prisma: true
+  # Only prints a request for donations.
+  tesseract.js: false
 
 # Security fixes for packages pulled in by the Prisma CLI, WXT and electron-builder, until they
 # update them.

@@ -15,6 +15,8 @@ export default defineConfig([
     '**/coverage/**',
     'packages/db/src/generated/**',
     'apps/web/next-env.d.ts',
+    // Copied from tesseract.js by scripts/text-reader.mjs.
+    'apps/web/public/text-reader/**',
     'e2e/test-results/**',
     'e2e/test-results-sites/**',
     'apps/desktop/test-results/**',

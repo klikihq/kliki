@@ -5,8 +5,8 @@
   "license": "AGPL-3.0-only",
   "type": "module",
   "scripts": {
-    "dev": "NODE_OPTIONS='--require ./client-ip.cjs --require ./live.cjs' next dev --hostname 127.0.0.1",
-    "build": "next build && node scripts/finish-build.mjs",
+    "dev": "node scripts/text-reader.mjs && NODE_OPTIONS='--require ./client-ip.cjs --require ./live.cjs' next dev --hostname 127.0.0.1",
+    "build": "node scripts/text-reader.mjs && next build && node scripts/finish-build.mjs",
     "start": "cd .next/standalone/apps/web && HOSTNAME=${HOSTNAME:-127.0.0.1} node --require ./client-ip.cjs --require ./live.cjs server.js",
     "typecheck": "next typegen && tsc -p tsconfig.json",
     "test": "vitest run",
@@ -30,6 +30,7 @@
     "@kliki/ui": "workspace:*",
     "@mediabunny/aac-encoder": "1.66.8",
     "@modelcontextprotocol/server": "2.6.0",
+    "@tesseract.js-data/eng": "1.0.0",
     "better-auth": "^1.7.31",
     "fflate": "0.8.4",
     "geist": "1.7.0",
@@ -43,6 +44,7 @@
     "react-dom": "^19.3.1",
     "server-only": "^0.0.1",
     "sharp": "^0.35.6",
+    "tesseract.js": "7.0.0",
     "y-protocols": "^1.0.7",
     "yjs": "^13.6.33",
     "zod": "^4.6.7"

@@ -3,6 +3,25 @@
 Versions follow [Semantic Versioning](https://semver.org). Until 1.0, a new middle number can bring changes
 you have to act on; they are marked **Action needed**.
 
+## Unreleased
+
+**Action needed when upgrading from source:** run `pnpm install` and `pnpm db:deploy`. The Docker image does this by itself.
+
+### Added
+
+- **Change words in a screenshot.** Double-click a text, type the new one, done. Works for uploads, desktop recordings
+  and existing demos. Your browser reads the picture; no AI key is needed and nothing leaves your server.
+- **"Record with AI" saves the web pages too**, not only pictures of them. Change names, numbers and pictures
+  or hide parts without recording again. Demos recorded earlier get this with "Record again".
+- **Double-click a text on a saved web page** to change it right there.
+- **Do the same in other steps:** finds the same text or element in the rest of the demo, and shows what it found before
+  changing anything.
+
+### Fixed
+
+- "Record with AI" could put the hotspot in the wrong place when the page was still moving as the picture was taken.
+- Steps that only show something, and the last picture of a recording, had no caption.
+
 ## 0.3.1 (2026-12-25)
 
 **Action needed when upgrading from source:** run `pnpm db:deploy`. The Docker image does this by itself. Load the browser

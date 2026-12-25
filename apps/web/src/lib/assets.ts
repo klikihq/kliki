@@ -53,6 +53,7 @@ async function createFromProcessed(
   workspaceId: string,
   image: ProcessedImage,
   kind: string,
+  originId: string | null = null,
 ) {
   const stored = await storeProcessed(workspaceId, image, kind);
   try {
@@ -66,6 +67,7 @@ async function createFromProcessed(
         height: image.master.height,
         bytes: image.master.bytes.byteLength,
         createdById: actorId,
+        originId,
         variants: {
           create: stored.variants.map((v) => ({
             width: v.width,
@@ -83,13 +85,45 @@ async function createFromProcessed(
   }
 }
 
-/** Stores an uploaded screenshot for a workspace. Editors and above. */
-export async function createImageAsset(actorId: string, workspaceId: string, bytes: Uint8Array) {
+/** Kinds that aren't pictures. */
+const OTHER_KINDS = ['audio', 'page', 'video'];
+
+/**
+ * Stores an uploaded screenshot for a workspace. Editors and above. `madeFrom` is the
+ * picture it is a changed copy of, so blurring reaches both.
+ */
+export async function createImageAsset(
+  actorId: string,
+  workspaceId: string,
+  bytes: Uint8Array,
+  madeFrom: string | null = null,
+) {
   await requireAccess(workspaceId, actorId, 'demos.edit');
+  const from =
+    madeFrom === null
+      ? null
+      : await db.asset.findFirst({
+          where: { id: madeFrom, workspaceId, kind: { notIn: OTHER_KINDS } },
+        });
+  if (madeFrom !== null && !from) throw new WorkspaceError('not_found');
   const image = await processImage(bytes);
-  const asset = await createFromProcessed(actorId, workspaceId, image, 'img');
+  const asset = await createFromProcessed(
+    actorId,
+    workspaceId,
+    image,
+    'img',
+    from && (from.originId ?? from.id),
+  );
   const [signed] = await signAssets(workspaceId, [asset.id], EDITOR_LINK_SECONDS);
   return signed!;
+}
+
+/** A picture as it is stored, for changing it in the editor. */
+export async function readPicture(actorId: string, assetId: string) {
+  const asset = await db.asset.findUnique({ where: { id: assetId } });
+  if (!asset || OTHER_KINDS.includes(asset.kind)) throw new WorkspaceError('not_found');
+  await requireAccess(asset.workspaceId, actorId, 'demos.edit');
+  return { bytes: await readAssetBytes(asset.key), mime: asset.mime };
 }
 
 /** Stores an image from an imported file. The caller has checked the actor may edit demos. */
@@ -247,7 +281,7 @@ export async function signAssets(
   const unique = [...new Set(ids)].filter((id) => /^[0-9a-f-]{36}$/i.test(id));
   if (!unique.length) return [];
   const assets = await db.asset.findMany({
-    where: { workspaceId, kind: { notIn: ['audio', 'page', 'video'] }, id: { in: unique } },
+    where: { workspaceId, kind: { notIn: OTHER_KINDS }, id: { in: unique } },
     include: { variants: { orderBy: { width: 'asc' } } },
   });
   const storage = getStorage();
@@ -330,12 +364,34 @@ export async function redactAsset(
 ) {
   const found = await db.asset.findUnique({
     where: { id: assetId },
-    select: { workspaceId: true, kind: true },
+    select: { workspaceId: true, kind: true, originId: true },
   });
-  if (!found || ['audio', 'page', 'video'].includes(found.kind))
-    throw new WorkspaceError('not_found');
+  if (!found || OTHER_KINDS.includes(found.kind)) throw new WorkspaceError('not_found');
   await requireAccess(found.workspaceId, actorId, 'demos.edit');
 
+  // Undo, versions and what is online may still show the picture from before a text in it was
+  // changed, or after. This one comes last: if another fails, the person can try again.
+  const origin = found.originId ?? assetId;
+  const family = await db.asset.findMany({
+    where: {
+      workspaceId: found.workspaceId,
+      id: { not: assetId },
+      OR: [{ id: origin }, { originId: origin }],
+    },
+    select: { id: true },
+  });
+  const changed = [...family.map((a) => a.id), assetId];
+  for (const id of changed) await redactOne(actorId, id, areas, mode);
+  const [signed] = await signAssets(found.workspaceId, [assetId], EDITOR_LINK_SECONDS);
+  return signed!;
+}
+
+async function redactOne(
+  actorId: string,
+  assetId: string,
+  areas: RedactArea[],
+  mode: RedactMode,
+): Promise<void> {
   let newKeys: string[] = [];
   const oldKeys = await db
     .$transaction(
@@ -388,6 +444,4 @@ export async function redactAsset(
     });
 
   await deleteStoredFiles(oldKeys);
-  const [signed] = await signAssets(found.workspaceId, [assetId], EDITOR_LINK_SECONDS);
-  return signed!;
 }

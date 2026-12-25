@@ -6,6 +6,7 @@ import {
   BlurIcon,
   Button,
   cn,
+  EditTextIcon,
   RecordIcon,
   ReplacePictureIcon,
   ZoomInIcon,
@@ -16,6 +17,7 @@ import { useT } from '@/components/i18n';
 import type { Notice } from './editor';
 import type { Live } from './live';
 import { Cursors } from './people';
+import { TextLayer, type PictureText } from './picture-text';
 import { uploadImage, UploadError } from './upload';
 import type { SignedImage } from './use-demo-doc';
 
@@ -29,6 +31,8 @@ type Props = {
   total: number;
   themeColor: string;
   blurAreas: Area[] | null;
+  /** Changing texts in the picture. */
+  text: PictureText;
   demoId: string;
   onBlurAreas: (areas: Area[] | null) => void;
   live: Live;
@@ -82,6 +86,7 @@ export function Canvas({
   themeColor,
   blurAreas,
   onBlurAreas,
+  text,
   live,
   demoId,
   onImage,
@@ -90,10 +95,15 @@ export function Canvas({
   const t = useT();
   const box = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | null>(null);
+  const clicked = useRef(-1000);
   const [draft, setDraft] = useState<Hotspot | null>(null);
   const [drawing, setDrawing] = useState<Area | null>(null);
   const hotspot = draft ?? step.hotspot;
   const blurring = blurAreas !== null;
+  /** Drawing marks a part of the picture and doesn't move the hotspot. */
+  const marking = blurring || text.on;
+  /** Where the hotspot was before a click that turns out to be a double click. */
+  const before = useRef<Hotspot | null>(null);
   const [zoom, setZoom] = useState(100);
   const file = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -115,7 +125,7 @@ export function Canvas({
     }
   }
 
-  function point(event: React.PointerEvent) {
+  function point(event: React.MouseEvent) {
     const rect = box.current!.getBoundingClientRect();
     return {
       x: Math.min(100, Math.max(0, ((event.clientX - rect.left) / rect.width) * 100)),
@@ -128,7 +138,7 @@ export function Canvas({
   }
 
   function startHotspotDrag(event: React.PointerEvent, kind: 'move' | 'nw' | 'ne' | 'sw' | 'se') {
-    if (blurring || !step.hotspot || event.button !== 0) return;
+    if (marking || !step.hotspot || event.button !== 0) return;
     event.stopPropagation();
     event.preventDefault();
     box.current!.setPointerCapture(event.pointerId);
@@ -155,7 +165,7 @@ export function Canvas({
     d.moved = true;
     if (d.kind === 'draw') {
       const area = rectFrom(d.startX, d.startY, p.x, p.y);
-      if (blurring) setDrawing(area);
+      if (marking) setDrawing(area);
       else
         setDraft(
           clampHotspot({
@@ -184,17 +194,21 @@ export function Canvas({
     drag.current = null;
     if (!d) return;
     if (d.kind === 'draw') {
-      if (blurring) {
+      if (marking) {
         const area = drawing;
         setDrawing(null);
-        if (d.moved && area && area.w >= 0.5 && area.h >= 0.5)
-          onBlurAreas([...(blurAreas ?? []), area]);
+        if (!d.moved || !area || area.w < 0.5 || area.h < 0.5) return;
+        if (text.on) void text.mark(area);
+        else onBlurAreas([...(blurAreas ?? []), area]);
         return;
       }
       if (d.moved && draft) commit(draft);
       else {
         // A click puts the hotspot there, keeping its size if it already has one.
         const p = point(event);
+        // The second click of two mustn't take the first one's place for the old one.
+        if (event.timeStamp - clicked.current > 500) before.current = step.hotspot;
+        clicked.current = event.timeStamp;
         const size = step.hotspot ?? { ...DEFAULT_SIZE, style: null, side: 'auto' as const };
         commit(clampHotspot({ ...size, x: p.x - size.w / 2, y: p.y - size.h / 2 }));
       }
@@ -239,9 +253,11 @@ export function Canvas({
       <p className="max-w-2xl text-center text-[13px] text-muted max-md:sr-only" id="canvas-help">
         {blurring
           ? t('editor.blurHelp')
-          : step.hotspot
-            ? t('editor.hotspotHelp')
-            : t('editor.placeHelp')}
+          : text.on
+            ? t('pictureText.help')
+            : step.hotspot
+              ? t('editor.hotspotHelp')
+              : t('editor.placeHelp')}
       </p>
       <div className="flex w-full justify-[safe_center] overflow-x-auto">
         <div
@@ -251,13 +267,19 @@ export function Canvas({
           aria-describedby="canvas-help"
           className={cn(
             'relative max-w-none shrink-0 touch-none overflow-hidden rounded-xl border border-line bg-paper shadow-lg select-none',
-            blurring ? 'cursor-crosshair' : 'cursor-copy',
+            marking ? 'cursor-crosshair' : 'cursor-copy',
           )}
           style={{ aspectRatio: ratio, width: `min(${zoom}%, ${zoom * 0.64}rem)` }}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
           onPointerLeave={() => live.setCursor(null)}
+          onDoubleClick={(event) => {
+            if (marking || step.video || !image) return;
+            // The clicks before it have moved the hotspot.
+            if (event.timeStamp - clicked.current < 500) commit(before.current);
+            text.start(point(event));
+          }}
           onPointerCancel={() => {
             drag.current = null;
             setDraft(null);
@@ -284,7 +306,9 @@ export function Canvas({
           )}
           <Cursors live={live} step={step.id} />
 
-          {hotspot && !blurring ? (
+          {text.on ? <TextLayer tool={text} /> : null}
+
+          {hotspot && !marking ? (
             <button
               type="button"
               aria-label={t('editor.hotspotLabel')}
@@ -321,7 +345,7 @@ export function Canvas({
             </button>
           ) : null}
 
-          {blurring
+          {marking
             ? [...(blurAreas ?? []), ...(drawing ? [drawing] : [])].map((area, i) => (
                 <div
                   key={i}
@@ -359,9 +383,12 @@ export function Canvas({
             <Button
               variant="ghost"
               size="sm"
-              aria-pressed={!blurring}
+              aria-pressed={!marking}
               className="aria-pressed:bg-ink/7"
-              onClick={() => onBlurAreas(null)}
+              onClick={() => {
+                onBlurAreas(null);
+                text.stop();
+              }}
             >
               <RecordIcon />
               {t('editor.hotspot')}
@@ -369,10 +396,27 @@ export function Canvas({
             <Button
               variant="ghost"
               size="sm"
+              aria-pressed={text.on}
+              className="aria-pressed:bg-ink/7"
+              disabled={!image}
+              onClick={() => {
+                onBlurAreas(null);
+                if (!text.on) text.start();
+              }}
+            >
+              <EditTextIcon />
+              {t('pictureText.start')}
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
               aria-pressed={blurring}
               className="aria-pressed:bg-ink/7"
               disabled={!image}
-              onClick={() => onBlurAreas(blurAreas ?? [])}
+              onClick={() => {
+                text.stop();
+                onBlurAreas(blurAreas ?? []);
+              }}
             >
               <BlurIcon />
               {t('editor.hideInformation')}
@@ -393,7 +437,7 @@ export function Canvas({
             <Button
               variant="ghost"
               size="sm"
-              disabled={busy || blurring}
+              disabled={busy || marking}
               onClick={() => file.current?.click()}
             >
               <ReplacePictureIcon />

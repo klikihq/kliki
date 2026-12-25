@@ -8,6 +8,8 @@ export type CaptureOptions = {
   hidden: string;
   /** What to show instead of a text or a label. */
   text: (text: string) => string;
+  /** Says which contents of fields may be shown. Without it, none are. */
+  keep?: (typed: string) => boolean;
   /** The recorder's own elements and style sheets. */
   ownElement?: Element | null;
   ownSheet?: (sheet: CSSStyleSheet) => boolean;
@@ -121,6 +123,10 @@ export function capturePage(options: CaptureOptions, clicked?: Element | null): 
     const attributes: Record<string, unknown> = { ...n.attributes };
     for (const name of LABELS)
       if (typeof attributes[name] === 'string') attributes[name] = options.text(attributes[name]);
+    if (el.matches('input:not([type="password"]), textarea')) {
+      const { value } = el as HTMLInputElement;
+      if (value && options.keep?.(value)) attributes.rr_typed = value;
+    }
     const made: CapturedNode = { ...n, attributes };
     const view = el.ownerDocument.defaultView;
     const look = view?.getComputedStyle(el);
@@ -170,7 +176,7 @@ export function capturePage(options: CaptureOptions, clicked?: Element | null): 
       }
     }
     if (el.shadowRoot && !gone) made.sheets = sheetsOf(el.shadowRoot);
-    const own = typed || el.matches(EDITABLE);
+    const own = typed || (el.matches(EDITABLE) && !options.keep?.(el.innerText.trim()));
     made.childNodes = n.childNodes?.flatMap((c) => tidy(c, gone && !inHead, own));
     return [made];
   }

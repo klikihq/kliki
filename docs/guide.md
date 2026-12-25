@@ -35,6 +35,23 @@ Select a step, then:
 
 A step without a hotspot shows a **Next** button instead. You can change that button's text.
 
+## Change words in a screenshot
+
+Double-click a text in the picture, or choose **Edit text** under it and click one of the marked texts. Type the
+new words and press **Enter**. The old ones are covered with the background, and the new ones get a similar size, colour
+and font. Change those on the right if they look off.
+
+- **A text isn't marked?** Draw a box around it.
+- **The same words in other steps?** Choose **Do the same in other steps**. You see every place that was found and
+  untick what should stay. Nothing changes before you agree.
+- This works for uploads, desktop recordings and every demo you already have. It needs no AI key: your browser
+  reads the picture, and nothing is sent to another service. The first time, it loads about 7 MB from your own server.
+
+It reads English letters best. Texts over photos, on patterns or at an angle leave visible traces.
+
+**Viewers only get the changed picture.** Undo and earlier versions keep the old one for your team, so use the next
+section for anything secret.
+
 ## 4. Hide private details
 
 Under **Hide sensitive information**, choose **Mark areas** and drag over names, emails or anything
@@ -46,15 +63,16 @@ screenshot shows the changed image.
 
 ## Saved web pages
 
-If you ticked **Save the web pages themselves** in the [browser recorder](extension.md), steps show the page
-itself instead of a picture of it. Click something on it, or find it by its text on the right. Then you can:
+If you ticked **Save the web pages themselves** in the [browser recorder](extension.md), or used [Record with
+AI](prompt-recording.md), steps show the page itself instead of a picture of it. Click something on it, or find it by its text on the right. Then you can:
 
-- change its **text**, field hints and descriptions, or **replace a picture**;
+- change its **text** (double-click it to type right there), field hints and descriptions, or **replace a picture**;
 - **hide** it;
 - **point** the hotspot at it. The hotspot follows, even when a changed text moves it;
 - **make it a link** to a step, the end, another demo or a web address.
 
-**⋯ → Find and replace** changes a name or number in every step at once, also in captions.
+**Do the same in other steps** looks for the same element in the other steps and shows what it found before it changes,
+hides or replaces anything there. **⋯ → Find and replace** changes a name or number in every step at once, also in captions.
 
 **Let viewers explore:** switch off **Point out where to click**. Viewers then scroll the page and find their way
 by the links you set. Steps with and without guidance can be mixed.

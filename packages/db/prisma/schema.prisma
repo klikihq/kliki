@@ -325,6 +325,9 @@ model Asset {
   bytes             Int
   createdById       String?
   redactedAt        DateTime?      @db.Timestamptz(3)
+  /// The first picture this one was made from by changing text in it. What is blurred in one is
+  /// blurred in all of them.
+  originId          String?
   /// Speech made by AI: standard or cloned. Viewers are told, so this never comes from the browser.
   ai                String?
   /// The cloned voice that speaks in it. See Voice.
@@ -340,6 +343,7 @@ model Asset {
 
   @@index([workspaceId])
   @@index([voiceId])
+  @@index([originId])
 }
 
 /// A picture, font or style file that saved web pages show. Kept once per

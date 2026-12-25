@@ -45,6 +45,7 @@ import { FormSection, VariablesSection } from './form-editor';
 import type { Notice } from './editor';
 import type { DemoDoc, SignedImage } from './use-demo-doc';
 import { SharedTextarea } from './shared-text';
+import { PictureTextSection, type PictureText } from './picture-text';
 import { PageSection } from './page-section';
 import type { LoadedPage, Spot } from './web-page';
 import { ClipSection } from './clip-section';
@@ -73,6 +74,8 @@ type Props = {
   placeOf: (k: number) => Spot | undefined;
   blurAreas: Area[] | null;
   onBlurAreas: (areas: Area[] | null) => void;
+  pictureText: PictureText;
+  images: Map<string, SignedImage>;
   onImageReplaced: (image: SignedImage) => void;
   onNotice: (notice: Notice) => void;
   onDuplicate: () => void;
@@ -153,10 +156,30 @@ function StepPanel(props: Props & { step: DraftStep }) {
   const hotspot = step.hotspot;
   const many = props.selectedCount > 1;
   const chapter = step.kind === 'chapter';
+  const pictureText = (
+    <PictureTextSection
+      key={`text-${step.id}`}
+      tool={{
+        ...props.pictureText,
+        start: (at) => {
+          props.onBlurAreas(null);
+          props.pictureText.start(at);
+        },
+      }}
+      doc={doc}
+      demoId={props.demoId}
+      steps={props.demo.steps}
+      images={props.images}
+      onImage={props.onImageReplaced}
+      onNotice={props.onNotice}
+    />
+  );
 
   return (
     <>
       <TabsContent value="step">
+        {/* On top while it is used, next to the picture. */}
+        {props.pictureText.on ? pictureText : null}
         {chapter ? (
           <ChapterSection
             key={step.id}
@@ -180,6 +203,7 @@ function StepPanel(props: Props & { step: DraftStep }) {
             onImage={props.onImageReplaced}
             onNotice={props.onNotice}
             linkable={props.linkable}
+            workspaceId={props.workspaceId}
           />
         ) : null}
         <Section title={t(chapter ? 'chapter.text' : 'editor.caption')}>
@@ -313,7 +337,10 @@ function StepPanel(props: Props & { step: DraftStep }) {
             <p className="text-sm text-muted">{t('clip.noBlur')}</p>
           </Section>
         ) : (
-          <BlurSection {...props} />
+          <>
+            {props.pictureText.on ? null : pictureText}
+            <BlurSection {...props} />
+          </>
         )}
 
         <Section
@@ -425,7 +452,10 @@ function BlurSection(props: Props & { step: DraftStep }) {
             <Button
               variant="secondary"
               size="sm"
-              onClick={() => props.onBlurAreas([])}
+              onClick={() => {
+                props.pictureText.stop();
+                props.onBlurAreas([]);
+              }}
               disabled={!props.image}
             >
               <BlurIcon />

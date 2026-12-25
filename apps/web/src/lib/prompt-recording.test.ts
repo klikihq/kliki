@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { db } from '@kliki/db';
-import { docFromUpdate, readSteps } from '@kliki/doc';
+import { docFromUpdate, readSteps, setPageEdits, Y } from '@kliki/doc';
+import { textsOf, type CapturedNode } from '@kliki/page';
 import { FAKE_KEY, startFakeAi } from '@kliki/sample-app/fake-ai';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
@@ -16,7 +17,8 @@ import {
   removeAiSettings,
   saveAiSettings,
 } from './ai';
-import { readDocState } from './demos';
+import { applyDocUpdate, readDocState } from './demos';
+import { pageOf } from './page-assets';
 import {
   answerQuestions,
   applyRun,
@@ -34,7 +36,7 @@ import {
   runState,
   startAgain,
 } from './prompt-recording';
-import { addRecordedStep, startRecording } from './recorder';
+import { addRecordedPage, addRecordedStep, startRecording } from './recorder';
 import { seal } from './secrets';
 import { createWorkspace, removeMember } from './workspaces';
 
@@ -359,6 +361,72 @@ describe('after a recording', () => {
     const demo = await db.demo.findUniqueOrThrow({ where: { id: demoId } });
     expect(demo).toMatchObject({ stepCount: 2, publishedVersionId: null });
     await expect(discardRun(editor.id, runId)).rejects.toThrow('not_found');
+  });
+
+  it('replaces saved pages too, and keeps the changes made in them', async () => {
+    const { owner, id } = await setup();
+    const actor = { userId: owner.id, deviceId: null };
+    const addPage = async (runId: string, name: string, note: string) => {
+      let n = 10;
+      const el = (tagName: string, ...childNodes: CapturedNode[]): CapturedNode => ({
+        type: 2,
+        id: ++n,
+        tagName,
+        attributes: {},
+        childNodes,
+      });
+      const text = (textContent: string): CapturedNode => ({ type: 3, id: ++n, textContent });
+      const body = el(
+        'body',
+        ...(note ? [el('p', text(note))] : []),
+        el('h1', text('Hello Dana')),
+        el('button', text(name)),
+      );
+      const { id: stepId } = await db.recordingStep.findFirstOrThrow({
+        where: { recordingId: runId },
+      });
+      await addRecordedPage(actor, runId, stepId, {
+        page: { type: 0, id: 1, childNodes: [el('html', body)] },
+        width: 1280,
+        height: 800,
+        scroll: [0, 0],
+        quirks: false,
+        clicked: body.childNodes!.at(-1)!.id,
+        files: {},
+      });
+    };
+    const steps = async (demoId: string) =>
+      readSteps(docFromUpdate(await readDocState(owner.id, demoId)));
+
+    const first = await planned(owner.id, id, request);
+    await recorded(owner.id, id, first, ['s1.0']);
+    await addPage(first, 'Go', '');
+    const demoId = await makeDemo(owner.id, first);
+    const [step] = await steps(demoId);
+    const texts = textsOf(await pageOf(id, step!.page!.assetId));
+    const of = (words: string) => texts.find((t) => t.text === words)!.k;
+    expect(step!.hotspot?.k).toBe(of('Go'));
+    const doc = docFromUpdate(await readDocState(owner.id, demoId));
+    const state = Y.encodeStateVector(doc);
+    setPageEdits(doc, step!.id, [
+      { type: 'text', k: of('Hello Dana'), n: 0, text: 'Hello Sam' },
+      { type: 'text', k: of('Go'), n: 0, text: 'Start' },
+    ]);
+    await applyDocUpdate(owner.id, demoId, Y.encodeStateAsUpdate(doc, state), null);
+
+    // The page has a new line above, and the button says something else now.
+    const { runId } = await startAgain(owner.id, demoId);
+    await recorded(owner.id, id, runId, ['s1.0']);
+    await addPage(runId, 'Continue', 'News');
+    expect((await compareRun(owner.id, runId)).steps[0]).toMatchObject({ edited: true });
+    await applyRun(owner.id, runId, [step!.id]);
+    const [after] = await steps(demoId);
+    expect(after!.page!.assetId).not.toBe(step!.page!.assetId);
+    const fresh = textsOf(await pageOf(id, after!.page!.assetId));
+    expect(after!.page!.edits).toEqual([
+      { type: 'text', k: fresh.find((t) => t.text === 'Hello Dana')!.k, n: 0, text: 'Hello Sam' },
+    ]);
+    expect(after!.hotspot?.k).toBe(fresh.find((t) => t.text === 'Continue')!.k);
   });
 
   it('replaces only the chosen pictures and leaves the rest of the demo alone', async () => {

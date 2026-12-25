@@ -308,7 +308,7 @@ function uncover() {
   delete store.__recorderMask;
 }
 
-function originOf(frame: Frame): string {
+export function originOf(frame: Frame): string {
   try {
     return new URL(frame.url()).origin;
   } catch {
@@ -391,6 +391,25 @@ export async function maskedShot(page: Page, mask: Mask): Promise<Shot> {
   }
   throw new CantMask();
 }
+
+/** Where something stands once it has stopped moving, or after a while at the latest. */
+export async function restingPlace(target: {
+  boundingBox: () => Promise<Box | null>;
+}): Promise<Box | null> {
+  let last = await target.boundingBox();
+  for (let i = 0; i < 12; i++) {
+    await new Promise((resolve) => setTimeout(resolve, 120));
+    const now = await target.boundingBox();
+    if (samePlace(last, now)) return now;
+    last = now;
+  }
+  return last;
+}
+export const samePlace = (a: Box | null, b: Box | null) =>
+  a === b ||
+  (!!a &&
+    !!b &&
+    (['x', 'y', 'width', 'height'] as const).every((side) => Math.abs(a[side] - b[side]) < 2));
 
 /** A selector for the part at a point, so it stays hidden on later pages. */
 export async function selectorAt(page: Page, x: number, y: number): Promise<string | null> {

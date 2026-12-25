@@ -646,6 +646,15 @@ export function setPageGuide(doc: Y.Doc, stepId: string, guide: boolean): void {
   });
 }
 
+/** Shows another saved page, with changes and links of its own. */
+export function setStepPage(doc: Y.Doc, stepId: string, page: StepPage | null): void {
+  doc.transact(() => {
+    const step = stepsMap(doc).get(stepId);
+    step?.set('page', pageFields(page));
+    if (page) step?.set('pageEdits', pageEntries(page));
+  });
+}
+
 /** Uses a copy of the page that has the changes in it. The picture showed what was changed. */
 export function bakePage(doc: Y.Doc, stepId: string, assetId: string, keys: string[]): void {
   doc.transact(() => {

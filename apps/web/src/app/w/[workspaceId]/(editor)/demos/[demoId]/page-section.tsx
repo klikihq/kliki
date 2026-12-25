@@ -11,7 +11,7 @@ import {
   type DraftStep,
   type Y,
 } from '@kliki/doc';
-import { elementOf, placeOfText, textsOf, type PageText } from '@kliki/page';
+import { elementOf, placeOfText, sameEdits, textsOf, type PageText } from '@kliki/page';
 import { editKey, PAGE_EDIT_LIMITS, type PageEdit } from '@kliki/schema';
 import {
   Alert,
@@ -23,15 +23,16 @@ import {
   Input,
   Textarea,
 } from '@kliki/ui';
-import { useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { useT } from '@/components/i18n';
 import { apiErrorMessage } from '@/lib/api-errors';
 import type { Notice } from './editor';
+import { ElsewhereDialog, type Match } from './elsewhere-dialog';
 import { TargetPicker, type LinkableDemo } from './flow-section';
 import { Section } from './inspector';
 import { uploadImage, UploadError } from './upload';
 import type { DemoDoc, SignedImage } from './use-demo-doc';
-import type { LoadedPage, Spot } from './web-page';
+import { loadPage, type LoadedPage, type Spot } from './web-page';
 
 type Props = {
   doc: Y.Doc;
@@ -46,6 +47,7 @@ type Props = {
   onImage: (image: SignedImage) => void;
   onNotice: (notice: Notice) => void;
   linkable: LinkableDemo[];
+  workspaceId: string;
 };
 
 /** Long pages have thousands of texts; a search finds the right one. */
@@ -229,6 +231,7 @@ function ElementPanel({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [linking, setLinking] = useState(false);
+  const [elsewhere, setElsewhere] = useState<PageEdit[] | null>(null);
   const saved = step.page!;
   const found = elementOf(loaded.page, chosen);
   const inside = new Set(found?.inside);
@@ -357,7 +360,20 @@ function ElementPanel({
             {t('webPage.reset')}
           </Button>
         ) : null}
+        {mine.length && props.demo.steps.some((s) => s.page && s.id !== step.id) ? (
+          <Button variant="secondary" size="sm" onClick={() => setElsewhere(mine)}>
+            {t('elsewhere.open')}
+          </Button>
+        ) : null}
       </div>
+      {elsewhere ? (
+        <PagesElsewhere
+          {...props}
+          edits={elsewhere}
+          texts={texts}
+          onClose={() => setElsewhere(null)}
+        />
+      ) : null}
       {link || linking ? (
         <TargetPicker
           label={t('webPage.leadsTo')}
@@ -375,5 +391,81 @@ function ElementPanel({
         </div>
       )}
     </>
+  );
+}
+
+/** Finds the same element in the pages of the other steps. */
+function PagesElsewhere(
+  props: Omit<Props, 'chosen'> & { edits: PageEdit[]; texts: PageText[]; onClose: () => void },
+) {
+  const t = useT();
+  const { doc, demo, step, loaded, texts, workspaceId } = props;
+  const [edits] = useState(props.edits);
+  const [steps] = useState(demo.steps);
+  const [found, setFound] = useState<(Match & { to: string; edits: PageEdit[] })[] | null>(null);
+  const [incomplete, setIncomplete] = useState(false);
+
+  useEffect(() => {
+    let live = true;
+    const say = (e: PageEdit) => {
+      if (e.type === 'hide') return t('elsewhere.hide');
+      if (e.type === 'image') return t('elsewhere.picture');
+      const old = texts.find((x) => editKey(asEdit(x, '')) === editKey(e))?.text ?? '';
+      return t('elsewhere.change', { before: old.trim(), after: e.text.trim() });
+    };
+    void (async () => {
+      const matches: NonNullable<typeof found> = [];
+      for (const [index, other] of steps.entries()) {
+        if (!other.page || other.id === step.id) continue;
+        const page = await loadPage(workspaceId, other.page.assetId).catch(() => null);
+        if (!live) return;
+        if (!page) {
+          setIncomplete(true);
+          continue;
+        }
+        const same = edits.flatMap((e) =>
+          sameEdits(loaded.page, [e], page.page).map((there) => ({ from: e, there })),
+        );
+        // What is that way already needs no change.
+        const has = new Set(other.page.edits.map((e) => JSON.stringify(e)));
+        const left = same.filter(({ there }) => !has.has(JSON.stringify(there)));
+        if (left.length)
+          matches.push({
+            id: other.id,
+            step: index + 1,
+            before: left.map(({ from }) => say(from)).join('; '),
+            after: null,
+            to: other.id,
+            edits: left.map(({ there }) => there),
+          });
+      }
+      setFound(matches);
+    })();
+    return () => {
+      live = false;
+    };
+    // Once: it looks at the steps as they were when it was opened.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  return (
+    <ElsewhereDialog
+      open
+      onOpenChange={(open) => !open && props.onClose()}
+      matches={found}
+      incomplete={incomplete}
+      onApply={async (ids) => {
+        const chosen = found!.filter((m) => ids.includes(m.id));
+        const now = new Map(demo.steps.map((s) => [s.id, s.page?.edits.length ?? 0]));
+        if (chosen.some((m) => now.get(m.to)! + m.edits.length > PAGE_EDIT_LIMITS.edits))
+          return false;
+        // One change, so one undo brings everything back.
+        doc.transact(() => {
+          for (const m of chosen) setPageEdits(doc, m.to, m.edits);
+        });
+        props.onNotice({ tone: 'success', key: 'elsewhere.done', vars: { count: chosen.length } });
+        return true;
+      }}
+    />
   );
 }

@@ -103,11 +103,23 @@ Without that tick, the sign-in from looking around is kept in the server's memor
 sign in twice for the same demo. It is dropped when the recording ends, when you discard it, or when
 the server restarts.
 
+## Change it afterwards
+
+Every step holds the page itself as well as its picture, so you can change names, numbers and pictures, or hide parts,
+without recording again. How to do that is in the [guide](guide.md#saved-web-pages). Email addresses, phone numbers and what you
+chose to hide are saved as dots. Of what fields contain, only the texts of the approved plan are saved. **Other
+things on the page are saved too, also below the visible part**, so look through it before you publish.
+
+When a page can't be copied, or takes too long, that step keeps only its picture. In a picture you can still
+[change words](guide.md#change-words-in-a-screenshot).
+
+Demos recorded before this was added hold pictures only. "Record again" gives them pages.
+
 ## Record again
 
 For a demo made this way, open the editor's menu and choose "Record again". The approved plan runs on
 the product as it is now. You then see old and new pictures side by side and choose which to replace.
-Captions, forms and styling stay. Nothing is published. Steps you added or duplicated by hand have no
+Captions, forms, styling and changes you made in a page stay, as long as the changed element is still there. Nothing is published. Steps you added or duplicated by hand have no
 new picture. A picture you blurred is marked and left alone unless you choose it.
 
 There is no schedule for this yet.

@@ -4,3 +4,4 @@ export { openBrowser, sharedProxy, tryBrowser, NoBrowser, type BrowserSettings }
 export { askForPlan, type PlanResult } from './questions';
 export { judge, type Facts } from './guard';
 export * from './live';
+export { fileFetcher } from './copy';
