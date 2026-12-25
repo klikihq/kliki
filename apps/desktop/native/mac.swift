@@ -151,7 +151,9 @@ var presses = 0
 let monitor = NSEvent.addGlobalMonitorForEvents(matching: [
   .leftMouseDown, .rightMouseDown, .otherMouseDown,
 ]) { event in
-  let at = now()
+  // When it happened. The windows may have been listed since.
+  let ago = ProcessInfo.processInfo.systemUptime - event.timestamp
+  let at = (now() - min(max(ago, 0), 2) * 1000).rounded()
   presses += 1
   let n = presses
   let point = event.cgEvent?.location ?? CGEvent(source: nil)?.location ?? .zero

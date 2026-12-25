@@ -8,6 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/time.h>
+#include <time.h>
 #include <unistd.h>
 
 static Display *display;
@@ -17,6 +18,16 @@ static double now(void) {
   struct timeval t;
   gettimeofday(&t, NULL);
   return t.tv_sec * 1000.0 + t.tv_usec / 1000.0;
+}
+
+/* When a press happened. This program may have been busy with the windows since. */
+static double when(Time time) {
+  struct timespec t;
+  clock_gettime(CLOCK_MONOTONIC, &t);
+  unsigned int ms = (unsigned int)(t.tv_sec * 1000ULL + t.tv_nsec / 1000000);
+  /* The X server counts milliseconds on the same clock, in 32 bits. One elsewhere has its own. */
+  unsigned int ago = ms - (unsigned int)time;
+  return now() - (ago <= 2000 ? ago : 0);
 }
 
 /* Windows come and go while they are being read. */
@@ -176,6 +187,7 @@ int main(void) {
           !XGetEventData(display, &e.xcookie))
         continue;
       int button = ((XIRawEvent *)e.xcookie.data)->detail;
+      double at = when(((XIRawEvent *)e.xcookie.data)->time);
       XFreeEventData(display, &e.xcookie);
       if (button < 1 || button > 3) continue; /* 4 and up is scrolling */
       Window r, c;
@@ -183,7 +195,7 @@ int main(void) {
       unsigned int m;
       XQueryPointer(display, root, &r, &c, &x, &y, &wx, &wy, &m);
       printf("{\"t\":\"press\",\"n\":%d,\"x\":%d,\"y\":%d,\"button\":\"%s\",\"at\":%.0f}\n", ++presses,
-             x, y, button == 1 ? "left" : button == 2 ? "middle" : "right", now());
+             x, y, button == 1 ? "left" : button == 2 ? "middle" : "right", at);
     }
     if (now() >= next) {
       windows();
