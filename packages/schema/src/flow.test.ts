@@ -101,6 +101,29 @@ describe('the way through a demo', () => {
     });
     expect(file.demo.steps[0]).toMatchObject({ next: null, choices: [], heading: '' });
   });
+
+  it('still reads voiceovers made before text could be spoken', () => {
+    const file = readDemoFile({
+      kind: 'interactive-demo',
+      version: 5,
+      exportedAt: '2026-12-24T00:00:00.000Z',
+      demo: {
+        ...emptyContent('Old'),
+        steps: [step('a', { voice: { assetId: asset, seconds: 2, text: 'Hi' } as Step['voice'] })],
+      },
+      theme: { color: '#ff5a1f', font: 'system', radius: 12, hotspotStyle: 'pulse', logo: null },
+      images: { [asset]: { type: 'image/png', width: 10, height: 10, data: 'AAAA' } },
+      audio: { [asset]: { type: 'audio/wav', seconds: 2, data: 'AAAA' } },
+    });
+    expect(file.demo.steps[0]!.voice).toEqual({
+      assetId: asset,
+      seconds: 2,
+      text: 'Hi',
+      cues: [],
+      from: null,
+      langs: {},
+    });
+  });
 });
 
 describe('the map', () => {

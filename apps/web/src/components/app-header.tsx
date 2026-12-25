@@ -6,6 +6,7 @@ import {
   ChevronDownIcon,
   cn,
   KeyIcon,
+  SoundIcon,
   Menu,
   MenuContent,
   MenuItem,
@@ -122,6 +123,10 @@ export function AppHeader({ current, workspaces, user, showLeads, showSettings, 
               <MenuItem onSelect={() => router.push('/recorders')}>
                 <RecordIcon />
                 {t('nav.recorder')}
+              </MenuItem>
+              <MenuItem onSelect={() => router.push(`${base}/voices`)}>
+                <SoundIcon />
+                {t('nav.voices')}
               </MenuItem>
               {showApi ? (
                 <MenuItem onSelect={() => router.push(`${base}/api`)}>

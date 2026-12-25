@@ -71,7 +71,7 @@ close the `<script>` element early. A normal JSON parser reads it unchanged.
 | `heading`    | string            | A chapter's title, up to 120 characters.                                   |
 | `next`       | Target or `null`  | Where the next button and the hotspot lead. `null`: the step below.        |
 | `choices`    | array             | Up to 6 of `{ "id", "text", "target" }`, instead of the next button.       |
-| `voice`      | object or `null`  | `{ "assetId", "seconds", "text" }`: a key into `audio`, and what is said.  |
+| `voice`      | object or `null`  | What is heard with the step. See [Audio](#audio).                          |
 | `video`      | object or `null`  | A clip that plays before the image shows. See [Video](#video).             |
 | `caption`    | string            | Plain text, up to 1000 characters. Line breaks are kept.                   |
 | `hotspot`    | Hotspot or `null` | Where to click. `null`: the viewer uses the Next button.                   |
@@ -162,7 +162,19 @@ Every `assetId` used by a step must be in `images`. Exports use images at most 2
 ### Audio
 
 `audio` maps an id to `{ "type": "audio/wav", "seconds", "data" }`, with `data` in base64. Always 16-bit mono
-PCM at up to 24,000 samples per second, at most 2 minutes. Every `voice.assetId` must be in it.
+PCM at up to 24,000 samples per second, at most 2 minutes.
+
+A step's `voice` is `{ "assetId", "seconds", "text", "cues", "from", "langs" }`:
+
+- `assetId` is a key into `audio`, and `text` is what is said.
+- `cues` is a list of `{ "at", "text" }`: from which second each sentence is said. Empty for recordings.
+- `from` is a fingerprint of the words, if a computer spoke them. It shows whether they changed since. Otherwise `null`.
+- `langs` maps a language code to `{ "assetId", "seconds", "cues", "from" }`, the same in that language. Its words are
+  in `translations`.
+
+Every `assetId` in here must be in `audio`. An entry with `"ai": true` was spoken by AI, and the sound itself says so
+too, in a comment (`LIST INFO ICMT`). Programs that play demos must tell their viewers. The importer goes by the comment
+or by `ai`, whichever says so.
 
 ### Video
 
@@ -210,6 +222,8 @@ current one.
 
 ### Changes
 
+- **6** (December 2026): added spoken text: `cues`, `from` and `langs` on `voice`, and `ai` in `audio`. A version 5 file
+  has none of them.
 - **5** (December 2026): added clips and frames: `video` on steps, `videos` and `settings.frame`. A version 4 file has
   none of them.
 - **4** (December 2026): added saved web pages: `page` on steps, `k` on hotspots, `pages` and `pageFiles`. A

@@ -9,6 +9,11 @@ you have to act on; they are marked **Action needed**.
 **Behind nginx**, pass WebSocket connections on, or changes from others only appear after a reload; the
 self-hosting guide has the lines.
 
+- **Voiceover from text.** Speaks one step or the whole demo, in every language it has, with captions that follow the
+  voice. You choose the speed and how names are said. Needs your own ElevenLabs key or speech server.
+- **Your own voice.** Read random sentences aloud, and demos can speak with your voice. Off until an admin allows it.
+  Only you decide who may use it, and you can take it back at any time. Viewers always see that AI made a voice.
+  `docs/voices.md` says what is checked, and what that can't prove.
 - **Write with AI.** It suggests captions from the pictures, corrects, shortens, changes the tone, translates, suggests
   a title and chapters, or does what you ask in your own words. You see every change beside the old text and choose.
 - **Check the demo** finds missing and long captions, steps without a way on, and addresses, phone and card numbers in
@@ -27,7 +32,8 @@ self-hosting guide has the lines.
   browser prepares the video; the server only checks and keeps it, and drops everything but picture and sound.
 - **Download as a video, GIF, PDF or course package** (SCORM 1.2 and 2004), besides the HTML file.
 - **A phone frame** around upright pictures, for demos of apps.
-- The demo file format is now version 5. Older files can still be imported.
+- **Fixed:** the webhook settings showed technical names instead of words.
+- The demo file format is now version 6. Older files can still be imported.
 - **A desktop recorder for macOS and Windows** (Linux with X11: experimental). It records any program: a whole
   screen, an area or one window, on any monitor, with film if you like. You blur and delete before anything leaves
   your computer. Its installers aren't signed yet, so systems warn about them. See `docs/desktop.md`.

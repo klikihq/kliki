@@ -137,12 +137,16 @@ Under **Voiceover**, record yourself or choose a sound file, up to 2 minutes per
 publishing needs it, so that nobody who can't hear is left out. Sound never plays until the viewer turns it on.
 Recording needs a microphone and, like in any browser, an `https://` address (or localhost).
 
+**Speak the text** reads the words aloud instead, in ready-made voices or your own, for every step and language at once.
+An admin sets it up under **Settings → Speech**. See [Voices](voices.md).
+
 ## Translations
 
 **More → Translations** shows every text beside its translation. When you change the original, the translation
 is marked **Outdated** until you change it or choose **Still correct**. Texts without a translation stay in
 the original language. Viewers get the language of their browser and can switch; add `?lang=de` to a link to
-choose for them. Recordings stay in the original language, with their words translated. A few small labels of
+choose for them. Recordings stay in the original language, with their words translated; [spoken text](voices.md)
+can be made in each language. A few small labels of
 the player, such as "Full screen", are in English only.
 
 ## Write with AI

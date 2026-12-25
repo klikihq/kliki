@@ -1,7 +1,13 @@
 'use client';
 
 import type { MessageKey } from '@kliki/i18n';
-import { keepLeadsDays, keepVisitsDays, webhookEvents, type PrivacyInput } from '@kliki/schema';
+import {
+  keepLeadsDays,
+  keepVisitsDays,
+  webhookEvents,
+  type PrivacyInput,
+  type WebhookEvent,
+} from '@kliki/schema';
 import { Alert, Button, Field, Input, Select } from '@kliki/ui';
 import { useActionState, useState } from 'react';
 import {
@@ -149,7 +155,7 @@ export function Webhooks({ workspaceId, hooks }: { workspaceId: string; hooks: H
                 defaultChecked={event === 'form.submitted'}
                 className="size-4"
               />
-              {t(`webhooks.eventNames.${event}` as MessageKey)}
+              {t(`webhooks.eventNames.${event}`)}
             </label>
           ))}
           {error('events') ? <p className="text-danger">{error('events')}</p> : null}
@@ -185,7 +191,7 @@ function WebhookItem({ hook }: { hook: Hook }) {
         <p className="font-medium break-all">{hook.url}</p>
         <p className="text-sm text-muted">
           {t(hook.enabled ? 'webhooks.on' : 'webhooks.off')} ·{' '}
-          {hook.events.map((e) => t(`webhooks.eventNames.${e}` as MessageKey)).join(', ')}
+          {hook.events.map((e) => t(`webhooks.eventNames.${e}`)).join(', ')}
         </p>
       </div>
       <div className="flex flex-wrap gap-2">
@@ -234,7 +240,7 @@ function WebhookItem({ hook }: { hook: Hook }) {
             {hook.deliveries.map((d) => (
               <li key={d.id} className="py-2">
                 <span className="font-medium">{t(`webhooks.status.${d.status}`)}</span> ·{' '}
-                {t(`webhooks.eventNames.${d.event}` as MessageKey)} ·{' '}
+                {t(`webhooks.eventNames.${d.event as WebhookEvent | 'test'}`)} ·{' '}
                 <LocalTime iso={d.createdAt} />
                 <span className="block text-muted">
                   {t('webhooks.tries', { n: d.attempts })}

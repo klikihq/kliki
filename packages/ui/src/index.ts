@@ -15,6 +15,7 @@ export {
   HistoryIcon,
   ImageIcon,
   KeyIcon,
+  SoundIcon,
   KeyboardIcon,
   LanguageIcon,
   MapIcon,

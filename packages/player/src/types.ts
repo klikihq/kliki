@@ -17,7 +17,19 @@ export type PlayerImage = {
   height: number;
 };
 
-export type PlayerVoice = { src: string; seconds: number; text: string };
+export type PlayerSound = {
+  src: string;
+  seconds: number;
+  /** When each sentence is said. */
+  cues?: { at: number; text: string }[];
+  /** Made by AI. Viewers are always told. */
+  ai?: boolean;
+};
+export type PlayerVoice = PlayerSound & {
+  text: string;
+  /** The same in other languages. */
+  langs?: Record<string, PlayerSound>;
+};
 
 /** A clip. The step's image is its last moment. */
 export type PlayerVideo = { src: string; seconds: number; sound: boolean; text: string };
@@ -124,6 +136,8 @@ export type PlayerLabels = {
   soundOff: string;
   captionsOn: string;
   captionsOff: string;
+  /** Shown wherever a voice was made by AI. */
+  aiVoice: string;
   /** Name of the words of a recording. */
   spoken: string;
   language: string;

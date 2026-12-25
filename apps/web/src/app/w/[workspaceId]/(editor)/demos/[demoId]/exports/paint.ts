@@ -286,6 +286,21 @@ export class Painter {
     } else this.bubble(step, stage, now.pointing ? spot : null);
   }
 
+  /** Says in the corner that the voice being heard was made by AI. */
+  note(text: string) {
+    const { ctx, unit } = this;
+    const [size, pad] = [13 * unit, 8 * unit];
+    this.font(size, 600);
+    const w = ctx.measureText(text).width + pad * 2;
+    const h = size + pad * 1.4;
+    const x = this.rtl ? this.width - w - pad : pad;
+    const y = this.height - h - pad;
+    this.round({ x, y, w, h }, h / 2, 'rgb(20 20 25 / 0.8)');
+    ctx.fillStyle = PAPER;
+    ctx.textAlign = 'center';
+    ctx.fillText(text, x + w / 2, y + pad * 0.7);
+  }
+
   end() {
     const { data, unit } = this;
     this.ground(PAPER);

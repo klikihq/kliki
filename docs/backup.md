@@ -22,6 +22,10 @@ Every night at 3, with `crontab -e` (old files aren't deleted for you):
 0 3 * * * $HOME/kliki/backup.sh
 ```
 
+**After restoring an older backup,** demos that lost a cloned voice since then have its sound again, and the voice is
+listed as if it had not been taken back. It can't speak, because the provider deleted it. Ask the person to take it back
+again under **My voice**.
+
 Not in the file:
 
 - in a copy of the source code: your `.env` file, if you made one. Copy it yourself. The sign-in secret is in

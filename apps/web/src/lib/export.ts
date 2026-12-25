@@ -25,6 +25,7 @@ import {
   pageAssetIds,
   videoAssetIds,
   voiceAssetIds,
+  voiceSounds,
   type DemoFile,
   type FileAudio,
   type FileImage,
@@ -32,6 +33,7 @@ import {
   type Target,
 } from '@kliki/schema';
 import { readAssetBytes, storeAudio, storeImportedImage, storeVideo } from './assets';
+import { silence } from './audio';
 import { audit } from './audit';
 import { createDemoFromContent, getDraft } from './demos';
 import { escapeHtml } from './html';
@@ -77,7 +79,7 @@ async function fileAudio(
   content: DemoContent,
 ): Promise<Record<string, FileAudio>> {
   const seconds = new Map(
-    content.steps.flatMap((s) => (s.voice ? [[s.voice.assetId, s.voice.seconds]] : [])),
+    content.steps.flatMap((s) => voiceSounds(s.voice).map((v) => [v.assetId, v.seconds] as const)),
   );
   const assets = await db.asset.findMany({
     where: { workspaceId, kind: 'audio', id: { in: voiceAssetIds(content) } },
@@ -87,7 +89,11 @@ async function fileAudio(
     out[asset.id] = {
       type: 'audio/wav',
       seconds: seconds.get(asset.id)!,
-      data: (await readAssetBytes(asset.key)).toString('base64'),
+      ai: !!asset.ai,
+      data: (asset.silencedAt
+        ? silence(seconds.get(asset.id)!)
+        : await readAssetBytes(asset.key)
+      ).toString('base64'),
     };
   return out;
 }
@@ -144,6 +150,7 @@ export function standaloneHtml(file: DemoFile, script = ''): string {
       ),
       files: {},
     },
+    new Set(Object.entries(file.audio).flatMap(([id, a]) => (a.ai ? [id] : []))),
   );
   if (hasPages) data.pageScript = { text: pageJs, hash: pageScriptHash };
   const csp = [
@@ -254,7 +261,9 @@ export async function importDemo(actorId: string, workspaceId: string, html: str
     if (recordings.has(id)) continue;
     const audio = file.audio[id];
     if (!audio) throw new DemoFileError('invalid');
-    const stored = await storeAudio(actorId, workspaceId, Buffer.from(audio.data, 'base64'));
+    const stored = await storeAudio(actorId, workspaceId, Buffer.from(audio.data, 'base64'), {
+      ai: audio.ai ? 'standard' : null,
+    });
     recordings.set(id, { assetId: stored.id, seconds: stored.seconds });
   }
   const clips = new Map<string, Omit<Awaited<ReturnType<typeof storeVideo>>, 'id'>>();
@@ -294,7 +303,18 @@ export async function importDemo(actorId: string, workspaceId: string, html: str
     steps: file.demo.steps.map((s) => ({
       ...s,
       assetId: s.assetId ? ids.get(s.assetId)! : null,
-      voice: s.voice ? { ...s.voice, ...recordings.get(s.voice.assetId)! } : null,
+      voice: s.voice
+        ? {
+            ...s.voice,
+            ...recordings.get(s.voice.assetId)!,
+            langs: Object.fromEntries(
+              Object.entries(s.voice.langs).map(([lang, sound]) => [
+                lang,
+                { ...sound, ...recordings.get(sound.assetId)! },
+              ]),
+            ),
+          }
+        : null,
       video: s.video
         ? {
             ...s.video,

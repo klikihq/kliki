@@ -217,6 +217,9 @@ importers:
       '@kliki/schema':
         specifier: workspace:*
         version: link:../../packages/schema
+      '@kliki/speech':
+        specifier: workspace:*
+        version: link:../../packages/speech
       '@kliki/storage':
         specifier: workspace:*
         version: link:../../packages/storage
@@ -515,6 +518,25 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.5)(happy-dom@21.0.4)(vite@8.4.5(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16))
+
+  packages/speech:
+    dependencies:
+      '@kliki/netguard':
+        specifier: workspace:*
+        version: link:../netguard
+      undici:
+        specifier: ^8.14.1
+        version: 8.14.1
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@kliki/sample-app':
+        specifier: workspace:*
+        version: link:../../apps/sample-app
       vitest:
         specifier: ^5.1.2
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.5)(happy-dom@21.0.4)(vite@8.4.5(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16))

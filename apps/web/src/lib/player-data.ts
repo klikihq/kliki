@@ -4,6 +4,7 @@ import type {
   PlayerImage,
   PlayerLabels,
   PlayerMode,
+  PlayerSound,
   PlayerTarget,
 } from '@kliki/player';
 import { pageHash } from '@kliki/player/bundle';
@@ -16,6 +17,7 @@ import {
   videoAssetIds,
   voiceAssetIds,
   type DemoContent,
+  type Sound,
   type Target,
 } from '@kliki/schema';
 import { signAssets, signMedia, type SignedImage } from './assets';
@@ -46,6 +48,7 @@ export function playerLabels(): PlayerLabels {
     soundOff: t('player.soundOff'),
     captionsOn: t('player.captionsOn'),
     captionsOff: t('player.captionsOff'),
+    aiVoice: t('player.aiVoice'),
     spoken: t('player.spoken'),
     language: t('player.language'),
     newTab: t('player.newTab'),
@@ -79,6 +82,15 @@ function toTarget(target: Target | null, mode: PlayerMode): PlayerTarget | null 
   return { to: 'url', here: true, url: `/${mode === 'embed' ? 'embed' : 'd'}/${target.demo}` };
 }
 
+function soundOf(sound: Sound, media: Map<string, string>, aiSounds: Set<string>): PlayerSound {
+  return {
+    src: media.get(sound.assetId) ?? '',
+    seconds: sound.seconds,
+    ...(sound.cues.length ? { cues: sound.cues } : {}),
+    ...(aiSounds.has(sound.assetId) ? { ai: true } : {}),
+  };
+}
+
 /**
  * Turns demo content into what the player shows, given resolved images.
  * Downloaded files have nowhere to send answers, so their forms are left out.
@@ -93,6 +105,8 @@ export function toPlayerData(
   /** Addresses of recordings and clips. */
   media: Map<string, string> = new Map(),
   saved: SignedPages = { pages: new Map(), files: {} },
+  /** Which of the recordings were made by AI. */
+  aiSounds: Set<string> = new Set(),
 ): PlayerData {
   const withForms = mode !== 'file';
   return {
@@ -124,9 +138,18 @@ export function toPlayerData(
           choices: step.choices.map((c) => ({ ...c, target: toTarget(c.target, mode) })),
           voice: step.voice
             ? {
-                src: media.get(step.voice.assetId) ?? '',
-                seconds: step.voice.seconds,
+                ...soundOf(step.voice, media, aiSounds),
                 text: step.voice.text,
+                ...(Object.keys(step.voice.langs).length
+                  ? {
+                      langs: Object.fromEntries(
+                        Object.entries(step.voice.langs).map(([lang, sound]) => [
+                          lang,
+                          soundOf(sound, media, aiSounds),
+                        ]),
+                      ),
+                    }
+                  : {}),
               }
             : null,
           ...(step.video && image
@@ -222,5 +245,6 @@ export async function signedPlayerData(
         ),
       },
     },
+    new Set(media.filter((a) => a.ai).map((a) => a.id)),
   );
 }

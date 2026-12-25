@@ -10,7 +10,7 @@ export async function resetDatabase() {
     );
   }
   await db.$executeRawUnsafe(
-    'TRUNCATE "ApiKey", "Assistant", "AssistantQuestion", "RecordingAction", "RecordingRun", "BrowserSession", "AiUsage", "AiSettings", "WebhookDelivery", "Webhook", "FormResponse", "ViewEvent", "ViewSession", "ShareLink", "AuditLog", "RecordingStep", "Recording", "RecordingGrant", "RecordingDevice", "AllowedDomain", "Theme", "StorageTombstone", "AssetVariant", "Asset", "CollabDocument", "DemoVersion", "Demo", "Invite", "Member", "Workspace", "Session", "Account", "Verification", "RateLimit", "User" CASCADE',
+    'TRUNCATE "SpeechSettings", "SpeechUse", "Voice", "VoiceDeletion", "VoiceChallenge", "ApiKey", "Assistant", "AssistantQuestion", "RecordingAction", "RecordingRun", "BrowserSession", "AiUsage", "AiSettings", "WebhookDelivery", "Webhook", "FormResponse", "ViewEvent", "ViewSession", "ShareLink", "AuditLog", "RecordingStep", "Recording", "RecordingGrant", "RecordingDevice", "AllowedDomain", "Theme", "StorageTombstone", "AssetVariant", "Asset", "CollabDocument", "DemoVersion", "Demo", "Invite", "Member", "Workspace", "Session", "Account", "Verification", "RateLimit", "User" CASCADE',
   );
 }
 

@@ -8,7 +8,9 @@ import { listEmbedDomains, themeFor } from '@/lib/theme';
 import { getPrivacy } from '@/lib/people';
 import { getAiSettings } from '@/lib/ai';
 import { listWebhooks } from '@/lib/webhooks';
+import { getSpeechSettings } from '@/lib/speech';
 import { AiForm } from './ai-form';
+import { SpeechForm } from './speech-form';
 import { DeleteWorkspaceForm, RenameForm } from './forms';
 import { PrivacyForm, Webhooks } from './analytics-forms';
 import { EmbedDomainsForm, LogoForm, ThemeForm } from './theme-forms';
@@ -80,6 +82,18 @@ export default async function SettingsPage(props: PageProps<'/w/[workspaceId]/se
           </h2>
           <p className="mt-1 text-muted">{t('ai.intro')}</p>
           <AiForm workspaceId={workspaceId} {...await getAiSettings(user.id, workspaceId)} />
+        </section>
+      ) : null}
+      {can(member.role, 'speech.manage') ? (
+        <section aria-labelledby="speech-title" id="speech" className="scroll-mt-8">
+          <h2 id="speech-title" className="text-xl font-semibold">
+            {t('speech.title')}
+          </h2>
+          <p className="mt-1 text-muted">{t('speech.intro')}</p>
+          <SpeechForm
+            workspaceId={workspaceId}
+            {...await getSpeechSettings(user.id, workspaceId)}
+          />
         </section>
       ) : null}
       {can(member.role, 'workspace.delete') ? (

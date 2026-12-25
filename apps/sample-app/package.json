@@ -8,7 +8,8 @@
   "exports": {
     ".": "./src/server.ts",
     "./fake-ai": "./src/fake-ai.ts",
-    "./prompts": "./src/prompts.ts"
+    "./prompts": "./src/prompts.ts",
+    "./fake-speech": "./src/fake-speech.ts"
   },
   "scripts": {
     "start": "node src/main.ts",

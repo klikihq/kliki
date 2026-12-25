@@ -1,4 +1,5 @@
 import type { PlayerStep } from '@kliki/player';
+import { AI_COMMENT } from '@/lib/ai-comment';
 import { FilmError, filmTools } from '../film';
 import { Painter } from './paint';
 import { writePdf, type PdfPage } from './pdf';
@@ -161,7 +162,11 @@ async function makeMp4(demo: Demo, { signal, onProgress }: MakeOptions): Promise
   output.addVideoTrack(pictures, { frameRate: FPS });
   const sounds = speaks ? new m.AudioBufferSource({ codec: 'aac', bitrate: 128_000 }) : null;
   if (sounds) output.addAudioTrack(sounds);
-  output.setMetadataTags({ title: demo.data.title });
+  const ai = steps.some((s) => s.voice?.ai);
+  output.setMetadataTags({
+    title: demo.data.title,
+    ...(ai ? { comment: AI_COMMENT } : {}),
+  });
   await output.start();
 
   // The last moment of the step before fades into the next one.
@@ -241,6 +246,7 @@ async function makeMp4(demo: Demo, { signal, onProgress }: MakeOptions): Promise
             pointing: !moving,
             beat: ((((time - length) % BEAT) + BEAT) % BEAT) / BEAT,
           });
+          if (step.voice?.ai) painter.note(demo.data.labels.aiVoice);
         },
         (part) => onProgress((i + part) / steps.length),
       );

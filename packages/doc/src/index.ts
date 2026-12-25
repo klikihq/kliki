@@ -42,6 +42,7 @@ import {
   type Translation,
   type Video,
   type Voice,
+  type VoiceInput,
   type DemoForm,
   type DemoSettings,
   type Hotspot,
@@ -49,6 +50,7 @@ import {
   type PageLink,
   type StepPage,
   type Step,
+  voiceSounds,
 } from '@kliki/schema';
 import * as Y from 'yjs';
 import { compareOrder, keysBetween } from './order';
@@ -177,7 +179,7 @@ function readStep(map: StepMap): DraftStep {
     form: (map.get('form') as DemoForm | null | undefined) ?? null,
     next: (map.get('next') as Target | null | undefined) ?? null,
     choices: (map.get('choices') as Choice[] | undefined) ?? [],
-    voice: (map.get('voice') as Voice | null | undefined) ?? null,
+    voice: readVoice(map.get('voice') as Voice | null | undefined),
     page: readPage(map),
     video: (map.get('video') as Video | null | undefined) ?? null,
   };
@@ -335,7 +337,7 @@ export function docAssetIds(doc: Y.Doc): string[] {
     const id = map.get('assetId');
     if (typeof id === 'string') ids.add(id);
     const voice = map.get('voice') as Voice | null | undefined;
-    if (voice) ids.add(voice.assetId);
+    for (const sound of voiceSounds(voice ?? null)) ids.add(sound.assetId);
     const video = map.get('video') as Video | null | undefined;
     if (video) ids.add(video.assetId);
     const page = readPage(map);
@@ -573,8 +575,19 @@ export function setChoices(doc: Y.Doc, stepId: string, choices: Choice[]): void 
   );
 }
 
-export function setVoice(doc: Y.Doc, stepId: string, voice: Voice | null): void {
-  doc.transact(() => stepsMap(doc).get(stepId)?.set('voice', voice));
+/** Voiceovers from before spoken text have only a file, a length and words. */
+const readVoice = (voice: VoiceInput | null | undefined): Voice | null =>
+  voice
+    ? {
+        ...voice,
+        cues: voice.cues ?? [],
+        from: voice.from ?? null,
+        langs: (voice.langs ?? {}) as Voice['langs'],
+      }
+    : null;
+
+export function setVoice(doc: Y.Doc, stepId: string, voice: VoiceInput | null): void {
+  doc.transact(() => stepsMap(doc).get(stepId)?.set('voice', readVoice(voice)));
 }
 
 /** The picture belongs to the clip, so both change together. */

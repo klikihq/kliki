@@ -52,7 +52,16 @@ function resolveRefs(data: PlayerData): PlayerData {
       image: s.image && resolve(s.image),
       ...(s.page ? { page: { ...s.page, data: file.pages![s.page.src.slice(4)]! } } : {}),
       video: s.video && { ...s.video, src: film(s.video.src) },
-      voice: s.voice && { ...s.voice, src: sound(s.voice.src) },
+      voice: s.voice && {
+        ...s.voice,
+        src: sound(s.voice.src),
+        langs: Object.fromEntries(
+          Object.entries(s.voice.langs ?? {}).map(([code, l]) => [
+            code,
+            { ...l, src: sound(l.src) },
+          ]),
+        ),
+      },
     })),
     files: Object.fromEntries(
       Object.entries(file.pageFiles ?? {}).map(([name, f]) => [

@@ -35,6 +35,8 @@ import { RuleError } from './rule-error';
 import { recordEvents, visitToken } from './visits';
 import { createWorkspace, WorkspaceError } from './workspaces';
 
+/** A recording: no times, no other languages. */
+const plain = { cues: [], from: null, langs: {} };
 const storage = setupTempStorage();
 beforeEach(resetDatabase);
 
@@ -157,7 +159,7 @@ describe('publishing', () => {
       publish([step('a', { next: { to: 'demo', demo: 'nosuchdemo12' } })]),
     ).rejects.toSatisfy(code('demo_target'));
     const audio = await createAudioAsset(owner.id, workspace.id, makeWav());
-    const voice = { assetId: audio.id, seconds: 1, text: '' };
+    const voice = { assetId: audio.id, seconds: 1, text: '', ...plain };
     await expect(publish([step('a', { voice })])).rejects.toSatisfy(code('voice_text'));
     await publish([step('a', { voice: { ...voice, text: 'Hello' } })]);
     // A loop is allowed.
@@ -196,7 +198,7 @@ describe('a demo with everything in it', () => {
         caption: 'Hi {{name}}',
       }),
       t.step('a', {
-        voice: { assetId: audio.id, seconds: 1, text: 'Look here' },
+        voice: { assetId: audio.id, seconds: 1, text: 'Look here', ...plain },
         buttonText: 'Onwards',
         form: {
           title: 'About you',
@@ -561,7 +563,7 @@ it('keeps recordings that a demo uses, and only those', async () => {
   const { owner, workspace, step, make } = await team();
   const used = await createAudioAsset(owner.id, workspace.id, makeWav());
   const unused = await createAudioAsset(owner.id, workspace.id, makeWav());
-  await make('T', [step('a', { voice: { assetId: used.id, seconds: 1, text: 'Hi' } })]);
+  await make('T', [step('a', { voice: { assetId: used.id, seconds: 1, text: 'Hi', ...plain } })]);
   const files = await db.asset.findMany({ where: { kind: 'audio' } });
   await runFileCleanup();
   await runFileCleanup(new Date(Date.now() + (UNUSED_GRACE_HOURS + 1) * 3_600_000));

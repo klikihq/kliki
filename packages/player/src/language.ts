@@ -38,7 +38,19 @@ export function localise(data: PlayerData, language: PlayerLanguage | undefined)
         caption: tr(`${key}.caption`, s.caption),
         buttonText: tr(`${key}.button`, s.buttonText),
         choices: s.choices?.map((c) => ({ ...c, text: tr(`${key}.c.${c.id}`, c.text) })),
-        voice: s.voice && { ...s.voice, text: tr(`${key}.voice`, s.voice.text) },
+        // Without audio in this language the original is played, with its words translated.
+        voice: s.voice && {
+          ...s.voice,
+          // Whether AI made it is told for the sound that is played.
+          ...((s.voice.langs?.[language.code] && {
+            cues: [],
+            ai: false,
+            ...s.voice.langs[language.code],
+          }) || {
+            cues: has(`${key}.voice`) ? undefined : s.voice.cues,
+          }),
+          text: tr(`${key}.voice`, s.voice.text),
+        },
         video: s.video && { ...s.video, text: tr(`${key}.video`, s.video.text) },
         form: form(key, s.form),
       };

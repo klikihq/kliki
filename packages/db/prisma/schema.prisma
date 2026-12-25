@@ -148,6 +148,8 @@ model Workspace {
 
   apiKeys   ApiKey[]
   assistant Assistant?
+  speech    SpeechSettings?
+  speechUse SpeechUse[]
   questions AssistantQuestion[]
 }
 
@@ -301,6 +303,12 @@ model Asset {
   bytes             Int
   createdById       String?
   redactedAt        DateTime?      @db.Timestamptz(3)
+  /// Speech made by AI: standard or cloned. Viewers are told, so this never comes from the browser.
+  ai                String?
+  /// The cloned voice that speaks in it. See Voice.
+  voiceId           String?
+  /// The person took their voice back: the file is deleted, and only the words are left.
+  silencedAt        DateTime?      @db.Timestamptz(3)
   /// Set by the clean-up job when nothing refers to the asset; deleted a day later.
   unreferencedSince DateTime?      @db.Timestamptz(3)
   createdAt         DateTime       @default(now()) @db.Timestamptz(3)
@@ -309,6 +317,7 @@ model Asset {
   pageFiles         PageFileUse[]
 
   @@index([workspaceId])
+  @@index([voiceId])
 }
 
 /// A picture, font or style file that saved web pages show. Kept once per
@@ -810,4 +819,114 @@ model AssistantQuestion {
   createdAt   DateTime  @default(now()) @db.Timestamptz(3)
 
   @@index([workspaceId, createdAt])
+}
+
+/// A workspace's provider for speech.
+model SpeechSettings {
+  workspaceId       String    @id
+  workspace         Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  /// elevenlabs, or openai for your own server that speaks its audio protocol.
+  provider          String
+  /// Only for provider openai.
+  baseUrl           String?
+  model             String
+  /// Encrypted. null for a server that needs no key.
+  key               String?
+  keyHint           String?
+  /// Where recordings become text, for provider openai. null: voices can't be made.
+  listenUrl         String?
+  listenModel       String?
+  /// US dollars per thousand characters.
+  price             Float
+  /// US dollars a month for the whole workspace.
+  monthlyLimit      Float
+  /// Characters a month. Also counts when speech is free.
+  monthlyCharacters Int
+  /// Members may make a voice of their own. Off unless an admin accepts the provider's terms.
+  cloning           Boolean   @default(false)
+  termsAcceptedById String?
+  termsAcceptedAt   DateTime? @db.Timestamptz(3)
+  /// How to say words: [{word, say}].
+  words             Json      @default("[]")
+  updatedAt         DateTime  @updatedAt @db.Timestamptz(3)
+}
+
+/// One text that was spoken. Holds no words.
+model SpeechUse {
+  id          String    @id @default(uuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  userId      String?
+  demoId      String?
+  /// null for a standard voice.
+  voiceId     String?
+  characters  Int
+  /// Millionths of a US dollar.
+  costMicros  BigInt
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+
+  @@index([workspaceId, createdAt])
+  @@index([voiceId])
+}
+
+/// A person's own voice. It belongs to them, not to the workspace. Without relations on purpose:
+/// deleting a workspace or a person must not make us forget a voice the provider still has.
+model Voice {
+  id              String    @id @default(uuid())
+  userId          String
+  workspaceId     String
+  name            String
+  /// Language of the sentences that were read.
+  lang            String
+  /// creating, ready or withdrawn.
+  status          String
+  providerVoiceId String?
+  /// Who may use it, besides the person: everyone who may edit demos, or these user ids.
+  everyone        Boolean   @default(false)
+  sharedWith      String[]  @default([])
+  /// What happens to its audio when the person leaves the workspace.
+  keepWhenLeaving Boolean   @default(false)
+  /// The consent that was given, word for word.
+  consent         String
+  consentedAt     DateTime  @db.Timestamptz(3)
+  withdrawnAt     DateTime? @db.Timestamptz(3)
+  /// When the provider confirmed that it is gone.
+  deletedAt       DateTime? @db.Timestamptz(3)
+  createdAt       DateTime  @default(now()) @db.Timestamptz(3)
+
+  @@index([workspaceId, status])
+  @@index([userId])
+}
+
+/// A voice the provider still has to delete. Retried until it says yes. Keeps its own copy of
+/// how to reach the provider, so it works after the settings or the workspace are gone.
+model VoiceDeletion {
+  voiceId         String   @id
+  workspaceId     String
+  provider        String
+  baseUrl         String?
+  /// Encrypted.
+  key             String?
+  providerVoiceId String?
+  attempts        Int      @default(0)
+  lastError       String?
+  nextTryAt       DateTime @default(now()) @db.Timestamptz(3)
+  createdAt       DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([nextTryAt])
+}
+
+/// A sentence that was shown to be read aloud. Used once.
+model VoiceChallenge {
+  id          String    @id @default(uuid())
+  userId      String
+  workspaceId String
+  lang        String
+  text        String
+  /// The words chosen at random.
+  words       String[]
+  usedAt      DateTime? @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+
+  @@index([createdAt])
 }

@@ -9,6 +9,8 @@ export default defineConfig({
     },
   },
   test: {
+    // These use a real database and make real pictures, next to all other packages.
+    testTimeout: 30_000,
     environment: 'node',
     setupFiles: ['./test/setup.ts'],
     // Integration tests share one database, so files run one at a time.

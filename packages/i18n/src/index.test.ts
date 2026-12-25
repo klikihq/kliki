@@ -17,3 +17,12 @@ describe('i18n', () => {
     expect(text).not.toContain('kliki');
   });
 });
+
+it('has no names with a dot, which could never be found', () => {
+  const walk = (tree: object): string[] =>
+    Object.entries(tree).flatMap(([name, value]) => [
+      name,
+      ...(typeof value === 'object' && value ? walk(value as object) : []),
+    ]);
+  expect(walk(englishMessages).filter((name) => name.includes('.'))).toEqual([]);
+});

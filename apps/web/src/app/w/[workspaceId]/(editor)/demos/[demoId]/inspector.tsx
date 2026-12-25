@@ -50,6 +50,8 @@ type Props = {
   workspaceId: string;
   demoId: string;
   linkable: LinkableDemo[];
+  /** Opens the voiceover of the whole demo. */
+  onSpeak: () => void;
   comments: Comments;
   doc: Y.Doc;
   step: DraftStep | null;
@@ -272,6 +274,7 @@ function StepPanel(props: Props & { step: DraftStep }) {
         workspaceId={props.workspaceId}
         demoId={props.demoId}
         step={step}
+        onSpeak={props.onSpeak}
       />
       <FormSection key={step.id} doc={doc} place={step.id} form={step.form ?? null} />
       <VariablesSection doc={doc} variables={props.demo.variables} />

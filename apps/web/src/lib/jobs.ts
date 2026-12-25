@@ -4,11 +4,13 @@ import { getEnv } from '@/env';
 import { runFileCleanup } from './cleanup';
 import { runRetention } from './people';
 import { cleanRuns } from './prompt-recording';
+import { tendVoices } from './voices';
 import { deliverDue } from './webhooks';
 
 const shared = globalThis as unknown as { __jobs?: Promise<PgBoss> };
 const CLEANUP = 'files-cleanup';
 const RETENTION = 'visits-retention';
+const VOICES = 'voices';
 const WEBHOOKS_EVERY_MS = 3000;
 
 /**
@@ -30,6 +32,11 @@ export function startJobs(): Promise<PgBoss> {
     await boss.schedule(RETENTION, '20 * * * *');
     await boss.work(RETENTION, async () => {
       await runRetention();
+    });
+    await boss.createQueue(VOICES);
+    await boss.schedule(VOICES, '* * * * *');
+    await boss.work(VOICES, async () => {
+      await tendVoices();
     });
     startWebhooks();
     return boss;

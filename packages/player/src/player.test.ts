@@ -24,6 +24,7 @@ const labels = {
   soundOff: 'Sound off',
   captionsOn: 'Show words',
   captionsOff: 'Hide words',
+  aiVoice: 'AI-generated voice',
   spoken: 'Spoken words',
   language: 'Language',
   newTab: '{text} (opens in a new tab)',

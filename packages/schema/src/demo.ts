@@ -14,7 +14,7 @@ import { DemoForm, FORM_LIMITS, formProblem, Variable, variablesIn } from './for
 import { StepPage } from './page';
 import { DemoLanguage, LanguageCode, TRANSLATION_LIMITS } from './translation';
 
-export const DEMO_FORMAT_VERSION = 5;
+export const DEMO_FORMAT_VERSION = 6;
 
 export const DEMO_LIMITS = {
   steps: 300,
@@ -65,16 +65,32 @@ export type Hotspot = z.infer<typeof Hotspot>;
 
 export const Link = z.string().trim().max(DEMO_LIMITS.url).refine(isAllowedLink, 'demo.badLink');
 
-/** A recording that explains a step. Its words are always there to read as well. */
-export const Voice = z.object({
+const Sound = z.object({
   assetId: AssetId,
   seconds: z
     .number()
     .positive()
     .max(DEMO_LIMITS.voiceSeconds + 1),
+  /** When each sentence is said, in seconds. Empty for a recording. */
+  cues: z
+    .array(
+      z.object({ at: z.number().min(0).max(1000), text: z.string().max(DEMO_LIMITS.voiceText) }),
+    )
+    .max(300)
+    .default([]),
+  /** For speech made from text: fingerprint of the words that are said. */
+  from: z.string().max(16).nullable().default(null),
+});
+export type Sound = z.infer<typeof Sound>;
+
+/** What explains a step aloud. Its words are always there to read as well. */
+export const Voice = Sound.extend({
   text: z.string().max(DEMO_LIMITS.voiceText, 'validation.tooLong'),
+  /** The same in other languages, by language code. Their words are in the translations. */
+  langs: z.record(LanguageCode, Sound).default({}),
 });
 export type Voice = z.infer<typeof Voice>;
+export type VoiceInput = z.input<typeof Voice>;
 
 /**
  * A clip that plays in a step. The step's picture is its last moment: it stands in for the
@@ -249,8 +265,12 @@ export const imageAssetIds = (content: Pick<DemoContent, 'steps'>): string[] =>
 export const pageAssetIds = (content: Pick<DemoContent, 'steps'>): string[] =>
   content.steps.flatMap((s) => (s.page ? [s.page.assetId] : []));
 
+/** The audio of a step in every language it has. */
+export const voiceSounds = (voice: Voice | null): Sound[] =>
+  voice ? [voice, ...Object.values(voice.langs ?? {})] : [];
+
 export const voiceAssetIds = (content: Pick<DemoContent, 'steps'>): string[] =>
-  content.steps.flatMap((s) => (s.voice ? [s.voice.assetId] : []));
+  content.steps.flatMap((s) => voiceSounds(s.voice).map((sound) => sound.assetId));
 
 export const videoAssetIds = (content: Pick<DemoContent, 'steps'>): string[] =>
   content.steps.flatMap((s) => (s.video ? [s.video.assetId] : []));

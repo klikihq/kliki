@@ -21,7 +21,8 @@ type Purpose =
   | 'webhook-secret'
   | 'ai-key'
   | 'browser-session'
-  | 'assistant';
+  | 'assistant'
+  | 'speech-key';
 
 const keys = new Map<string, Buffer>();
 

@@ -9,7 +9,7 @@
  * message.
  */
 import { z } from 'zod';
-import { AssetId, DEMO_FORMAT_VERSION, DemoContent } from './demo';
+import { AssetId, DEMO_FORMAT_VERSION, DemoContent, voiceSounds } from './demo';
 import { Theme } from './theme';
 
 export const DEMO_FILE_KIND = 'interactive-demo';
@@ -32,6 +32,8 @@ export const FileAudio = z.object({
   type: z.literal('audio/wav'),
   seconds: z.number().positive().max(1000),
   data: z.string().min(1),
+  /** Speech made by AI. The sound itself says so too. */
+  ai: z.boolean().default(false),
 });
 export type FileAudio = z.infer<typeof FileAudio>;
 
@@ -75,6 +77,8 @@ const migrations: Record<number, (file: Record<string, unknown>) => Record<strin
   3: (file) => ({ ...file, version: 4 }),
   // Version 5 added clips and the phone frame, with defaults.
   4: (file) => ({ ...file, version: 5 }),
+  // Version 6 added spoken text: captions with times and other languages, with defaults.
+  5: (file) => ({ ...file, version: 6 }),
 };
 
 /** Upgrades and validates parsed file data. */
@@ -100,7 +104,7 @@ export function readDemoFile(data: unknown): DemoFile {
   const missing = demo.steps.some(
     (s) =>
       (s.assetId && !images[s.assetId]) ||
-      (s.voice && !audio[s.voice.assetId]) ||
+      voiceSounds(s.voice).some((sound) => !audio[sound.assetId]) ||
       (s.page && !pages[s.page.assetId]) ||
       (s.video && !videos[s.video.assetId]),
   );

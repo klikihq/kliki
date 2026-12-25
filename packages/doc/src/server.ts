@@ -8,11 +8,12 @@ import { createHash, createHmac, hkdfSync, timingSafeEqual } from 'node:crypto';
  */
 export function hashContent(content: DemoContent): string {
   const text = JSON.stringify(content, (key, value: unknown) =>
-    (['form', 'next', 'voice', 'video', 'page', 'k'].includes(key) && value === null) ||
+    (['form', 'next', 'voice', 'video', 'page', 'k', 'from'].includes(key) && value === null) ||
     (key === 'heading' && value === '') ||
     (key === 'frame' && value === 'none') ||
     (key === 'language' && value === 'en') ||
-    (['variables', 'choices', 'translations'].includes(key) &&
+    (key === 'langs' && !Object.keys(value as object).length) ||
+    (['variables', 'choices', 'translations', 'cues'].includes(key) &&
       Array.isArray(value) &&
       !value.length)
       ? undefined

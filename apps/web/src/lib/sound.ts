@@ -1,6 +1,7 @@
 import { DEMO_LIMITS } from '@kliki/schema';
 import type { MessageKey } from '@kliki/i18n';
-import { apiErrorMessage } from '@/lib/api-errors';
+import { AI_COMMENT, aiComment } from './ai-comment';
+import { apiErrorMessage } from './api-errors';
 
 /**
  * Turns whatever the browser can play or record into 16-bit mono WAV. That
@@ -20,9 +21,12 @@ export class SoundError extends Error {
 export async function toWav(input: Blob): Promise<Blob> {
   if (input.size > MAX_INPUT) throw new SoundError('voice.tooLong');
   const context = new AudioContext();
+  const file = await input.arrayBuffer();
+  // Decoding drops the note that says so.
+  const ai = new TextDecoder('latin1').decode(file).includes(AI_COMMENT);
   let decoded: AudioBuffer;
   try {
-    decoded = await context.decodeAudioData(await input.arrayBuffer());
+    decoded = await context.decodeAudioData(file);
   } catch {
     throw new SoundError('voice.unreadable');
   } finally {
@@ -41,7 +45,8 @@ export async function toWav(input: Blob): Promise<Blob> {
   const tag = (at: number, text: string) =>
     [...text].forEach((c, i) => view.setUint8(at + i, c.charCodeAt(0)));
   tag(0, 'RIFF');
-  view.setUint32(4, 36 + samples.length * 2, true);
+  const note = ai ? aiComment() : new Uint8Array(0);
+  view.setUint32(4, 36 + samples.length * 2 + note.length, true);
   tag(8, 'WAVEfmt ');
   view.setUint32(16, 16, true);
   view.setUint16(20, 1, true);
@@ -53,7 +58,7 @@ export async function toWav(input: Blob): Promise<Blob> {
   tag(36, 'data');
   view.setUint32(40, samples.length * 2, true);
   samples.forEach((s, i) => view.setInt16(44 + i * 2, Math.max(-1, Math.min(1, s)) * 0x7fff, true));
-  return new Blob([view], { type: 'audio/wav' });
+  return new Blob([view, note], { type: 'audio/wav' });
 }
 
 export async function uploadSound(
@@ -80,12 +85,17 @@ export async function uploadSound(
   return body;
 }
 
-export async function soundLink(workspaceId: string, id: string): Promise<string | null> {
+/** null: it was deleted. undefined: couldn't be asked. */
+export async function soundLink(
+  workspaceId: string,
+  id: string,
+): Promise<string | null | undefined> {
   try {
     const response = await fetch(`/api/w/${workspaceId}/audio?id=${id}`);
+    if (!response.ok) return undefined;
     const body = (await response.json()) as { audio: { src: string } | null };
     return body.audio?.src ?? null;
   } catch {
-    return null;
+    return undefined;
   }
 }

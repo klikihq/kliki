@@ -3,6 +3,7 @@ import { db, type Prisma } from '@kliki/db';
 import { INVITE_DAYS, type Role } from '@kliki/schema';
 import { audit } from './audit';
 import { can, canChangeRole, canRemove, type Action } from './permissions';
+import { withdrawAll } from './voice-withdrawal';
 
 /**
  * Workspace rules. Every function takes the acting user's id and checks their
@@ -87,6 +88,8 @@ export async function deleteWorkspace(actorId: string, workspaceId: string, conf
         skipDuplicates: true,
       });
     }
+    // The provider still has to delete them after the workspace is gone.
+    await withdrawAll(tx, { workspaceId });
     await tx.workspace.delete({ where: { id: workspaceId } });
     await audit(tx, {
       action: 'workspace.delete',
@@ -175,6 +178,9 @@ export async function removeMember(actorId: string, workspaceId: string, memberI
     await tx.apiKey.deleteMany({ where: { workspaceId, userId: target.userId } });
     // Their saved sign-ins are no use to anyone else.
     await tx.browserSession.deleteMany({ where: { workspaceId, userId: target.userId } });
+    // Their voice goes with them, and voices shared with them are out of reach.
+    await withdrawAll(tx, { workspaceId, userId: target.userId });
+    await tx.$executeRaw`UPDATE "Voice" SET "sharedWith" = array_remove("sharedWith", ${target.userId}) WHERE "workspaceId" = ${workspaceId}`;
     await audit(tx, {
       action: leaving ? 'member.leave' : 'member.remove',
       actorId,

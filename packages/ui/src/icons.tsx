@@ -175,6 +175,11 @@ export const SparkIcon = (p: ComponentProps<'svg'>) => (
   </Icon>
 );
 
+export const SoundIcon = (p: ComponentProps<'svg'>) => (
+  <Icon {...p}>
+    <path d="M2.5 6.2h2.3L8 3.4v9.2L4.8 9.8H2.5zM10.5 6a3 3 0 0 1 0 4M12.3 4a5.6 5.6 0 0 1 0 8" />
+  </Icon>
+);
 export const KeyIcon = (p: ComponentProps<'svg'>) => (
   <Icon {...p}>
     <circle cx="5.5" cy="10.5" r="3" />

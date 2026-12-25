@@ -8,7 +8,7 @@ import { useT } from '@/components/i18n';
 import { Textarea } from '@/components/textarea';
 import { FilmDialog } from './film-dialog';
 import { Section } from './inspector';
-import { soundLink } from './sound';
+import { soundLink } from '@/lib/sound';
 import type { SignedImage } from './use-demo-doc';
 
 /** The clip of one step: watching, changing and removing it, and the words said in it. */

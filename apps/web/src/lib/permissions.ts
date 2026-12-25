@@ -16,6 +16,7 @@ export type Action =
   | 'ai.manage'
   | 'api.use'
   | 'assistant.manage'
+  | 'speech.manage'
   | 'theme.manage'
   | 'embed.manage'
   | 'members.manage'
@@ -40,6 +41,7 @@ const minimumRole: Record<Action, Role> = {
   // A key never does more than the person who made it may do.
   'api.use': 'editor',
   'assistant.manage': 'admin',
+  'speech.manage': 'admin',
   'theme.manage': 'admin',
   'embed.manage': 'admin',
   'members.manage': 'admin',

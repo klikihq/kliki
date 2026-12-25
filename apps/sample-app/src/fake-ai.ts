@@ -246,7 +246,9 @@ export async function startFakeAi(port = 0, host = '127.0.0.1') {
                       ? reply(text, body.model === 'obedient')
                       : name === 'answer_supported'
                         ? supported(text)
-                        : { ok: true };
+                        : name === 'voice_script'
+                          ? { poses: /\bPOSES\b/.test(text), asks: /\bASKS\b/.test(text) }
+                          : { ok: true };
       send(200, {
         id: 'x',
         object: 'chat.completion',

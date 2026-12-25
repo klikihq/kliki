@@ -37,6 +37,7 @@ import {
   RecordIcon,
   RedoIcon,
   SearchIcon,
+  SoundIcon,
   SparkIcon,
   TrashIcon,
   UndoIcon,
@@ -69,6 +70,7 @@ import { TranslateDialog } from './translate-dialog';
 import { useDemoDoc, useImages, type SignedImage } from './use-demo-doc';
 import { recordAgainAction } from '@/actions/recordings';
 import { useWebPage, type Spot } from './web-page';
+import { NarrationDialog } from './narration-dialog';
 import { WritingDialog, type AiInfo, type WritingTask } from './writing-dialog';
 import { VersionsDialog } from './versions-dialog';
 
@@ -95,6 +97,7 @@ export type EditorProps = {
   /** null = AI isn't set up. */
   ai: AiInfo | null;
   canManageAi: boolean;
+  canManageSpeech: boolean;
 };
 
 export type Notice = { tone: 'error' | 'success' | 'info'; key: MessageKey; vars?: Vars } | null;
@@ -151,6 +154,7 @@ export function Editor(props: EditorProps) {
     | 'translate'
     | 'replace'
     | 'writing'
+    | 'narration'
     | 'check'
     | null
   >(null);
@@ -594,6 +598,10 @@ export function Editor(props: EditorProps) {
                 <SparkIcon />
                 {t('writing.title')}
               </MenuItem>
+              <MenuItem onSelect={() => setDialog('narration')}>
+                <SoundIcon />
+                {t('narration.title')}
+              </MenuItem>
               <MenuItem onSelect={() => setDialog('check')}>
                 <CheckIcon />
                 {t('check.title')}
@@ -751,6 +759,7 @@ export function Editor(props: EditorProps) {
 
         <Inspector
           doc={doc}
+          onSpeak={() => setDialog('narration')}
           step={focusStep}
           isEnd={focus === 'end'}
           demo={demo}
@@ -844,6 +853,15 @@ export function Editor(props: EditorProps) {
         selected={selected}
         start={writing}
         onNotice={setNotice}
+      />
+      <NarrationDialog
+        open={dialog === 'narration'}
+        onOpenChange={(open) => setDialog(open ? 'narration' : null)}
+        doc={doc}
+        version={demo.version}
+        demoId={props.demoId}
+        workspaceId={props.workspaceId}
+        canManage={props.canManageSpeech}
       />
       <CheckDialog
         open={dialog === 'check'}

@@ -94,6 +94,7 @@ export default async function EditorPage(props: PageProps<'/w/[workspaceId]/demo
         }
       }
       canManageAi={can(member.role, 'ai.manage')}
+      canManageSpeech={can(member.role, 'speech.manage')}
       embedDomains={await listEmbedDomains(workspaceId)}
     />
   );

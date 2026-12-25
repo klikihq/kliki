@@ -56,6 +56,9 @@ your settings and data. To put it on the internet for others, or to run it from 
   [webhooks](docs/webhooks.md).
 - **Write with AI**: captions from the pictures, corrections, translations and chapters. You approve every change.
   Needs your own AI key.
+- **Voiceover from text** in every language of a demo, with captions that follow the voice. People can lend
+  [their own voice](docs/voices.md), only with their consent, and take it back at any time. Needs your own ElevenLabs
+  key or speech server.
 - **Answer visitors' questions** with [an assistant](docs/assistant.md) that uses only the demos and facts you choose.
 - **Automate** with a [REST API and an MCP server](docs/api.md) for AI assistants.
 - **Work together** in workspaces with roles and invites, several people on the same demo at once: you see each
@@ -63,9 +66,11 @@ your settings and data. To put it on the internet for others, or to run it from 
 
 ## Roadmap
 
-Not built yet, in this order. No dates are promised.
+Not built yet. No dates are promised.
 
-1. Voiceovers in your own voice, only with proven consent
+1. Folders, tags, search and a trash for demos
+2. Slack, Google Sheets, HubSpot and WhatsApp
+3. Version 1.0: speed, accessibility and security, checked throughout
 
 ## Documentation
 
@@ -78,6 +83,7 @@ Not built yet, in this order. No dates are promised.
 | [Record with AI](docs/prompt-recording.md)  |                                        |                                      |
 | [Results and privacy](docs/analytics.md)    | [Security](SECURITY.md)                | [Brand and renaming](docs/brand.md)  |
 | [Assistant for visitors](docs/assistant.md) |                                        |                                      |
+| [Voices](docs/voices.md)                    |                                        |                                      |
 | [Webhooks](docs/webhooks.md)                |                                        |                                      |
 
 ## Privacy

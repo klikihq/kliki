@@ -57,10 +57,10 @@ Files aren't moved when you switch. Choose before you start, or copy them yourse
 
 ## Network
 
-| Setting                 | Default | What it does                                                                                                                                                                                      |
-| ----------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `TRUST_PROXY`           | `false` | `true` reads the visitor's address from your reverse proxy. Only when the proxy is the only way in; see [self-hosting.md](self-hosting.md).                                                       |
-| `ALLOW_PRIVATE_NETWORK` | `false` | `true` lets webhooks, AI and "Record with AI" reach private addresses and plain `http`. **This removes a protection:** everyone who can set those up can then reach services inside your network. |
+| Setting                 | Default | What it does                                                                                                                                                                                              |
+| ----------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `TRUST_PROXY`           | `false` | `true` reads the visitor's address from your reverse proxy. Only when the proxy is the only way in; see [self-hosting.md](self-hosting.md).                                                               |
+| `ALLOW_PRIVATE_NETWORK` | `false` | `true` lets webhooks, AI, speech and "Record with AI" reach private addresses and plain `http`. **This removes a protection:** everyone who can set those up can then reach services inside your network. |
 
 ## Record with AI
 

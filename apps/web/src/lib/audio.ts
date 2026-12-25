@@ -1,5 +1,6 @@
 import 'server-only';
 import { DEMO_LIMITS } from '@kliki/schema';
+import { aiComment } from './ai-comment';
 
 /**
  * Voiceover files. The editor turns every recording and upload into 16-bit
@@ -20,10 +21,21 @@ export class AudioError extends Error {
   }
 }
 
-export function processAudio(input: Uint8Array): { bytes: Buffer; seconds: number } {
+/** Silence, as long as another recording. */
+export const silence = (seconds: number): Buffer => {
+  const length = Math.max(1, Math.round(seconds * 8000)) * 2;
+  return Buffer.concat([wavHeader(length, 8000), Buffer.alloc(length)]);
+};
+
+export function processAudio(
+  input: Uint8Array,
+  options: { ai?: boolean } = {},
+): { bytes: Buffer; seconds: number; ai: boolean } {
   const file = Buffer.from(input.buffer, input.byteOffset, input.byteLength);
   const tag = (at: number) => file.toString('latin1', at, at + 4);
   if (file.length < 44 || tag(0) !== 'RIFF' || tag(8) !== 'WAVE') throw new AudioError('not_audio');
+  // Only our own note counts, wherever it stands.
+  const ai = !!options.ai || file.includes(Buffer.from(aiComment()));
   let rate = 0;
   for (let at = 12; at + 8 <= file.length;) {
     const size = file.readUInt32LE(at + 4);
@@ -42,8 +54,12 @@ export function processAudio(input: Uint8Array): { bytes: Buffer; seconds: numbe
       const seconds = length / 2 / rate;
       if (seconds < 0.2) throw new AudioError('empty');
       if (seconds > DEMO_LIMITS.voiceSeconds + 0.5) throw new AudioError('too_long');
+      const note = ai ? aiComment() : Buffer.alloc(0);
+      const header = wavHeader(length, rate);
+      header.writeUInt32LE(36 + length + note.length, 4);
       return {
-        bytes: Buffer.concat([wavHeader(length, rate), file.subarray(start, start + length)]),
+        ai,
+        bytes: Buffer.concat([header, file.subarray(start, start + length), note]),
         seconds: Math.round(seconds * 100) / 100,
       };
     }

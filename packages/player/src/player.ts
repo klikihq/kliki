@@ -235,7 +235,8 @@ function play(
   actions.append(backText, nextButton);
   const formSlot = el('div', 'kp-form-slot');
   bubble.append(heading, caption, formSlot, choices, actions);
-  frame.append(stage, bubble, spoken);
+  const aiVoice = el('p', 'kp-ai', labels.aiVoice);
+  frame.append(stage, bubble, spoken, aiVoice);
 
   const bar = el('div', 'kp-bar');
   const backIcon = iconButton('back', labels.back);
@@ -374,8 +375,13 @@ function play(
     pressed(wordsButton, words, 'words', words ? labels.captionsOff : labels.captionsOn);
     const step = steps[index];
     const said = step?.voice?.text ?? (step?.video?.sound ? step.video.text : '');
-    spoken.textContent = text(said);
+    // While it speaks: the sentence that is being said. Otherwise all of it.
+    const cues = !audio.paused && !audio.ended && index === shown ? step?.voice?.cues : undefined;
+    const now = cues?.filter((c) => c.at <= audio.currentTime + 0.05).at(-1) ?? cues?.[0];
+    const line = now?.text ?? text(said);
+    if (spoken.textContent !== line) spoken.textContent = line;
     spoken.hidden = !words || !said;
+    aiVoice.hidden = !step?.voice?.ai;
   }
   /** Reads the current step aloud, if the viewer turned the sound on. */
   function speak() {
@@ -391,6 +397,8 @@ function play(
       schedule();
     });
   }
+  for (const event of ['timeupdate', 'playing', 'pause', 'ended'])
+    audio.addEventListener(event, () => showSound());
   audio.addEventListener('ended', () => schedule());
 
   // ---- Clips --------------------------------------------------------------------

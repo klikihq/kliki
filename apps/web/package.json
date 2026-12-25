@@ -25,6 +25,7 @@
     "@kliki/page": "workspace:*",
     "@kliki/player": "workspace:*",
     "@kliki/schema": "workspace:*",
+    "@kliki/speech": "workspace:*",
     "@kliki/storage": "workspace:*",
     "@kliki/ui": "workspace:*",
     "@mediabunny/aac-encoder": "1.66.8",

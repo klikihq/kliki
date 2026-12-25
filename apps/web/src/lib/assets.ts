@@ -103,24 +103,39 @@ async function storeOther(
   actorId: string,
   workspaceId: string,
   kind: 'audio' | 'video',
-  file: { bytes: Uint8Array; mime: string; ext: string; width: number; height: number },
+  file: {
+    bytes: Uint8Array;
+    mime: string;
+    ext: string;
+    width: number;
+    height: number;
+    ai?: string | null;
+    voiceId?: string | null;
+  },
+  /** Runs together with the entry in the database, and can still stop it. */
+  guard?: (tx: Prisma.TransactionClient) => Promise<void>,
 ) {
   const key = newKey(workspaceId, kind, file.ext);
   await getStorage().put(key, file.bytes, { contentType: file.mime });
   try {
-    const { id } = await db.asset.create({
-      data: {
-        workspaceId,
-        kind,
-        key,
-        mime: file.mime,
-        width: file.width,
-        height: file.height,
-        bytes: file.bytes.byteLength,
-        createdById: actorId,
-      },
+    return await db.$transaction(async (tx) => {
+      await guard?.(tx);
+      const { id } = await tx.asset.create({
+        data: {
+          workspaceId,
+          kind,
+          key,
+          mime: file.mime,
+          width: file.width,
+          height: file.height,
+          bytes: file.bytes.byteLength,
+          createdById: actorId,
+          ai: file.ai ?? null,
+          voiceId: file.voiceId ?? null,
+        },
+      });
+      return id;
     });
-    return id;
   } catch (error) {
     await getStorage()
       .delete(key)
@@ -149,18 +164,33 @@ export async function createVideoAsset(actorId: string, workspaceId: string, byt
   return { ...signed!, ...stored };
 }
 
-export type SignedAudio = { id: string; src: string };
+export type SignedAudio = { id: string; src: string; ai: boolean };
 
 /** Stores a voiceover. The caller has checked the actor may edit demos. */
-export async function storeAudio(actorId: string, workspaceId: string, input: Uint8Array) {
-  const { bytes, seconds } = processAudio(input);
-  const id = await storeOther(actorId, workspaceId, 'audio', {
-    bytes,
-    mime: 'audio/wav',
-    ext: 'wav',
-    width: 0,
-    height: 0,
-  });
+export async function storeAudio(
+  actorId: string,
+  workspaceId: string,
+  input: Uint8Array,
+  made: { ai: 'standard' | 'cloned' | null; voiceId?: string } = { ai: null },
+  guard?: (tx: Prisma.TransactionClient) => Promise<void>,
+) {
+  const { bytes, seconds, ai } = processAudio(input, { ai: !!made.ai });
+  const id = await storeOther(
+    actorId,
+    workspaceId,
+    'audio',
+    {
+      bytes,
+      mime: 'audio/wav',
+      ext: 'wav',
+      width: 0,
+      height: 0,
+      // A file that says so itself keeps its label, whoever uploads it.
+      ai: made.ai ?? (ai ? 'standard' : null),
+      voiceId: made.voiceId ?? null,
+    },
+    guard,
+  );
   return { id, seconds };
 }
 
@@ -180,12 +210,19 @@ export async function signMedia(
   const wanted = ids.filter((id) => /^[0-9a-f-]{36}$/i.test(id));
   if (!wanted.length) return [];
   const assets = await db.asset.findMany({
-    where: { workspaceId, kind: { in: ['audio', 'video'] }, id: { in: wanted } },
-    select: { id: true, key: true },
+    // Without a voice that was taken back: the words are shown instead.
+    where: {
+      workspaceId,
+      kind: { in: ['audio', 'video'] },
+      id: { in: wanted },
+      silencedAt: null,
+    },
+    select: { id: true, key: true, ai: true },
   });
   return Promise.all(
     assets.map(async (a) => ({
       id: a.id,
+      ai: !!a.ai,
       src: await getStorage().signedUrl(a.key, { expiresInSeconds }),
     })),
   );

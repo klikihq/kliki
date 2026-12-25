@@ -28,6 +28,7 @@ worker to run. "Record with AI" can add a browser container.
 | `packages/capture`             | What every recorder shares: naming elements, captions, hotspots, hiding private details          |
 | `packages/autopilot`           | Carries out a recording plan in a browser and decides what is safe. No database                  |
 | `packages/ai`                  | One way to ask any AI provider for an answer in a fixed shape                                    |
+| `packages/speech`              | One way to turn text into speech and back, and to make and delete voices, with any provider      |
 | `packages/netguard`            | Keeps outgoing requests away from private networks                                               |
 | `packages/storage`             | Files in a folder or in S3                                                                       |
 | `packages/db`                  | Prisma schema and migrations                                                                     |

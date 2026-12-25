@@ -51,7 +51,13 @@ export type AuditAction =
   | 'recorder.revoke'
   | 'api_key.create'
   | 'api_key.revoke'
-  | 'assistant.update';
+  | 'assistant.update'
+  | 'speech.update'
+  | 'speech.remove'
+  | 'voice.create'
+  | 'voice.share'
+  | 'voice.withdraw'
+  | 'voice.deleted';
 
 export type AuditEntry = {
   action: AuditAction;

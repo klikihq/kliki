@@ -2,13 +2,13 @@
 
 import { setVoice, type DraftStep, type Y } from '@kliki/doc';
 import type { MessageKey } from '@kliki/i18n';
-import { DEMO_LIMITS } from '@kliki/schema';
-import { Button, Field, RecordIcon, TrashIcon, UploadIcon } from '@kliki/ui';
+import { DEMO_LIMITS, fingerprint } from '@kliki/schema';
+import { Alert, Button, Field, RecordIcon, SoundIcon, TrashIcon, UploadIcon } from '@kliki/ui';
 import { useEffect, useRef, useState } from 'react';
 import { useT } from '@/components/i18n';
 import { Textarea } from '@/components/textarea';
+import { SoundError, soundLink, toWav, uploadSound } from '@/lib/sound';
 import { Section } from './inspector';
-import { SoundError, soundLink, toWav, uploadSound } from './sound';
 
 type Work = 'preparing' | 'uploading' | null;
 
@@ -18,11 +18,13 @@ export function VoiceSection({
   workspaceId,
   demoId,
   step,
+  onSpeak,
 }: {
   doc: Y.Doc;
   workspaceId: string;
   demoId: string;
   step: DraftStep;
+  onSpeak: () => void;
 }) {
   const t = useT();
   const { voice } = step;
@@ -32,7 +34,7 @@ export function VoiceSection({
   const [seconds, setSeconds] = useState<number | null>(null);
   const [work, setWork] = useState<Work>(null);
   const [error, setError] = useState<MessageKey | null>(null);
-  const [link, setLink] = useState<{ id: string; src: string } | null>(null);
+  const [link, setLink] = useState<{ id: string; src: string | null } | null>(null);
 
   // Leaving the step ends a recording and lets go of the microphone.
   useEffect(() => {
@@ -58,7 +60,7 @@ export function VoiceSection({
     if (!assetId || link?.id === assetId) return;
     let live = true;
     void soundLink(workspaceId, assetId).then((src) => {
-      if (live && src) setLink({ id: assetId, src });
+      if (live && src !== undefined) setLink({ id: assetId, src });
     });
     return () => {
       live = false;
@@ -77,6 +79,7 @@ export function VoiceSection({
         assetId: stored.id,
         seconds: stored.seconds,
         text: voice?.text ?? '',
+        langs: voice?.langs ?? {},
       });
     } catch (e) {
       setError(e instanceof SoundError ? e.key : 'common.errorGeneric');
@@ -114,14 +117,18 @@ export function VoiceSection({
     setSeconds(0);
   }
 
+  const sound = voice && link?.id === voice.assetId ? link : null;
+  const changed = !!voice?.from && voice.from !== fingerprint(voice.text.trim());
+
   return (
     <Section title={t('voice.title')}>
       {voice ? null : <p className="text-sm text-muted">{t('voice.intro')}</p>}
-      {voice && link?.id === voice.assetId && !recording ? (
+      {sound && !sound.src ? <Alert tone="info">{t('voice.audioRemoved')}</Alert> : null}
+      {sound?.src && !recording ? (
         <audio
           controls
           preload="metadata"
-          src={link.src}
+          src={sound.src}
           aria-label={t('voice.listen')}
           className="w-full"
         />
@@ -161,6 +168,10 @@ export function VoiceSection({
             <UploadIcon />
             {t('voice.upload')}
           </Button>
+          <Button size="sm" variant="secondary" disabled={!!work} onClick={onSpeak}>
+            <SoundIcon />
+            {t('voice.speak')}
+          </Button>
           {voice ? (
             <Button
               size="sm"
@@ -191,6 +202,7 @@ export function VoiceSection({
           )}
         </Field>
       ) : null}
+      {changed ? <p className="text-sm text-danger">{t('voice.changed')}</p> : null}
     </Section>
   );
 }
