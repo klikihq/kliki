@@ -6,7 +6,7 @@ because it can hide what you type.
 
 ## Install it
 
-The installers come with each [release](https://github.com/klikihq/kliki/releases) after 0.2.1:
+The installers come with each [release](https://github.com/klikihq/kliki/releases) since 0.3.0:
 
 | System                       | File                                       |
 | ---------------------------- | ------------------------------------------ |

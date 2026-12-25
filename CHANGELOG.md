@@ -3,11 +3,14 @@
 Versions follow [Semantic Versioning](https://semver.org). Until 1.0, a new middle number can bring changes
 you have to act on; they are marked **Action needed**.
 
-## Unreleased
+## 0.3.0 (2026-12-25)
 
 **Action needed when upgrading from source:** run `pnpm db:deploy`. The Docker image does this by itself.
 **Behind nginx**, pass WebSocket connections on, or changes from others only appear after a reload; the
 self-hosting guide has the lines.
+
+It also contains everything listed under 0.2.1 below, a security update. Coming from 0.1.0 or 0.2.0, update straight
+to this version.
 
 - **A new look everywhere.** A side menu, settings sorted by topic, and an editor with tabs for a step's text, flow, sound
   and notes. Everything works on a phone screen, down to 320 pixels wide. The recorders match. Load the browser recorder

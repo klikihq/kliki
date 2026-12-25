@@ -1,6 +1,6 @@
 {
   "name": "@kliki/player",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "private": true,
   "license": "MIT",
   "description": "Plays interactive demos. Plain TypeScript, no framework, under 40 KB gzipped.",

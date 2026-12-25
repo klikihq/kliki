@@ -600,7 +600,7 @@
     "install3": "Choose \"Load unpacked\" and pick the folder.",
     "install4": "Open the recorder from the toolbar, enter {url} as the server address and choose Connect.",
     "desktopTitle": "On your computer",
-    "desktopIntro": "The desktop recorder records any program on macOS and Windows, not only web pages. Its installers come with each release after 0.2.1.",
+    "desktopIntro": "The desktop recorder records any program on macOS and Windows, not only web pages. Its installers come with each release since 0.3.0.",
     "desktopDownload": "Desktop recorder downloads",
     "connectedTitle": "Connected recorders",
     "connected": "Connected",
