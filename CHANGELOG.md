@@ -3,6 +3,12 @@
 Versions follow [Semantic Versioning](https://semver.org). Until 1.0, a new middle number can bring changes
 you have to act on; they are marked **Action needed**.
 
+## Unreleased
+
+- **Coolify:** the self-hosting guide has a complete setup file, with "Record with AI".
+- **The image tag `latest`** follows the newest published release, for servers that should update with each deploy. The
+  installer still uses fixed versions.
+
 ## 0.3.0 (2026-12-25)
 
 **Action needed when upgrading from source:** run `pnpm db:deploy`. The Docker image does this by itself.

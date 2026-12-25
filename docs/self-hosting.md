@@ -145,21 +145,83 @@ See [upgrading.md](upgrading.md).
 
 ## Coolify
 
-**Not tested yet.** The setup file of a release needs no other files, so it should work in a "Docker Compose
-Empty" resource: paste <https://kliki.in/docker-compose.yml>, remove the `ports:` part of `web`, give `web`
-your domain with port 3000, and set:
+Kliki runs there as a "Docker Compose Empty" resource. The file below was tried with plain Docker, "Record with AI"
+included. On Coolify itself, "Record with AI" hasn't been tested yet.
+
+Paste this, give `web` your domain with port 3000, such as `https://demos.example.com:3000`, set the values below
+and deploy:
+
+```yaml
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: demos
+      POSTGRES_DB: demos
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+    volumes:
+      - db:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U demos -d demos']
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+  web:
+    image: ghcr.io/klikihq/kliki/web:${KLIKI_VERSION:-latest}
+    pull_policy: always
+    environment:
+      APP_URL: ${APP_URL:?}
+      AUTH_SECRET: ${AUTH_SECRET:?}
+      DATABASE_URL: postgresql://demos:${POSTGRES_PASSWORD:?}@db:5432/demos
+      SETUP_TOKEN: ${SETUP_TOKEN:?}
+      TRUST_PROXY: 'true'
+      BROWSER_SERVER_URL: ws://browser:3000/
+    volumes:
+      - files:/data
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  browser:
+    image: ghcr.io/klikihq/kliki/browser:${KLIKI_VERSION:-latest}
+    pull_policy: always
+    init: true
+    read_only: true
+    tmpfs: ['/tmp', '/home/pwuser']
+    shm_size: 1gb
+    mem_limit: 3g
+    pids_limit: 1000
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    restart: unless-stopped
+
+volumes:
+  db:
+  files:
+```
 
 | Setting             | Value                                                                          |
 | ------------------- | ------------------------------------------------------------------------------ |
-| `APP_URL`           | Your address, such as `https://demos.example.com`                              |
+| `APP_URL`           | Your address, such as `https://demos.example.com`, without the port            |
 | `AUTH_SECRET`       | `openssl rand -hex 32`                                                         |
 | `POSTGRES_PASSWORD` | Another `openssl rand -hex 32`. Only letters and digits.                       |
-| `TRUST_PROXY`       | `true`                                                                         |
 | `SETUP_TOKEN`       | A code of your choice, so nobody else creates the administrator before you do. |
+| `KLIKI_VERSION`     | Optional: a certain version, such as `0.3.0`, instead of the latest.           |
 
-"Record with AI" needs a profile and a closed-off network, which Coolify's documentation doesn't mention.
-`backup.sh` and `restore.sh` don't fit there. Back up the database, the `files` volume and the secrets with
-Coolify's own tools.
+- **Updates:** each deploy fetches the latest published version. An update can change the database, and only a backup
+  brings the old one back. So have Coolify back up the database regularly, and look in the changelog for
+  **Action needed** before you deploy. With `KLIKI_VERSION` set, you stay on that version.
+- **Backups:** `backup.sh` and `restore.sh` don't fit there. Back up the database, the `files` volume and the two
+  secrets with Coolify's own tools.
+- **The browser** is only for "Record with AI". It takes about 4 GB of disk and up to 3 GB of memory. Without it, leave out
+  `browser` and `BROWSER_SERVER_URL`.
+- **It is less closed off than usual.** Coolify puts all containers of a resource on one network, so the browser could
+  reach the internet and the database directly, though not its password. Web pages still go through the app's checked
+  proxy, but one that breaks out of the browser has one barrier less. Only record sites you trust. Don't give `browser` a
+  domain, and leave **Connect To Predefined Network** off: the browser server has no password.
 
 ## Without Docker
 

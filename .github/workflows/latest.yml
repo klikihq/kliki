@@ -1,0 +1,43 @@
+name: Latest images
+
+# Points the image tag "latest" at the newest published release, for people who want
+# to update without changing a version number, such as on Coolify. The images are the
+# release's own, unchanged. The installer doesn't use it: it names a fixed version.
+on:
+  release:
+    types: [released]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: latest-images
+
+jobs:
+  latest:
+    name: Point latest at the newest release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Move the tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Asked anew, not taken from the event: publishing an older version must not move people back.
+          # Drafts and prereleases never count.
+          tag="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)"
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Unexpected tag: $tag" >&2; exit 1; }
+          registry="ghcr.io/$(echo "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')"
+          digest() { docker buildx imagetools inspect "$1" --format '{{.Manifest.Digest}}'; }
+          echo "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          # Both must exist before either moves, because they have to fit together.
+          for name in web browser; do digest "$registry/$name:${tag#v}" > /dev/null; done
+          for name in web browser; do
+            docker buildx imagetools create --tag "$registry/$name:latest" "$registry/$name:${tag#v}"
+            [ "$(digest "$registry/$name:latest")" = "$(digest "$registry/$name:${tag#v}")" ]
+            echo "$name: latest is now ${tag#v}"
+          done
