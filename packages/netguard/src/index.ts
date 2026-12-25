@@ -7,7 +7,7 @@
  * between.
  */
 import { lookup as dnsLookup } from 'node:dns';
-import { request as httpRequest } from 'node:http';
+import { request as httpRequest, type IncomingHttpHeaders } from 'node:http';
 import { request as httpsRequest } from 'node:https';
 import { isIP, type LookupFunction } from 'node:net';
 import ipaddr from 'ipaddr.js';
@@ -87,8 +87,16 @@ export async function guardedRequest(
     timeoutMs?: number;
     method?: 'POST' | 'GET';
     resolver?: Resolver;
+    /** How much of the answer to read. */
+    maxLength?: number;
   },
-): Promise<{ status: number; text: string; location: string | null }> {
+): Promise<{
+  status: number;
+  text: string;
+  location: string | null;
+  headers: IncomingHttpHeaders;
+}> {
+  const max = options.maxLength ?? 500;
   const url = checkUrl(input, options.allowPrivate);
   const addresses = await resolvePublic(url.hostname, options.allowPrivate, options.resolver);
   // Connects to the addresses just checked, whatever the name says by now.
@@ -113,14 +121,15 @@ export async function guardedRequest(
           response.destroy();
           resolve({
             status: response.statusCode ?? 0,
-            text: text.slice(0, 500),
+            text: text.slice(0, max),
             location: response.headers.location ?? null,
+            headers: response.headers,
           });
         };
         response.setEncoding('utf8');
         response.on('data', (chunk: string) => {
           text += chunk;
-          if (text.length > 500) done();
+          if (text.length > max) done();
         });
         response.on('end', done);
         response.on('error', reject);

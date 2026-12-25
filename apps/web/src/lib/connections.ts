@@ -1,4 +1,4 @@
-import type { ConnectionKind, WhatsappConfig } from '@kliki/schema';
+import type { ConnectionKind, WhatsappConfig, ZanooInput } from '@kliki/schema';
 import { getT } from './i18n';
 
 /**
@@ -30,7 +30,7 @@ export type ToolRequest = {
   body: string;
   timeoutMs?: number;
 };
-type Tool = Exclude<ConnectionKind, 'webhook'>;
+type Tool = Exclude<ConnectionKind, 'webhook' | 'zanoo'>;
 
 export const HUBSPOT = 'https://api.hubapi.com';
 const HUBSPOT_CONTACTS = `${HUBSPOT}/crm/objects/2026-09/contacts`;
@@ -51,6 +51,66 @@ const oneLine = (text: string) => text.replace(/\s+/g, ' ').trim();
 /** True if the tool can use this message. HubSpot can't without an email. */
 export const wants = (kind: string, data: unknown) =>
   kind !== 'hubspot' || !!person(data as Message['data']).email;
+
+/** Who and where, for the two gaps in a WhatsApp template. It refuses line breaks in them. */
+function whoAndWhere({ type, data }: Message): [string, string] {
+  const t = getT();
+  const { name, email } = person(data);
+  const test = type === 'test';
+  const who =
+    [name, email].filter(Boolean).join(', ') ||
+    t(test ? 'connections.message.testPerson' : 'connections.message.someone');
+  const where =
+    data.demo?.title ||
+    t(test ? 'connections.message.testPerson' : 'connections.message.assistant');
+  return [cut(oneLine(who), 200), cut(oneLine(where), 200)];
+}
+
+/** The alert Zanoo sends. The same message sent twice, after a failed try, goes out once. */
+export const zanooAlert = (alert: NonNullable<ZanooInput['alert']>, id: string, m: Message) => ({
+  template_name: alert.template,
+  language: alert.language,
+  to: alert.to,
+  phone_number_id: alert.from,
+  body_values: whoAndWhere(m),
+  idempotency_key: id,
+});
+
+/** Zanoo refuses a whole lead for an address it finds odd. */
+const PLAIN_EMAIL =
+  /^[A-Za-z0-9_+-]+(\.[A-Za-z0-9_+-]+)*@([A-Za-z0-9][A-Za-z0-9-]*\.)+[A-Za-z]{2,}$/;
+
+/** The lead for Zanoo, or null if nothing says who it is. */
+export function zanooLead(message: Message): Record<string, unknown> | null {
+  const t = getT();
+  const { data } = message;
+  const { email, phone, company } = contact(data);
+  const { name } = person(data);
+  const digits = phone?.replace(/[\s().-]/g, '').replace(/^00/, '+');
+  const called = oneLine(name ?? '') || email || phone;
+  if (!called) return null;
+  const note = [
+    t('zanoo.note', { demo: data.demo?.title ?? t('connections.message.assistant') }),
+    data.demo?.url,
+    data.visit?.link ? t('connections.message.through', { link: data.visit.link.name }) : null,
+    email ? `${t('connections.columns.email')}: ${email}` : null,
+    ...(data.response?.answers ?? []).map(
+      (a) => `${oneLine(a.label)}: ${cut(shown(a.value), 500)}`,
+    ),
+    ...(data.questions?.length
+      ? [t('connections.message.asked'), ...data.questions.map((q) => cut(oneLine(q), 500))]
+      : []),
+  ].filter(Boolean);
+  return {
+    name: cut(called, 120),
+    channel: 'whatsapp',
+    source: 'WEBFORM',
+    note: cut(note.join('\n'), 2000),
+    ...(email && email.length <= 200 && PLAIN_EMAIL.test(email) ? { email } : {}),
+    ...(digits && /^\+[1-9]\d{6,14}$/.test(digits) ? { phone: digits } : {}),
+    ...(company ? { company: cut(company, 120) } : {}),
+  };
+}
 
 /** Slack reads these three as its own marks: links, and calling out a whole channel. */
 const slackText = (text: string) =>
@@ -171,16 +231,7 @@ export function requestFor(
         body: JSON.stringify({ properties: contact(data) }),
       };
     case 'whatsapp': {
-      const t = getT();
       const { phoneId, to, template, language } = hook.config as WhatsappConfig;
-      const { name, email } = person(data);
-      const test = message.type === 'test';
-      const who =
-        [name, email].filter(Boolean).join(', ') ||
-        t(test ? 'connections.message.testPerson' : 'connections.message.someone');
-      const where =
-        data.demo?.title ||
-        t(test ? 'connections.message.testPerson' : 'connections.message.assistant');
       return {
         url: `${WHATSAPP}/${WHATSAPP_VERSION}/${phoneId}/messages`,
         method: 'POST',
@@ -196,11 +247,7 @@ export function requestFor(
             components: [
               {
                 type: 'body',
-                // WhatsApp refuses line breaks in here.
-                parameters: [who, where].map((text) => ({
-                  type: 'text',
-                  text: cut(oneLine(text), 200),
-                })),
+                parameters: whoAndWhere(message).map((text) => ({ type: 'text', text })),
               },
             ],
           },

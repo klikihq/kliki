@@ -10,14 +10,15 @@ Appearance, embedding, viewer privacy, webhooks and AI are set inside the app, p
 
 ## Address and accounts
 
-| Setting                                    | Default                 | What it does                                                                                                             |
-| ------------------------------------------ | ----------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `APP_URL`                                  | `http://localhost:3000` | The address people type, without a slash at the end. Links, cookies and sign-in checks use it, so it must match exactly. |
-| `PORT`, or `KLIKI_PORT` with `install.sh`  | `3000`                  | Port on this computer.                                                                                                   |
-| `HOSTNAME`                                 | `127.0.0.1`             | Without Docker: which network address to listen on.                                                                      |
-| `SETUP_TOKEN`                              | empty                   | If set, creating the administrator asks for this code. Use it when others can reach the server before you set it up.     |
-| `ALLOW_REGISTRATION`                       | `false`                 | `true` lets anyone who can reach the server create an account.                                                           |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | empty                   | Adds "Continue with Google". Redirect address: `<APP_URL>/api/auth/callback/google`. New people still need an invite.    |
+| Setting                                    | Default                 | What it does                                                                                                                                                                       |
+| ------------------------------------------ | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `APP_URL`                                  | `http://localhost:3000` | The address people type, without a slash at the end. Links, cookies and sign-in checks use it, so it must match exactly.                                                           |
+| `PORT`, or `KLIKI_PORT` with `install.sh`  | `3000`                  | Port on this computer.                                                                                                                                                             |
+| `HOSTNAME`                                 | `127.0.0.1`             | Without Docker: which network address to listen on.                                                                                                                                |
+| `SETUP_TOKEN`                              | empty                   | If set, creating the administrator asks for this code. Use it when others can reach the server before you set it up.                                                               |
+| `ALLOW_REGISTRATION`                       | `false`                 | `true` lets anyone who can reach the server create an account.                                                                                                                     |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | empty                   | Adds "Continue with Google". Redirect address: `<APP_URL>/api/auth/callback/google`. New people still need an invite.                                                              |
+| `ZANOO_CLIENT_ID`, `ZANOO_CLIENT_SECRET`   | empty                   | Only to connect [Zanoo](webhooks.md#whatsapp-with-zanoo) from a server without an `https` address. Zanoo gives them out. Redirect address: `<APP_URL>/api/connect/zanoo/callback`. |
 
 ## Secrets and database
 

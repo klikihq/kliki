@@ -87,7 +87,7 @@ describe('guardedRequest', () => {
       return [{ address: '127.0.0.1', family: 4 }];
     };
     const open = { allowPrivate: true, resolver };
-    expect(await post(`http://hook.example:${port}/hook`, open)).toEqual({
+    expect(await post(`http://hook.example:${port}/hook`, open)).toMatchObject({
       status: 200,
       text: 'ok',
       location: null,

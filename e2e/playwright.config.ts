@@ -42,6 +42,8 @@ function server(port: number, more: Record<string, string>) {
       SMTP_FROM: 'demos@example.com',
       GOOGLE_CLIENT_ID: '',
       GOOGLE_CLIENT_SECRET: '',
+      ZANOO_CLIENT_ID: '',
+      ZANOO_CLIENT_SECRET: '',
       ...more,
     },
   };
@@ -94,6 +96,9 @@ export default defineConfig({
             ALLOW_PRIVATE_NETWORK: 'true',
             BACKGROUND_JOBS: 'off',
             BROWSER_SERVER_URL: '',
+            // Zanoo's part is played by a stand-in; see zanoo.spec.ts.
+            ZANOO_CLIENT_ID: 'kliki-test',
+            NODE_OPTIONS: `--require ${join(root, 'e2e/reach-zanoo-stand-in.cjs')}`,
             BROWSER_SANDBOX: process.env.BROWSER_SANDBOX ?? 'off',
           }),
         },

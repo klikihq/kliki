@@ -111,7 +111,7 @@ test('other tools are connected without showing their secrets again', async ({ b
 
   await section.getByLabel('Tool').selectOption('HubSpot');
   await expect(section.getByLabel('A demo is opened')).toHaveCount(0);
-  await section.getByLabel('Tool').selectOption('WhatsApp');
+  await section.getByLabel('Tool').selectOption('WhatsApp directly with Meta');
   await section.getByLabel('Access token').fill('token');
   await section.getByLabel('Phone number ID').fill('12345');
   await section.getByLabel('Send to').fill('650 555 1234');

@@ -104,9 +104,16 @@ export const WebhookInput = z.object({
 });
 
 /** Tools that get messages in their own form. `webhook` is any other tool. */
-export const connectionKinds = ['webhook', 'slack', 'sheets', 'hubspot', 'whatsapp'] as const;
+export const connectionKinds = [
+  'webhook',
+  'slack',
+  'sheets',
+  'hubspot',
+  'zanoo',
+  'whatsapp',
+] as const;
 export type ConnectionKind = (typeof connectionKinds)[number];
-/** HubSpot keeps people, so it only gets what says who someone is. */
+/** HubSpot and Zanoo keep people, so they only get what says who someone is. */
 export const personEvents: readonly WebhookEvent[] = ['form.submitted', 'assistant.contact'];
 
 const events = WebhookInput.shape.events;
@@ -133,6 +140,11 @@ const address = (host: RegExp, path: RegExp, message: string) =>
         !url.password
       );
     }, message);
+
+const PhoneNumber = z
+  .string()
+  .transform((v) => v.replace(/[\s().-]/g, ''))
+  .pipe(z.string().regex(/^\+[1-9]\d{6,14}$/, 'connections.badNumber'));
 
 export const ConnectionInput = z.discriminatedUnion('kind', [
   z.object({
@@ -162,10 +174,7 @@ export const ConnectionInput = z.discriminatedUnion('kind', [
       .string()
       .trim()
       .regex(/^\d{5,30}$/, 'connections.badPhoneId'),
-    to: z
-      .string()
-      .transform((v) => v.replace(/[\s().-]/g, ''))
-      .pipe(z.string().regex(/^\+[1-9]\d{6,14}$/, 'connections.badNumber')),
+    to: PhoneNumber,
     template: z
       .string()
       .trim()
@@ -181,6 +190,23 @@ export type WhatsappConfig = Omit<
   Extract<ConnectionInput, { kind: 'whatsapp' }>,
   'kind' | 'events' | 'token'
 >;
+
+/** What to do in Zanoo with each message. Zanoo is connected by signing in there first. */
+export const ZanooInput = z
+  .object({
+    leads: z.boolean(),
+    alert: z
+      .object({
+        to: PhoneNumber,
+        /** Which of the workspace's WhatsApp numbers sends. */
+        from: z.string().regex(/^\d{5,25}$/, 'zanoo.pickNumber'),
+        template: z.string().regex(/^[a-z0-9_]{1,512}$/, 'zanoo.pickTemplate'),
+        language: z.string().regex(/^[a-z]{2,3}(_[A-Z]{2})?$/, 'zanoo.pickTemplate'),
+      })
+      .nullable(),
+  })
+  .refine((v) => v.leads || v.alert, { path: ['leads'], error: 'zanoo.pickOne' });
+export type ZanooInput = z.infer<typeof ZanooInput>;
 
 /** An address, or everyone at a domain written as @example.com. */
 export const AllowedEmail = z

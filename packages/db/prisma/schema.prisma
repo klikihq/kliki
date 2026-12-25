@@ -589,11 +589,11 @@ model Webhook {
   workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   url         String
   events      String[]
-  /// webhook, slack, sheets, hubspot or whatsapp. See lib/connections.ts.
+  /// webhook, slack, sheets, hubspot, zanoo or whatsapp. See lib/connections.ts.
   kind        String    @default("webhook")
   /// What the tool needs besides its secret, such as the WhatsApp template.
   config      Json      @default("{}")
-  /// Signing secret, token or secret address, encrypted with a key derived from AUTH_SECRET.
+  /// Signing secret, token, secret address or (Zanoo) the keys from signing in, encrypted with a key derived from AUTH_SECRET.
   secret      String
   enabled     Boolean   @default(true)
   createdAt   DateTime  @default(now()) @db.Timestamptz(3)

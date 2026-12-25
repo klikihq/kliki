@@ -1,3 +1,4 @@
+import { Alert } from '@kliki/ui';
 import type { Metadata } from 'next';
 import { NoAccess } from '@/components/no-access';
 import { getT } from '@/lib/i18n';
@@ -9,6 +10,7 @@ import { getPrivacy } from '@/lib/people';
 import { getAiSettings } from '@/lib/ai';
 import { listWebhooks } from '@/lib/webhooks';
 import { getSpeechSettings } from '@/lib/speech';
+import { zanooResults } from '@/lib/zanoo-connection';
 import { AiForm } from './ai-form';
 import { SpeechForm } from './speech-form';
 import { DeleteWorkspaceForm, RenameForm } from './forms';
@@ -27,7 +29,10 @@ export default async function SettingsPage(props: PageProps<'/w/[workspaceId]/se
   const [logo] = logoAssetId
     ? await signAssets(workspaceId, [logoAssetId], PUBLIC_LINK_SECONDS)
     : [];
+  const { zanoo } = await props.searchParams;
+  const zanooResult = zanooResults.find((r) => r === zanoo);
   const domains = await listEmbedDomains(workspaceId);
+  const hooks = can(member.role, 'webhooks.manage') ? await listWebhooks(user.id, workspaceId) : [];
 
   return (
     <div className="flex flex-col gap-12">
@@ -72,7 +77,12 @@ export default async function SettingsPage(props: PageProps<'/w/[workspaceId]/se
             {t('webhooks.title')}
           </h2>
           <p className="mt-1 text-muted">{t('webhooks.intro')}</p>
-          <Webhooks workspaceId={workspaceId} hooks={await listWebhooks(user.id, workspaceId)} />
+          {zanooResult && (zanooResult !== 'connected' || hooks.some((h) => h.kind === 'zanoo')) ? (
+            <Alert tone={zanooResult === 'connected' ? 'success' : 'error'} className="mt-4">
+              {t(`zanoo.${zanooResult}`)}
+            </Alert>
+          ) : null}
+          <Webhooks workspaceId={workspaceId} hooks={hooks} />
         </section>
       ) : null}
       {can(member.role, 'ai.manage') ? (

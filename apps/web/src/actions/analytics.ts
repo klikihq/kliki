@@ -6,9 +6,11 @@ import {
   ShareLinkInput,
   ConnectionInput,
   WebhookInput,
+  ZanooInput,
   type WebhookEvent,
 } from '@kliki/schema';
 import { refresh } from 'next/cache';
+import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { text, toActionError, type ActionState } from '@/lib/action-state';
 import { createShareLink, deleteShareLink, listShareLinks } from '@/lib/links';
@@ -21,6 +23,15 @@ import {
   setWebhookEnabled,
   testWebhook,
 } from '@/lib/webhooks';
+import {
+  saveZanoo,
+  startZanoo,
+  ZANOO_COOKIE,
+  ZANOO_MINUTES,
+  zanooOptions,
+  type ZanooOptions,
+} from '@/lib/zanoo-connection';
+import { getEnv } from '@/env';
 import type { Result } from './demos';
 
 /** Runs a change and reports a broken rule as a message. */
@@ -148,5 +159,48 @@ export async function testWebhookAction(id: string): Promise<ActionState> {
   return change(async (userId) => {
     const result = await testWebhook(userId, id);
     return result.ok ? { ok: true, success: 'webhooks.testOk' } : { error: 'webhooks.testFailed' };
+  });
+}
+
+/** Goes to Zanoo's own page to sign in. The browser comes back to /api/connect/zanoo/callback. */
+export async function connectZanooAction(
+  workspaceId: string,
+  webhookId: string | null,
+): Promise<ActionState> {
+  const user = await requireUser();
+  let started: Awaited<ReturnType<typeof startZanoo>>;
+  try {
+    started = await startZanoo(user.id, workspaceId, webhookId);
+  } catch (error) {
+    return toActionError(error);
+  }
+  (await cookies()).set(ZANOO_COOKIE, started.cookie, {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: getEnv().APP_URL.startsWith('https://'),
+    path: '/api/connect/zanoo',
+    maxAge: ZANOO_MINUTES * 60,
+  });
+  redirect(started.url);
+}
+
+export async function zanooOptionsAction(id: string): Promise<Result<ZanooOptions>> {
+  const user = await requireUser();
+  try {
+    return { ok: true, value: await zanooOptions(user.id, id) };
+  } catch (error) {
+    return { ok: false, error: toActionError(error).error ?? 'common.errorGeneric' };
+  }
+}
+
+export async function saveZanooAction(id: string, input: ZanooInput): Promise<ActionState> {
+  const parsed = ZanooInput.safeParse(input);
+  if (!parsed.success)
+    return {
+      fields: Object.fromEntries(parsed.error.issues.map((i) => [i.path.join('.'), i.message])),
+    };
+  return change(async (userId) => {
+    await saveZanoo(userId, id, parsed.data);
+    return { ok: true, success: 'zanoo.saved' };
   });
 }

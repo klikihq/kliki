@@ -12,6 +12,7 @@ self-hosting guide has the lines.
 - **Folders, tags, search, an archive and a trash** for demos. What you delete can be restored for 30 days. Deleting through
   the API also moves to the trash now.
 - **Slack, Google Sheets, HubSpot and WhatsApp** get messages about leads in their own form, besides webhooks.
+  For WhatsApp we recommend Zanoo: you sign in there, and people who send a form become leads. Meta directly works too.
   `docs/webhooks.md` says how to connect each. Not yet tested with real accounts.
 - **Voiceover from text.** Speaks one step or the whole demo, in every language it has, with captions that follow the
   voice. You choose the speed and how names are said. Needs your own ElevenLabs key or speech server.

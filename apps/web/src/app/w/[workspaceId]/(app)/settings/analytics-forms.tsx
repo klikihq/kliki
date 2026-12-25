@@ -32,6 +32,7 @@ import { useT } from '@/components/i18n';
 import { sheetScript } from '@/lib/sheet-script';
 import type { ActionState } from '@/lib/action-state';
 import type { listWebhooks } from '@/lib/webhooks';
+import { ConnectZanoo, ZanooSetup } from './zanoo-form';
 
 export function PrivacyForm({
   workspaceId,
@@ -113,7 +114,7 @@ export function Webhooks({ workspaceId, hooks }: { workspaceId: string; hooks: H
         <ul className="flex flex-col gap-4">
           {hooks.map((hook) => (
             <li key={hook.id} className="rounded-xl border border-line p-4">
-              <WebhookItem hook={hook} />
+              <WebhookItem hook={hook} workspaceId={workspaceId} />
             </li>
           ))}
         </ul>
@@ -146,7 +147,9 @@ export function Webhooks({ workspaceId, hooks }: { workspaceId: string; hooks: H
             >
               {connectionKinds.map((k) => (
                 <option key={k} value={k}>
-                  {t(`connections.kinds.${k}`)}
+                  {k === 'zanoo'
+                    ? t('connections.recommended', { tool: t(`connections.kinds.${k}`) })
+                    : t(`connections.kinds.${k}`)}
                 </option>
               ))}
             </Select>
@@ -205,6 +208,8 @@ function AddConnection({
     </Field>
   );
   const url = { type: 'url', placeholder: 'https://' };
+  // Nothing to fill in: signing in at Zanoo adds the connection.
+  if (kind === 'zanoo') return <ConnectZanoo workspaceId={workspaceId} />;
   return (
     <form action={action} className="flex flex-col gap-4">
       <input type="hidden" name="workspaceId" value={workspaceId} />
@@ -281,7 +286,7 @@ const newKey = () =>
     .replaceAll('+', '-')
     .replaceAll('/', '_');
 
-function WebhookItem({ hook }: { hook: Hook }) {
+function WebhookItem({ hook, workspaceId }: { hook: Hook; workspaceId: string }) {
   const t = useT();
   const [state, setState] = useState<ActionState>({});
   const [busy, setBusy] = useState(false);
@@ -346,6 +351,12 @@ function WebhookItem({ hook }: { hook: Hook }) {
           </Button>
         )}
       </div>
+      {hook.zanoo ? (
+        <>
+          <ZanooSetup id={hook.id} saved={hook.zanoo} />
+          <ConnectZanoo workspaceId={workspaceId} webhookId={hook.id} />
+        </>
+      ) : null}
       {state.error ? <Alert tone="error">{t(state.error)}</Alert> : null}
       {state.success ? <Alert tone="success">{t(state.success)}</Alert> : null}
       <details open={!!state.error || undefined}>

@@ -25,6 +25,8 @@ const EnvSchema = z
     SETUP_TOKEN: optional,
     GOOGLE_CLIENT_ID: optional,
     GOOGLE_CLIENT_SECRET: optional,
+    ZANOO_CLIENT_ID: optional,
+    ZANOO_CLIENT_SECRET: optional,
     SMTP_HOST: optional,
     SMTP_PORT: z.coerce.number().int().positive().default(587),
     SMTP_USER: optional,
@@ -71,6 +73,13 @@ const EnvSchema = z
         code: 'custom',
         path: ['GOOGLE_CLIENT_ID'],
         message: 'Set both GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, or neither',
+      });
+    }
+    if (env.ZANOO_CLIENT_SECRET && !env.ZANOO_CLIENT_ID) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['ZANOO_CLIENT_ID'],
+        message: 'ZANOO_CLIENT_SECRET needs ZANOO_CLIENT_ID',
       });
     }
     if (env.STORAGE_DRIVER === 's3') {

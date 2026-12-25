@@ -867,7 +867,8 @@
       "private_address": "The address leads into a private network.",
       "bad_address": "The address isn't valid.",
       "not_https": "The address isn't https.",
-      "refused": "The tool didn't accept the message."
+      "refused": "The tool didn't accept the message.",
+      "signed_out": "Zanoo no longer accepts this connection. Connect again."
     }
   },
   "connections": {
@@ -877,13 +878,16 @@
       "slack": "Slack",
       "sheets": "Google Sheets",
       "hubspot": "HubSpot",
-      "whatsapp": "WhatsApp"
+      "zanoo": "WhatsApp with Zanoo",
+      "whatsapp": "WhatsApp directly with Meta"
     },
+    "recommended": "{tool} (recommended)",
     "hints": {
       "webhook": "Each message is signed, so the tool can check that it comes from here.",
       "slack": "In Slack, create an app with an incoming webhook for one channel, and copy its address.",
       "sheets": "Each message becomes a row in a sheet of yours. A small script in that sheet receives them.",
       "hubspot": "People who give their email become contacts in HubSpot. Contacts it already has stay as they are, because anyone can type someone's email.",
+      "zanoo": "Zanoo is a shared WhatsApp inbox with a list of leads. Sign in there, and people who send a form become leads. It can also alert you on WhatsApp. No keys to copy.",
       "whatsapp": "Sends a template message to one number, such as your own. You need a WhatsApp Business account with Meta and an approved template with two variables: who it was, and which demo."
     },
     "slackUrl": "Webhook address",
@@ -910,7 +914,7 @@
     "badNumber": "Enter a number with + and the country code.",
     "badTemplate": "Use the name as Meta shows it: small letters, digits and underscores.",
     "badLanguage": "Enter a code such as en or en_US.",
-    "personOnly": "HubSpot only takes forms and questions to the assistant.",
+    "personOnly": "This tool only takes forms and questions to the assistant.",
     "said": "It said: {text}",
     "message": {
       "viewed": "Someone opened {demo}.",
@@ -936,6 +940,36 @@
       "questions": "Questions"
     },
     "showScript": "Show the script"
+  },
+  "zanoo": {
+    "connect": "Connect with Zanoo",
+    "connectHint": "You sign in on Zanoo's own page and choose \"Look and reply\". Your password stays there.",
+    "again": "Connect again",
+    "needsHttps": "Zanoo can only connect to a server with an https address. This one has none, so an administrator has to enter a client ID from Zanoo (ZANOO_CLIENT_ID).",
+    "connected": "Zanoo is connected. New leads will appear there. Send a test to check it, or set up a WhatsApp alert below.",
+    "denied": "Zanoo wasn't connected, because access wasn't given.",
+    "failed": "Zanoo couldn't be connected. Try again, or look in the server's log.",
+    "expired": "Signing in to Zanoo took too long, or began in another browser. Try again.",
+    "rights": "Zanoo gave too few rights. Connect again and choose \"Look and reply\".",
+    "options": "Leads and WhatsApp alert",
+    "leads": "Add people to the leads in Zanoo",
+    "leadsHint": "If Zanoo already has someone with that phone number or email, it updates that lead.",
+    "alert": "Send a WhatsApp message to one number, such as your own",
+    "from": "Send from",
+    "to": "Send to",
+    "template": "Template",
+    "templateHint": "Approved templates with exactly two variables: who it was, and which demo.",
+    "noTemplates": "No approved template with exactly two variables yet. Make one in Zanoo, such as \"New message from {{1}} about {{2}}.\", and come back once Meta has approved it.",
+    "noNumbers": "No WhatsApp number is connected in Zanoo yet.",
+    "pickNumber": "Choose a number.",
+    "pickTemplate": "Choose a template.",
+    "pickOne": "Choose at least one.",
+    "loading": "Asking Zanoo…",
+    "save": "Save",
+    "saved": "Saved.",
+    "signedOut": "Zanoo no longer accepts this connection. Connect again.",
+    "unreachable": "Zanoo didn't answer. Try again in a moment.",
+    "note": "From {demo}"
   },
   "ai": {
     "title": "AI",

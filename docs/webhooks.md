@@ -1,10 +1,10 @@
 # Webhooks and other tools
 
 Kliki can tell other tools when something happens in your demos. Admins add them under **Settings → Webhooks and other
-tools**. [Slack](#slack), [Google Sheets](#google-sheets), [HubSpot](#hubspot) and [WhatsApp](#whatsapp) get messages
-made for them. Any other tool can receive [webhooks](#the-message).
+tools**. [Slack](#slack), [Google Sheets](#google-sheets), [HubSpot](#hubspot) and WhatsApp, [with
+Zanoo](#whatsapp-with-zanoo) or [directly with Meta](#whatsapp-directly-with-meta), get messages made for them. Any other tool can receive [webhooks](#the-message).
 
-These four were built from the tools' own documentation and tested with stand-ins, not yet with real accounts.
+These were built from the tools' own documentation and tested with stand-ins, not yet with real accounts.
 Press **Send test** after adding one, and [tell us](https://github.com/klikihq/kliki/issues) if something is off.
 
 | Event               | When                                                       |
@@ -15,7 +15,7 @@ Press **Send test** after adding one, and [tell us](https://github.com/klikihq/k
 | `assistant.contact` | A visitor asks the [assistant](assistant.md) for a person. |
 | `test`              | You press **Send test**. `data` is empty.                  |
 
-HubSpot only takes the two that say who someone is: `form.submitted` and `assistant.contact`.
+HubSpot and Zanoo only take the two that say who someone is: `form.submitted` and `assistant.contact`.
 
 Visits that aren't counted in Results (bots, people who ask not to be tracked, signed-in members)
 send no `demo.*` events.
@@ -57,7 +57,34 @@ form asked for them. The company is the text field labelled "Company", "Company 
 has a contact with that email, nothing about it changes: anyone can type someone else's address. **Send test** only checks
 that the key can read contacts.
 
-## WhatsApp
+## WhatsApp with Zanoo
+
+This is the way we recommend. [Zanoo](https://zanoo.in) is a shared inbox for WhatsApp with a list of leads, so you can answer
+people where their lead is. You sign in, and there are no keys to copy.
+
+1. In Zanoo, connect your WhatsApp number first.
+2. In Kliki, choose **WhatsApp with Zanoo**, press **Connect with Zanoo** and sign in on Zanoo's page. Choose **Look and
+   reply**: with **Look only** Kliki could not add anything.
+3. Back in Kliki, press **Send test**. It checks the connection and adds no made-up lead.
+
+From then on, whoever sends a form or leaves their address with the assistant becomes a lead in Zanoo, with name, email,
+phone and company, and a note with the demo and all answers. The phone number is filled in if it was typed with its country
+code; it is in the note in any case. If Zanoo already has a lead for that person, it updates that lead. Anyone can type
+someone else's number, so check before you act on a surprising change.
+
+Under **Leads and WhatsApp alert** you can also have a WhatsApp message sent to one number, such as your own. It needs an
+approved template with exactly two variables, such as "New message from {{1}} about {{2}}." Kliki never writes to the
+people who fill in your forms; do that from Zanoo.
+
+Kliki asks Zanoo for three rights: to read (for your numbers and templates), to change leads, and to send. The keys are
+stored encrypted and renewed by themselves. Remove the connection in Kliki, or in Zanoo under **Settings → Connected
+apps**, to end it.
+
+Zanoo must be able to read your server's `https` address, and must let it connect. If it says "This app can't connect", ask
+[Zanoo's support](https://zanoo.in/contact) to allow your address. A server without `https` needs `ZANOO_CLIENT_ID` from
+them; see [settings](configuration.md).
+
+## WhatsApp directly with Meta
 
 Sends a template message to one number, for example to whoever follows up on leads. You need a WhatsApp Business account
 with Meta, and pay Meta's prices for messages.
@@ -129,7 +156,7 @@ Use the body exactly as received, before parsing it.
 Any 2xx answer within 10 seconds counts as delivered. Otherwise it is tried again after 30 seconds,
 2 minutes, 10 minutes, 1 hour, 6 hours and 24 hours, then given up. A message can arrive twice; use
 `webhook-id` to notice. The last ten messages of each are shown in Settings, with what Slack,
-Google, HubSpot or Meta said if they refused one. Messages are
+Google, HubSpot, Zanoo or Meta said if they refused one. Messages are
 deleted after 30 days.
 
 ## Private networks

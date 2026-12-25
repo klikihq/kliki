@@ -2,7 +2,14 @@ import 'server-only';
 import { createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { db, type Prisma } from '@kliki/db';
 import { BlockedAddress, checkUrl, guardedRequest, type BlockReason } from '@kliki/netguard';
-import type { ConnectionInput, ConnectionKind, WebhookEvent, WhatsappConfig } from '@kliki/schema';
+import {
+  personEvents,
+  type ConnectionInput,
+  type ConnectionKind,
+  type WebhookEvent,
+  type WhatsappConfig,
+  type ZanooInput,
+} from '@kliki/schema';
 import { getEnv } from '@/env';
 import { audit } from './audit';
 import {
@@ -12,12 +19,15 @@ import {
   scriptAnswerAt,
   wants,
   WHATSAPP,
+  zanooAlert,
+  zanooLead,
   type Message,
 } from './connections';
 import { rateLimit } from './rate-limit';
 import { RuleError } from './rule-error';
 import { seal, unseal } from './secrets';
 import { requireAccess, WorkspaceError } from './workspaces';
+import { callZanoo, revokeZanoo, unsealKeys, ZanooError } from './zanoo';
 
 /**
  * Webhooks, and the tools that get their messages in another form (see
@@ -68,7 +78,8 @@ export function signWebhook(secret: string, id: string, timestamp: number, body:
   return `v1,${createHmac('sha256', key).update(`${id}.${timestamp}.${body}`).digest('base64')}`;
 }
 
-export type DeliveryError = BlockReason | 'timeout' | 'failed' | 'status' | 'refused';
+export type DeliveryError =
+  BlockReason | 'timeout' | 'failed' | 'status' | 'refused' | 'signed_out';
 
 function errorName(error: unknown): DeliveryError {
   if (error instanceof BlockedAddress) return error.reason;
@@ -79,6 +90,7 @@ function errorName(error: unknown): DeliveryError {
 
 type Claimed = {
   id: string;
+  webhookId: string;
   payload: unknown;
   attempts: number;
   url: string;
@@ -88,7 +100,29 @@ type Claimed = {
 };
 type Tried = { httpStatus: number | null; error: DeliveryError | null; detail: string | null };
 
-async function sendToTool(row: Claimed, kind: Exclude<ConnectionKind, 'webhook'>): Promise<Tried> {
+async function sendToZanoo(row: Claimed): Promise<Tried> {
+  const { leads, alert } = row.config as ZanooInput;
+  const message = row.payload as Message;
+  const test = message.type === 'test';
+  try {
+    // The alert first: Zanoo knows one it has sent, so trying again can't repeat it.
+    if (alert) await callZanoo(row.webhookId, 'send_template', zanooAlert(alert, row.id, message));
+    // A test must not leave a made-up lead behind, so it only tries the connection.
+    if (test) await callZanoo(row.webhookId, 'get_workspace_overview');
+    const lead = leads && !test ? zanooLead(message) : null;
+    if (lead) await callZanoo(row.webhookId, 'create_lead', lead);
+    return { httpStatus: 200, error: null, detail: null };
+  } catch (reason) {
+    if (reason instanceof ZanooError)
+      return { httpStatus: reason.httpStatus, error: reason.code, detail: reason.detail };
+    return { httpStatus: null, error: errorName(reason), detail: null };
+  }
+}
+
+async function sendToTool(
+  row: Claimed,
+  kind: Exclude<ConnectionKind, 'webhook' | 'zanoo'>,
+): Promise<Tried> {
   const allowPrivate = getEnv().ALLOW_PRIVATE_NETWORK;
   try {
     const secret = unseal('webhook-secret', row.secret);
@@ -148,7 +182,9 @@ async function send(row: Claimed): Promise<void> {
   const { httpStatus, error, detail } =
     row.kind === 'webhook'
       ? await sendSigned(row)
-      : await sendToTool(row, row.kind as Exclude<ConnectionKind, 'webhook'>);
+      : row.kind === 'zanoo'
+        ? await sendToZanoo(row)
+        : await sendToTool(row, row.kind as Exclude<ConnectionKind, 'webhook' | 'zanoo'>);
   const wait = RETRY_AFTER[row.attempts - 1];
   // updateMany: the message may have been deleted meanwhile, with the person it is about.
   await db.webhookDelivery.updateMany({
@@ -171,7 +207,7 @@ export async function deliverDue(now = new Date()): Promise<number> {
       SELECT x.id FROM "WebhookDelivery" x JOIN "Webhook" y ON y.id = x."webhookId"
       WHERE x.status = 'waiting' AND x."nextAt" <= ${now} AND y.enabled
       ORDER BY x."nextAt" LIMIT 20 FOR UPDATE OF x SKIP LOCKED)
-    RETURNING d.id, d.payload, d.attempts, w.url, w.secret, w.kind, w.config`;
+    RETURNING d.id, d."webhookId", d.payload, d.attempts, w.url, w.secret, w.kind, w.config`;
   await Promise.all(rows.map(send));
   return rows.length;
 }
@@ -180,7 +216,7 @@ export async function deliverDue(now = new Date()): Promise<number> {
 // Settings
 // ---------------------------------------------------------------------------
 
-async function hookFor(actorId: string, webhookId: string) {
+export async function hookFor(actorId: string, webhookId: string) {
   const hook = await db.webhook.findUnique({ where: { id: webhookId } });
   if (!hook) throw new WorkspaceError('not_found');
   await requireAccess(hook.workspaceId, actorId, 'webhooks.manage');
@@ -198,6 +234,7 @@ export async function listWebhooks(actorId: string, workspaceId: string) {
     id: h.id,
     kind: h.kind as ConnectionKind,
     label: labelOf(h),
+    zanoo: h.kind === 'zanoo' ? (h.config as ZanooInput) : null,
     events: h.events as WebhookEvent[],
     enabled: h.enabled,
     deliveries: h.deliveries.map((d) => ({
@@ -219,6 +256,10 @@ function labelOf(hook: { kind: string; url: string; config: unknown; secret: str
   if (hook.kind === 'whatsapp') {
     const { template, to } = hook.config as WhatsappConfig;
     return `${template} → ${to}`;
+  }
+  if (hook.kind === 'zanoo') {
+    const { alert } = hook.config as ZanooInput;
+    return alert ? `${alert.template} → ${alert.to}` : new URL(hook.url).host;
   }
   if (hook.kind === 'webhook' || hook.kind === 'sheets') return hook.url;
   return `…${unseal('webhook-secret', hook.secret).slice(-4)}`;
@@ -276,6 +317,22 @@ export async function addConnection(actorId: string, workspaceId: string, input:
   }
 }
 
+/** Someone signed in at Zanoo. From then on, people who say who they are become leads there. */
+export async function addZanoo(actorId: string, workspaceId: string, secret: string) {
+  return add(actorId, workspaceId, {
+    kind: 'zanoo',
+    url: new URL('https://zanoo.in'),
+    events: [...personEvents],
+    secret,
+    config: { leads: true, alert: null },
+  });
+}
+
+export async function checkRoom(workspaceId: string) {
+  if ((await db.webhook.count({ where: { workspaceId } })) >= MAX_WEBHOOKS)
+    throw new RuleError('webhooks.tooMany');
+}
+
 async function add(
   actorId: string,
   workspaceId: string,
@@ -288,8 +345,7 @@ async function add(
   },
 ) {
   await requireAccess(workspaceId, actorId, 'webhooks.manage');
-  if ((await db.webhook.count({ where: { workspaceId } })) >= MAX_WEBHOOKS)
-    throw new RuleError('webhooks.tooMany');
+  await checkRoom(workspaceId);
   await db.$transaction(async (tx) => {
     const hook = await tx.webhook.create({
       data: {
@@ -339,6 +395,7 @@ export async function removeWebhook(actorId: string, webhookId: string) {
       targetId: hook.id,
     });
   });
+  if (hook.kind === 'zanoo') await revokeZanoo(unsealKeys(hook.secret));
 }
 
 /** Sends a made-up message right away. It is tried once and appears in the log. */

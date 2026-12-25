@@ -22,7 +22,8 @@ type Purpose =
   | 'ai-key'
   | 'browser-session'
   | 'assistant'
-  | 'speech-key';
+  | 'speech-key'
+  | 'zanoo-sign-in';
 
 const keys = new Map<string, Buffer>();
 
