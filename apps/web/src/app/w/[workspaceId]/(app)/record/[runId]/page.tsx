@@ -33,6 +33,7 @@ export default async function RunPage(props: PageProps<'/w/[workspaceId]/record/
   }
   if (run.workspaceId !== workspaceId) notFound();
   const titles = {
+    exploring: 'recordings.exploreTitle',
     questions: 'recordings.questionsTitle',
     review: 'recordings.planTitle',
     active: 'recordings.liveTitle',
@@ -55,13 +56,17 @@ export default async function RunPage(props: PageProps<'/w/[workspaceId]/record/
           plan={run.plan}
           ai={run.ai}
           sessionFor={run.hasSession ? run.site : null}
+          signedInAt={run.staysSignedIn ? run.site : null}
+          seen={run.seen}
         />
       ) : null}
-      {run.status === 'active' && run.plan ? (
+      {run.status === 'exploring' || (run.status === 'active' && run.plan) ? (
         <LiveView
           runId={run.id}
           first={state}
-          steps={run.plan.steps.map((s) => s.text)}
+          // Looking around becomes recording on the same page.
+          key={run.status}
+          steps={run.status === 'active' ? (run.plan?.steps.map((s) => s.text) ?? []) : null}
           site={run.site}
           screen={run.request.screen}
           sessionDays={SESSION_DAYS}
@@ -74,6 +79,7 @@ export default async function RunPage(props: PageProps<'/w/[workspaceId]/record/
             runId={run.id}
             state={state}
             update={!!run.updatesDemoId}
+            planned={!!run.plan}
           />
           {run.updatesDemoId && state.recorded ? (
             <Compare

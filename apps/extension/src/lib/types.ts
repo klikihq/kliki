@@ -26,6 +26,8 @@ export type Active = {
   blocked: boolean;
   typed: string[];
   hidden: HiddenPart[];
+  /** The first page has said where the control is. */
+  greeted?: boolean;
   /** Lets this recording's page scripts recognise each other. */
   channel: string;
 };
@@ -55,7 +57,11 @@ export type ReadyPage = { id: string; recordingId: string; body: Blob; hashes: s
 export type PageState = Pick<
   Active,
   'options' | 'count' | 'paused' | 'typed' | 'hidden' | 'channel'
-> & { strings: Record<string, string> };
+> & {
+  strings: Record<string, string>;
+  /** The recording has just begun: say where its control is. */
+  intro?: boolean;
+};
 
 export type Press = {
   id: string;
@@ -92,11 +98,15 @@ export type ControlAction = 'pause' | 'resume' | 'undo' | 'finish' | 'cancel' | 
 
 export type ToPage =
   | { t: 'state'; state: PageState | null }
-  | { t: 'prepare' }
+  /** `now`: someone is clicking, so the control has to make way. */
+  | { t: 'prepare'; now: boolean }
   | { t: 'release' }
   | { t: 'copy'; id: string }
   | { t: 'notice'; key: string }
   | { t: 'pick'; on: boolean };
+
+/** In CSS pixels from the top left of the visible page. */
+export type Box = { x: number; y: number; w: number; h: number };
 
 export type Prepared = {
   doc: string;
@@ -104,4 +114,6 @@ export type Prepared = {
   width: number;
   height: number;
   scale: number;
+  /** Embedded pages to paint over in the picture. */
+  covers: Box[];
 };

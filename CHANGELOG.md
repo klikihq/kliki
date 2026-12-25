@@ -5,6 +5,18 @@ you have to act on; they are marked **Action needed**.
 
 ## Unreleased
 
+**Action needed when upgrading from source:** run `pnpm db:deploy`. The Docker image does this by itself. Load the browser
+recorder again to get its fixes.
+
+- **Record with AI looks around your site before it plans.** It asks you to sign in first if that is needed, opens the
+  pages your demo is about, and writes the plan with the buttons and fields that are really there. It changes nothing
+  while it looks. If your product doesn't have what you asked for, it says so instead of making up steps.
+- **The browser recorder no longer flickers** when you click. Its control stays away until you rest the mouse in the bottom
+  left corner, and embedded pages are covered in the picture instead of on your screen.
+- **The browser recorder no longer hides ordinary text** such as dates, amounts, order numbers, or words that happen to
+  contain something you typed.
+- **ElevenLabs voices:** voices you added from their library or designed yourself work now. ElevenLabs ends its older "Default voices" on
+  31 December 2026. When a key is refused, the message says why.
 - **Coolify:** the self-hosting guide has a complete setup file, with "Record with AI".
 - **The image tag `latest`** follows the newest published release, for servers that should update with each deploy. The
   installer still uses fixed versions.

@@ -30,6 +30,30 @@ export const PLAN_LIMITS = {
   waitMinutes: 30,
 } as const;
 
+/** Looking around before the plan is made. */
+export const EXPLORE_LIMITS = {
+  /** Questions to the AI, one for each page or menu. */
+  looks: 14,
+  minutes: 8,
+  /** Letters kept of one page, for the plan. */
+  pageText: 4000,
+} as const;
+
+/** What the plan is made from: the pages as they were, private details covered. */
+export const SeenPage = z.object({
+  path: z.string(),
+  title: z.string(),
+  /** How it was reached, such as: pressed link "Campaigns". */
+  via: z.string(),
+  text: z.string(),
+});
+export const Exploration = z.object({
+  pages: z.array(SeenPage),
+  /** What the AI noted for the plan. */
+  notes: z.array(z.string()),
+});
+export type Exploration = z.infer<typeof Exploration>;
+
 export const planKinds = ['click', 'type', 'choose', 'show'] as const;
 
 export const PlanStep = z.object({

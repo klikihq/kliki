@@ -13,7 +13,8 @@ import { RunLog } from './run-log';
 type Props = {
   runId: string;
   first: RunState;
-  steps: string[];
+  /** null while it looks around and there is no plan yet. */
+  steps: string[] | null;
   site: string;
   screen: RecordingRequest['screen'];
   sessionDays: number;
@@ -55,7 +56,7 @@ export function LiveView({ runId, first, steps, site, screen, sessionDays }: Pro
         setState(next);
         if (next.mode !== mode) setAsked((was) => (was === 'stop' ? was : null));
         mode = next.mode;
-        if (next.status !== 'active') return router.refresh();
+        if (next.status !== first.status) return router.refresh();
       } catch {
         if (!over) setOffline(true);
         wait = 1000;
@@ -68,7 +69,7 @@ export function LiveView({ runId, first, steps, site, screen, sessionDays }: Pro
       leave.abort();
       window.clearTimeout(timer);
     };
-  }, [api, router]);
+  }, [api, router, first.status]);
 
   // One at a time, so clicks and letters arrive in the order they were made.
   const queue = useRef<Promise<unknown>>(Promise.resolve());
@@ -115,10 +116,13 @@ export function LiveView({ runId, first, steps, site, screen, sessionDays }: Pro
 
   const carryingOn = !!ask && answered === state.askId;
 
-  const status = t(`recordings.mode.${mode ?? 'starting'}`, {
-    n: Math.min(state.current + 1, steps.length),
-    total: steps.length,
-  });
+  const status =
+    !steps && (mode === 'running' || mode === 'ended')
+      ? t(mode === 'running' ? 'recordings.mode.exploring' : 'recordings.planning')
+      : t(`recordings.mode.${mode ?? 'starting'}`, {
+          n: Math.min(state.current + 1, steps?.length ?? 0),
+          total: steps?.length ?? 0,
+        });
 
   return (
     <div className="mt-6 flex flex-col gap-4">
@@ -129,8 +133,10 @@ export function LiveView({ runId, first, steps, site, screen, sessionDays }: Pro
             {state.thinking && mode === 'running' ? ` · ${t('recordings.thinking')}` : ''}
           </span>
           <span className="block text-sm text-muted">
-            {t('recordings.recorded', { n: state.recorded })} ·{' '}
-            {t('recordings.spent', { cost: dollars(state.spent) })}
+            {steps
+              ? t('recordings.recorded', { n: state.recorded })
+              : t('recordings.pagesSeen', { n: state.seen })}{' '}
+            · {t('recordings.spent', { cost: dollars(state.spent) })}
           </span>
         </p>
         {mode === 'running' ? (
@@ -171,6 +177,7 @@ export function LiveView({ runId, first, steps, site, screen, sessionDays }: Pro
               ask={ask}
               site={site}
               control={control}
+              exploring={!steps}
               sessionDays={sessionDays}
               onTakeOver={() => press('take_over')}
               takingOver={asked === 'take_over'}
@@ -194,29 +201,35 @@ export function LiveView({ runId, first, steps, site, screen, sessionDays }: Pro
             ask && !carryingOn ? 'lg:row-start-2' : 'lg:row-span-2 lg:row-start-1',
           )}
         >
-          <Section title={t('home.steps', { count: steps.length })}>
-            <ol className="flex flex-col gap-2 text-sm">
-              {steps.map((step, i) => (
-                <li
-                  key={i}
-                  aria-current={i === state.current ? 'step' : undefined}
-                  className={cn(
-                    'flex gap-2',
-                    i === state.current ? 'font-medium' : i < state.current && 'text-muted',
-                  )}
-                >
-                  <span className="flex size-5 shrink-0 items-center justify-center text-[13px]">
-                    {i < state.current ? (
-                      <CheckIcon size={16} className="text-success" />
-                    ) : (
-                      `${i + 1}`
+          {steps ? (
+            <Section title={t('home.steps', { count: steps.length })}>
+              <ol className="flex flex-col gap-2 text-sm">
+                {steps.map((step, i) => (
+                  <li
+                    key={i}
+                    aria-current={i === state.current ? 'step' : undefined}
+                    className={cn(
+                      'flex gap-2',
+                      i === state.current ? 'font-medium' : i < state.current && 'text-muted',
                     )}
-                  </span>
-                  <span className="min-w-0 break-words">{step}</span>
-                </li>
-              ))}
-            </ol>
-          </Section>
+                  >
+                    <span className="flex size-5 shrink-0 items-center justify-center text-[13px]">
+                      {i < state.current ? (
+                        <CheckIcon size={16} className="text-success" />
+                      ) : (
+                        `${i + 1}`
+                      )}
+                    </span>
+                    <span className="min-w-0 break-words">{step}</span>
+                  </li>
+                ))}
+              </ol>
+            </Section>
+          ) : (
+            <Section title={t('recordings.exploreWhat')}>
+              <p className="text-sm text-muted">{t('recordings.exploreHint')}</p>
+            </Section>
+          )}
           <Section title={t('recordings.log')}>
             <div className="max-h-72 overflow-y-auto">
               <RunLog log={state.log} />
@@ -232,6 +245,7 @@ function AskPanel({
   ask,
   site,
   control,
+  exploring,
   sessionDays,
   takingOver,
   onReply,
@@ -240,6 +254,7 @@ function AskPanel({
   ask: Ask;
   site: string;
   control: boolean;
+  exploring: boolean;
   sessionDays: number;
   takingOver: boolean;
   onReply: (reply: Reply, remember?: boolean) => void;
@@ -308,7 +323,7 @@ function AskPanel({
         {ask.kind === 'sign_in' ? (
           <>
             {button('recordings.signedIn', { do: 'continue' }, true)}
-            {button('recordings.skip', { do: 'skip' })}
+            {button(exploring ? 'recordings.withoutSignIn' : 'recordings.skip', { do: 'skip' })}
           </>
         ) : null}
         {ask.kind === 'captcha' || ask.kind === 'payment' ? (

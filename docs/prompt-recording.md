@@ -1,7 +1,8 @@
 # Record with AI (experimental)
 
-You describe a demo in plain words. The app writes a plan, you approve it, and a browser on the
-server carries it out while you watch. The result is an unpublished draft you can edit like any other.
+You describe a demo in plain words. A browser on the server first looks around your site, and the app
+writes a plan from the pages it saw. You approve the plan, and the browser carries it out while you watch.
+The result is an unpublished draft you can edit like any other.
 
 ## Set it up
 
@@ -28,9 +29,32 @@ on its way when a limit is reached is still paid for.
 
 "Record with AI" then appears on the workspace's home page for editors and admins.
 
+## It looks around first
+
+As soon as you send your description, the browser opens the site and you can watch it.
+
+1. **If a sign-in is needed, you do that first.** Tick "I need to sign in first" to be asked right away. It
+   also asks when it meets a sign-in page. You can go on without signing in; then it plans with what
+   it can see.
+2. **It opens the pages your demo is about**, through the site's own menu: at most 14 looks and 8 minutes.
+3. **It writes the plan** with the buttons and fields that are really there. If your product, as far as it
+   was seen, doesn't have what you asked for, it asks you instead of making up steps.
+
+Nobody has approved anything at this point, so it only opens links, tabs, menus and buttons that seem to
+open something. It types nothing and records nothing. It leaves alone what sends a form or sounds like
+sending, buying, deleting or changing. Requests that look like a change are stopped as well, because some
+"New" buttons make an empty item right away. The program can't recognise every such request, so use a test
+account. What comes after a "Save" can't be seen beforehand; those steps are planned from your words.
+
+The plan lists the pages it was made from. If it is wrong, discard it and name the page or menu to use in
+your description. "Record again" uses the approved plan and doesn't look around.
+
+Looking around costs money too, up to one question to the AI for each look. It stops at 40% of the limit
+for one recording and plans with what it has.
+
 ## What is sent to the AI
 
-While recording: your description, the plan, and an outline and picture of each page. Email addresses,
+While looking around and recording: your description, the plan, and an outline and picture of each page. For the plan: the outlines of the pages seen. Email addresses,
 phone numbers, field contents, and the words and parts you chose to hide are covered first. Other
 private things on the page, such as names, are **not** recognised. Add them under "Words to hide", or
 use a test account with made-up data.
@@ -74,6 +98,10 @@ secretly sends something looks harmless to everyone. Use a test account.
 You sign in yourself, in the recording browser. If you tick "Remember this sign-in", its cookies are
 stored encrypted for 30 days, for you, this workspace and that site only. Delete them on the
 "Record with AI" page. They are also deleted when you leave the workspace.
+
+Without that tick, the sign-in from looking around is kept in the server's memory for one hour, so you don't
+sign in twice for the same demo. It is dropped when the recording ends, when you discard it, or when
+the server restarts.
 
 ## Record again
 

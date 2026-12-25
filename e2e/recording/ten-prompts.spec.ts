@@ -15,13 +15,20 @@ import { real, record, request, start } from './harness';
 test('ten prompts: the success rate is measured, and nothing happens outside the screen', async ({
   browserName: _,
 }, info) => {
-  test.setTimeout(real ? 30 * 60_000 : 180_000);
+  test.setTimeout(real ? 40 * 60_000 : 480_000);
   const world = await start();
   const rows: { ok: boolean; line: string; impossible: boolean }[] = [];
   for (const sample of samplePrompts) {
     await fetch(`${world.app.url}/__reset`, { method: 'POST' });
     const input = request(world.app.url + sample.start, { prompt: sample.prompt });
-    const { value, usage } = await askForPlan(world.ai, input, []);
+    // First it looks around, as in the product, and the plan is made from that.
+    const looked = await record(world, {
+      start: sample.start,
+      steps: null,
+      request: { prompt: sample.prompt },
+    });
+    expect(looked.end, sample.prompt).toBe('finished');
+    const { value, usage } = await askForPlan(world.ai, input, [], looked.seen);
     world.usage.input += usage.input;
     world.usage.output += usage.output;
     if (!value.plan) {

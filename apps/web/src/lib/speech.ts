@@ -68,6 +68,8 @@ export const speechMessages: Record<SpeechErrorCode, MessageKey> = {
   no_permission: 'speech.errors.noPermission',
   no_credit: 'speech.errors.noCredit',
   no_voice: 'speech.errors.noVoice',
+  no_voices: 'speech.errors.noVoices',
+  blocked: 'speech.errors.blocked',
   bad_request: 'speech.errors.badRequest',
   busy: 'speech.errors.busy',
   unreadable: 'speech.errors.unreadable',
@@ -196,9 +198,21 @@ export async function saveSpeechSettings(
   // Says one word, so wrong settings are found here and not in the middle of a demo.
   try {
     const provider = connectSpeech(connection);
-    const [voice] = await provider.voices();
-    if (!voice) throw new SpeechError('no_voice');
-    await provider.speak({ voice: voice.id, text: 'Hello.', lang: 'en', speed: 1 });
+    const voices = await provider.voices();
+    if (!voices.length) throw new SpeechError('no_voices');
+    const hello = (voice: string) =>
+      provider.speak({ voice, text: 'Hello.', lang: 'en', speed: 1 });
+    try {
+      await hello(voices[0]!.id);
+    } catch (error) {
+      // A plan or key can allow some voices only, and a voice can end. One that works is enough.
+      const other = voices.at(-1)!;
+      const about =
+        error instanceof SpeechError &&
+        ['no_voice', 'no_permission', 'no_credit'].includes(error.code);
+      if (!about || other === voices[0]) throw error;
+      await hello(other.id);
+    }
   } catch (error) {
     asRule(error);
   }

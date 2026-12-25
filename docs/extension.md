@@ -22,19 +22,21 @@ recorder can only make new demos as you. It can't read or change anything else.
 ## Record
 
 1. Open the page to start from, open the recorder and choose **Start recording**.
-2. Click through your product. The control bottom left counts the steps.
+2. Click through your product. The toolbar button counts the steps. The recorder's control stays out of your
+   way: rest the mouse in the **bottom left corner** of the page to see it.
 3. Choose **Finish**. The recording is uploaded and opens in the editor.
 
 - **Wait a moment between clicks.** The browser allows two pictures a second. If you were too quick, the
-  recorder says so, keeps the step and lists it after the upload so you can check the picture.
+  toolbar button turns amber for a moment. The step is kept and listed after the upload, so you can check the
+  picture.
 - **Menus that close when you move away:** press **Alt+Shift+S** to save the screen without clicking.
   Change the keys at `chrome://extensions/shortcuts`.
 - **Save the web pages themselves** keeps each page besides its picture, so you can change words and pictures
   later. It needs access to all sites, to fetch the pictures and fonts pages use. See
   [web-pages.md](web-pages.md).
-- **Hide parts** leaves out anything you click, on this page and when you come back to it.
-- **When a page shows a pop-up window** that blocks the rest of the page, the on-page control can't be
-  clicked either. Use the toolbar button instead.
+- **Hide parts**, in the control and in the toolbar button's window, leaves out anything you click, on this page and when you come back to it.
+- **When a page shows a pop-up window** that blocks the rest of the page, the on-page control may not be
+  reachable. Use the toolbar button instead.
 - **Another site:** without the "other sites and new tabs" option, recording pauses when you leave the
   site, and the toolbar button shows **!**. Open it and choose **Record this page too**.
 - **If the browser crashes,** open the recorder again. It offers to upload what you had.
@@ -45,10 +47,12 @@ recorder can only make new demos as you. It can't read or change anything else.
   saved anywhere else either: not on your disk, not on the server. (It is held in memory until you
   finish, to recognise it when a page repeats it.)
 - The same text where a page repeats it, such as "Hello Maya" after you typed Maya (from three
-  characters, option on by default).
-- Emails and phone numbers shown on pages (option on by default).
+  characters, option on by default). A short word is only covered where it stands alone, and words that were
+  on the page before you typed stay readable.
+- Emails, phone numbers and card numbers shown on pages (option on by default). Dates, times, amounts, and
+  order and invoice numbers stay readable.
 - Forms embedded from another site that the recorder may not look into, such as card forms. They are
-  left out of the pictures.
+  painted over in the pictures; on your screen they stay as they are.
 - Page addresses, because they often hold private codes.
 
 **When web pages are saved,** covered details are saved as dots, and fields without what was typed. But the

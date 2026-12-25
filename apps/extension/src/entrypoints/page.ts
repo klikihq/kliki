@@ -1,5 +1,5 @@
 import { capturePage } from '@kliki/page/capture';
-import { scrub } from '@kliki/capture';
+import { findPrivate, scrub } from '@kliki/capture';
 import { interactiveTarget, isTextField, nameOf, roleOf, shorten } from '@kliki/capture/dom';
 import { defineUnlistedScript } from 'wxt/utils/define-unlisted-script';
 import {
@@ -11,7 +11,7 @@ import {
   selectorFor,
 } from '../lib/masks';
 import { Panel } from '../lib/panel';
-import type { PageState, Prepared, Press, ToBackground, ToPage } from '../lib/types';
+import type { Box, PageState, Prepared, Press, ToBackground, ToPage } from '../lib/types';
 
 /**
  * Runs in every page and embedded page of the recording. Hides private
@@ -76,7 +76,7 @@ export default defineUnlistedScript(() => {
         return;
       case 'prepare':
         if (!running) return;
-        void running.prepare().then(reply);
+        void running.prepare(message.now).then(reply);
         return true;
       case 'release':
         reply(running?.release());
@@ -114,7 +114,20 @@ export default defineUnlistedScript(() => {
       }),
     );
     masks.update(state.options, state.typed, state.hidden);
-    const panel = top ? new Panel(state, (action) => void send({ t: 'control', action })) : null;
+    const panel = top
+      ? new Panel(
+          state,
+          (action) => void send({ t: 'control', action }),
+          () => {
+            if (!missed) return;
+            missed = false;
+            changed();
+          },
+        )
+      : null;
+    /** A picture was due while the control was in use. */
+    let missed = false;
+    let intro = state.intro ?? false;
 
     // ---- Changing and settling ----------------------------------------------
     let dirtySince = 0;
@@ -174,10 +187,23 @@ export default defineUnlistedScript(() => {
     ])
       window.addEventListener(type, (e) => e.target !== panel?.host && changed(), on);
     window.addEventListener('resize', changed, on);
+    // The second one also tells when the mouse goes into an embedded page.
+    for (const type of ['pointermove', 'pointerover'] as const)
+      window.addEventListener(
+        type,
+        (event) => event.isTrusted && panel?.pointer(event.clientX, event.clientY),
+        on,
+      );
+    document.documentElement.addEventListener(
+      'pointerleave',
+      () => panel?.pointer(innerWidth, 0),
+      on,
+    );
     document.addEventListener('visibilitychange', changed, on);
 
     // ---- Typed text: remembered in memory only, to keep it out of the demo ----
-    const fields = new Set<Element>();
+    /** Fields someone typed in, with what the page said before that. */
+    const fields = new Map<Element, string>();
     const secret = (el: Element) =>
       el instanceof HTMLInputElement &&
       (el.type === 'password' || /password|one-time-code|cc-/.test(el.autocomplete));
@@ -185,20 +211,28 @@ export default defineUnlistedScript(() => {
       'input',
       (event) => {
         const el = event.composedPath()[0];
-        if (el instanceof Element && isTextField(el) && !secret(el)) fields.add(el);
+        if (el instanceof Element && isTextField(el) && !secret(el) && !fields.has(el))
+          fields.set(el, masks.allText(el));
       },
       on,
     );
     /** Everything typed on this page so far. */
     function typedHere(): string[] {
-      return [...fields].flatMap((el) =>
+      return [...fields].flatMap(([el, before]) =>
         (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement
           ? el.value
           : (el as HTMLElement).innerText
         )
           .split('\n')
           .map((line) => line.trim().slice(0, 200))
-          .filter((line) => line.length >= 3),
+          // A word the page showed already isn't what the person told it: hiding "Marketing"
+          // everywhere because someone searched for it would hide the page itself.
+          .filter(
+            (line) =>
+              line.length >= 3 &&
+              (state.typed.includes(line) ||
+                !findPrivate(before, { contacts: false, typed: [line], whole: true }).length),
+          ),
       );
     }
     const shareTyped = () => {
@@ -208,7 +242,11 @@ export default defineUnlistedScript(() => {
     for (const type of ['change', 'focusout', 'submit', 'pagehide'])
       window.addEventListener(type, shareTyped, on);
     const clean = (text: string) =>
-      scrub(text, { contacts: state.options.contacts, typed: [...state.typed, ...typedHere()] });
+      scrub(text, {
+        contacts: state.options.contacts,
+        typed: [...state.typed, ...typedHere()],
+        whole: true,
+      });
 
     // ---- Copies of the page --------------------------------------------------
     function copy(clicked: Element | null) {
@@ -248,6 +286,7 @@ export default defineUnlistedScript(() => {
     let picking = false;
 
     function press(event: MouseEvent, el: Element, x: number, y: number): Current {
+      panel?.leave();
       const id = crypto.randomUUID();
       const view = window.visualViewport;
       const zoom = view?.scale ?? 1;
@@ -470,8 +509,9 @@ export default defineUnlistedScript(() => {
           if (type !== 'click' || !(el instanceof Element) || el === document.documentElement)
             return;
           outline(null);
-          masks.hideNow(el);
-          void send({ t: 'hide', part: { origin: location.origin, ...selectorFor(el) } });
+          const part = { origin: location.origin, ...selectorFor(el) };
+          masks.hideNow(el, part);
+          void send({ t: 'hide', part });
         },
         pickListeners,
       );
@@ -491,9 +531,14 @@ export default defineUnlistedScript(() => {
         masks.update(next.options, next.typed, next.hidden);
         panel?.update(next);
       },
-      async prepare(): Promise<Prepared | undefined> {
-        panel?.setVisible(false);
-        masks.hideFrames(true);
+      async prepare(now: boolean): Promise<Prepared | undefined> {
+        if (panel?.busy && !now) {
+          missed = true;
+          return;
+        }
+        missed = false;
+        panel?.hold();
+        masks.coverFrames();
         // Two frames: one to apply the change, one to be sure it is on screen.
         const drawn = await Promise.race([
           new Promise<boolean>((r) =>
@@ -507,12 +552,17 @@ export default defineUnlistedScript(() => {
           return;
         }
         reported = 0;
-        return describe();
+        return describe([]);
       },
       release(): Prepared {
-        panel?.setVisible(true);
-        masks.hideFrames(false);
-        return describe();
+        const covers = masks.uncoverFrames();
+        panel?.free();
+        if (intro) {
+          // After the first picture, so that one is there when the first click comes.
+          intro = false;
+          panel?.notice(state.strings['intro'] ?? '', 5000);
+        }
+        return describe(covers);
       },
       copy: (id: string) => copyFor(id, null),
       notice(key: string) {
@@ -533,8 +583,9 @@ export default defineUnlistedScript(() => {
       },
     };
 
-    function describe(): Prepared {
+    function describe(covers: Box[]): Prepared {
       return {
+        covers,
         doc,
         title: clean(document.title),
         width: innerWidth,

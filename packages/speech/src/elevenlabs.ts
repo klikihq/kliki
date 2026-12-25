@@ -14,6 +14,7 @@ const Voices = z.object({
       voice_id: z.string(),
       name: z.string(),
       category: z.string().nullish(),
+      is_owner: z.boolean().nullish(),
       labels: z.record(z.string(), z.unknown()).nullish(),
     }),
   ),
@@ -48,16 +49,24 @@ export function elevenLabs(options: {
 
   return {
     async voices() {
-      // Only their own ready-made ones. The account's clones belong to people.
-      return (await list('category=premade'))
-        .filter((v) => v.category === 'premade')
-        .map((v) => ({
-          id: v.voice_id,
-          name: v.name,
-          about: ['gender', 'accent', 'age']
-            .flatMap((k) => (typeof v.labels?.[k] === 'string' ? [v.labels[k]] : []))
-            .join(', '),
-        }));
+      // Their "Default" voices end on 31 December 2026. Since then an account has the ones
+      // somebody added from the Voice Library, or designed with words.
+      const [ready, library, designed] = await Promise.all(
+        ['voice_type=default', 'voice_type=community', 'category=generated'].map(list),
+      );
+      // Never a clone somebody made in this account: that voice belongs to a person.
+      const allowed = [
+        ...ready!.filter((v) => v.category === 'premade'),
+        ...library!.filter((v) => v.category !== 'cloned' && v.is_owner !== true),
+        ...designed!.filter((v) => v.category === 'generated'),
+      ];
+      return [...new Map(allowed.map((v) => [v.voice_id, v])).values()].map((v) => ({
+        id: v.voice_id,
+        name: v.name,
+        about: ['gender', 'accent', 'age']
+          .flatMap((k) => (typeof v.labels?.[k] === 'string' ? [v.labels[k]] : []))
+          .join(', '),
+      }));
     },
 
     async speak({ voice, text, lang, speed }) {

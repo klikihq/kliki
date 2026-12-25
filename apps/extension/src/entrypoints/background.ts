@@ -95,6 +95,7 @@ async function badge() {
   const text = !active ? '' : active.blocked ? '!' : active.paused ? 'II' : String(active.count);
   await chrome.action.setBadgeBackgroundColor({ color: active?.blocked ? '#b42318' : '#17161c' });
   await chrome.action.setBadgeText({ text });
+  await chrome.action.setTitle({ title: '' });
 }
 
 const strings = {
@@ -111,8 +112,7 @@ const strings = {
   cancel: t('extension.cancel'),
   cancelConfirm: t('extension.cancelConfirm'),
   keep: t('extension.keep'),
-  tooQuick: t('extension.tooQuick'),
-  captured: t('extension.captured'),
+  intro: t('extension.intro'),
   failed: t('extension.captureFailed'),
   full: t('extension.full'),
 };
@@ -148,13 +148,13 @@ const notice = (tabId: number, key: keyof typeof strings) =>
 // ---------------------------------------------------------------------------
 
 /** Takes a picture of the tab, one at a time and never faster than Chrome allows. */
-function capture(tabId: number): Promise<StoredFrame | null> {
+function capture(tabId: number, now = false): Promise<StoredFrame | null> {
   const tab = tabState(tabId);
   tab.capturing ??= (captureQueue = captureQueue.then(async () => {
     try {
       const wait = lastCapture + CAPTURE_GAP - Date.now();
       if (wait > 0) await sleep(wait);
-      return await takePicture(tabId, tab);
+      return await takePicture(tabId, tab, now);
     } catch {
       return null;
     } finally {
@@ -164,13 +164,13 @@ function capture(tabId: number): Promise<StoredFrame | null> {
   return tab.capturing;
 }
 
-async function takePicture(tabId: number, tab: Tab): Promise<StoredFrame | null> {
+async function takePicture(tabId: number, tab: Tab, now: boolean): Promise<StoredFrame | null> {
   const rec = await load();
   if (!rec) return null;
   const info = await chrome.tabs.get(tabId);
   if (!info.active) return null;
-  // The page hides our control and confirms its masks are on. No answer, no picture.
-  const before = await toTab<Prepared | undefined>(tabId, { t: 'prepare' }, 0);
+  // The page confirms its masks are on and our control is away. No answer, no picture.
+  const before = await toTab<Prepared | undefined>(tabId, { t: 'prepare', now }, 0);
   if (!before) return null;
   const generation = tab.generation;
   const at = Date.now();
@@ -188,7 +188,7 @@ async function takePicture(tabId: number, tab: Tab): Promise<StoredFrame | null>
   const frame: StoredFrame = {
     tabId,
     recordingId: rec.id,
-    image: await (await fetch(data)).blob(),
+    image: await paintOver(await (await fetch(data)).blob(), after),
     at,
     generation,
     clean: tab.generation === generation,
@@ -201,6 +201,21 @@ async function takePicture(tabId: number, tab: Tab): Promise<StoredFrame | null>
   tab.frame = frame;
   await saveFrame(frame);
   return frame;
+}
+
+/** Embedded pages we can't look into are covered here, so nothing blinks in the page itself. */
+async function paintOver(picture: Blob, { covers, width }: Prepared): Promise<Blob> {
+  if (!covers.length) return picture;
+  const image = await createImageBitmap(picture);
+  const canvas = new OffscreenCanvas(image.width, image.height);
+  const c = canvas.getContext('2d')!;
+  c.drawImage(image, 0, 0);
+  c.fillStyle = '#c9c9d2';
+  const scale = image.width / width;
+  // A pixel more on each side, for what rounding leaves.
+  for (const { x, y, w, h } of covers)
+    c.fillRect(x * scale - 1, y * scale - 1, w * scale + 2, h * scale + 2);
+  return canvas.convertToBlob({ type: 'image/png' });
 }
 
 /** The newest picture of the tab, also after this script was restarted. */
@@ -229,13 +244,13 @@ async function frameForPress(tabId: number, rec: Active) {
   // The page changed since. A picture under way, or one taken right now, still
   // counts if the page hadn't changed by the time it was done.
   const quick = tab.capturing || Date.now() - lastCapture >= CAPTURE_GAP;
-  const fresh = quick ? await capture(tabId) : null;
+  const fresh = quick ? await capture(tabId, true) : null;
   if (fresh?.clean && fresh.generation === generation) return { frame: fresh, uncertain: false };
   if (newest) {
     const close = pressed - newest.at < RECENT && newest.at > lastCommit;
     return { frame: newest, uncertain: !close };
   }
-  return { frame: fresh ?? (await capture(tabId)), uncertain: true };
+  return { frame: fresh ?? (await capture(tabId, true)), uncertain: true };
 }
 
 // ---------------------------------------------------------------------------
@@ -298,7 +313,7 @@ async function addStep(
   }
   // The page has already masked these; this also catches text typed on earlier pages.
   const clean = (text: string) =>
-    scrub(text, { contacts: rec.options.contacts, typed: active?.typed ?? [] });
+    scrub(text, { contacts: rec.options.contacts, typed: active?.typed ?? [], whole: true });
   const label = clean(press.label).slice(0, RECORDING_LIMITS.label);
   await saveStep({
     id: press.id,
@@ -319,8 +334,14 @@ async function addStep(
   active.count += 1;
   await save();
   await broadcast();
-  if (press.action === 'manual') await notice(tabId, 'captured');
-  else if (uncertain) await notice(tabId, 'tooQuick');
+  if (uncertain) await doubt();
+}
+
+/** Says on the toolbar button that the person was quick. In the page it would be in the way. */
+async function doubt() {
+  await chrome.action.setBadgeBackgroundColor({ color: '#b54708' });
+  await chrome.action.setTitle({ title: t('extension.tooQuick') });
+  setTimeout(() => void badge(), 3000);
 }
 
 /** Waits a moment for something a page is still sending. */
@@ -356,7 +377,7 @@ async function captureNow() {
   if (!tab?.id || !rec.tabs.includes(tab.id)) return;
   const tabId = tab.id;
   await tabState(tabId).capturing;
-  const frame = await capture(tabId);
+  const frame = await capture(tabId, true);
   const id = crypto.randomUUID();
   if (rec.options.pages) await toTab(tabId, { t: 'copy', id }, 0).catch(() => undefined);
   await inOrder(() =>
@@ -581,6 +602,11 @@ export default defineBackground(() => {
           await newestFrame(tabId, rec.id);
           tab.generation += 1;
           await setBlocked(false);
+        }
+        if (sender.frameId === 0 && !rec.greeted) {
+          rec.greeted = true;
+          await save();
+          return { ...pageState(rec), intro: true };
         }
         return pageState(rec);
       case 'dirty':

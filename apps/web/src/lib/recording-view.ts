@@ -1,8 +1,8 @@
 /** What the page of a running recording knows. Safe in the browser: types and small helpers only. */
 import type { Ask, EndReason, Mode } from '@kliki/autopilot';
 
-export type RunStatus = 'questions' | 'review' | 'active' | 'ended';
-export type RunEnd = EndReason | 'server_stopped' | 'month_limit';
+export type RunStatus = 'exploring' | 'questions' | 'review' | 'active' | 'ended';
+export type RunEnd = EndReason | 'server_stopped' | 'month_limit' | 'no_plan';
 
 export type RunState = {
   /** Goes up with every change. */
@@ -16,6 +16,8 @@ export type RunState = {
   /** Position in the plan, from 0. */
   current: number;
   recorded: number;
+  /** Pages looked at before the plan. */
+  seen: number;
   endReason: RunEnd | null;
   /** US dollars so far, the plan included. */
   spent: number;

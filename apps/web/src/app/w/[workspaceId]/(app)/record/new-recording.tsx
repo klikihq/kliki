@@ -121,7 +121,7 @@ export function NewRecordingForm({
           {t('recordings.makePlan')}
         </SubmitButton>
         <span role="status" className="ml-3 text-sm text-muted">
-          {pending ? t('recordings.planning') : ''}
+          {pending ? t('recordings.starting') : ''}
         </span>
       </div>
     </form>

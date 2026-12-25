@@ -5,6 +5,7 @@ import {
   Changes,
   CostLimit,
   estimateTokens,
+  Exploration,
   NoBrowser,
   openBrowser,
   Recording,
@@ -56,12 +57,42 @@ type Live = {
   userId: string;
   /** Asked to stop before the browser was open. */
   stopped: boolean;
+  /** Also ends the making of the plan, which comes after the browser. */
+  stop: AbortController;
   /** Log entries and the last writes, in order. */
   writes: Promise<unknown>;
   done: Promise<void>;
 };
-const shared = globalThis as unknown as { __recordings?: Map<string, Live> };
+const shared = globalThis as unknown as {
+  __recordings?: Map<string, Live>;
+  __keptSignIns?: Map<string, Kept>;
+};
 const live = (shared.__recordings ??= new Map());
+/** What is going on has a browser, or is being planned. */
+const GOING = ['exploring', 'active'];
+const isGoing = (status: string) => GOING.includes(status);
+
+/**
+ * The sign-in from looking around, for the recording that follows it. In memory only and
+ * for an hour: nothing is stored unless the person asks for it.
+ */
+type Kept = {
+  session: SavedSession;
+  sites: string[];
+  signedIn: boolean;
+  timer?: NodeJS.Timeout;
+};
+const kept = (shared.__keptSignIns ??= new Map());
+const KEPT_MS = 3_600_000;
+
+function forget(runId: string) {
+  clearTimeout(kept.get(runId)?.timer);
+  kept.delete(runId);
+}
+function keep(runId: string, what: Kept) {
+  forget(runId);
+  kept.set(runId, { ...what, timer: setTimeout(() => kept.delete(runId), KEPT_MS).unref() });
+}
 
 const browserSettings = () => {
   const env = getEnv();
@@ -113,10 +144,19 @@ async function plan(
   run: { id: string; workspaceId: string; userId: string },
   request: RecordingRequest,
   answers: { question: string; answer: string }[],
+  seen: Exploration | null,
+  signal?: AbortSignal,
 ) {
   const ai = await aiFor(run.workspaceId, { userId: run.userId, purpose: 'plan', runId: run.id });
+  const limit = AbortSignal.timeout(180_000);
   try {
-    const { value } = await askForPlan(ai, request, answers, AbortSignal.timeout(180_000));
+    const { value } = await askForPlan(
+      ai,
+      request,
+      answers,
+      seen,
+      signal ? AbortSignal.any([limit, signal]) : limit,
+    );
     if (!value.plan && !value.questions.length) throw new RuleError('recordings.errors.noPlan');
     return value;
   } catch (error) {
@@ -124,22 +164,97 @@ async function plan(
   }
 }
 
+/** Opens the site and looks around. The plan is made from what was seen there. */
 export async function createRun(actorId: string, workspaceId: string, input: RecordingRequest) {
   await requireAccess(workspaceId, actorId, 'demos.edit');
   const request = RecordingRequest.parse({ ...input, url: checkStart(input.url) });
   if (!(await rateLimit(`plan:${actorId}`, 30, 3600))) throw new RuleError('common.rateLimited');
+  await aiReady(workspaceId);
   const run = { id: randomUUID(), workspaceId, userId: actorId };
-  const { plan: made, questions } = await plan(run, request, []);
-  await db.recordingRun.create({
-    data: {
-      ...run,
-      request: json(request),
-      status: made ? 'review' : 'questions',
-      ...(made ? { plan: json(made) } : { questions: json(questions) }),
-    },
+  await launch(run, request, null, async () => {
+    await db.recordingRun.create({
+      data: { ...run, request: json(request), status: 'exploring', heartbeatAt: new Date() },
+    });
+    return true;
+  }).catch(async (error: unknown) => {
+    await db.recordingRun.deleteMany({ where: { id: run.id } });
+    throw error;
   });
   return run.id;
 }
+
+/** Looks around once more, after that ended without a plan. */
+export async function exploreAgain(actorId: string, runId: string) {
+  const run = await runFor(actorId, runId);
+  if (run.status !== 'ended' || run.plan) return;
+  const request = RecordingRequest.parse(run.request);
+  checkStart(request.url);
+  if (!(await rateLimit(`plan:${actorId}`, 30, 3600))) throw new RuleError('common.rateLimited');
+  await aiReady(run.workspaceId);
+  await launch(run, request, null, async () => {
+    const { count } = await db.recordingRun.updateMany({
+      where: { id: runId, status: 'ended' },
+      data: { status: 'exploring', endReason: null, endedAt: null, heartbeatAt: new Date() },
+    });
+    return count > 0;
+  }).catch(async (error: unknown) => {
+    await db.recordingRun.updateMany({
+      where: { id: runId, status: 'exploring' },
+      data: { status: 'ended', endReason: 'failed', endedAt: new Date() },
+    });
+    throw error;
+  });
+}
+
+/** After looking around: the plan, or a question, or why there is neither. */
+async function endExploring(
+  run: { id: string; workspaceId: string; userId: string },
+  request: RecordingRequest,
+  recording: Recording,
+  entry: Live,
+  reason: RunEnd,
+) {
+  let end: RunEnd = reason;
+  if (reason === 'finished') {
+    if (recording.kept)
+      keep(run.id, {
+        session: recording.kept,
+        sites: recording.allowedSites,
+        signedIn: recording.signedIn,
+      });
+    try {
+      const made = await plan(run, request, [], recording.seen, entry.stop.signal);
+      await db.recordingRun.updateMany({
+        where: { id: run.id, status: 'exploring' },
+        data: {
+          status: made.plan ? 'review' : 'questions',
+          explored: json(recording.seen),
+          // From now on it is known that this site needs it.
+          request: json({ ...request, signIn: request.signIn || recording.signedIn }),
+          ...(made.plan ? { plan: json(made.plan) } : { questions: json(made.questions) }),
+        },
+      });
+      return;
+    } catch (error) {
+      end = entry.stopped
+        ? 'stopped'
+        : error instanceof RuleError
+          ? (planEnds[error.message] ?? 'ai_failed')
+          : 'failed';
+      if (end === 'failed')
+        console.error('Making a plan:', error instanceof Error ? error.message : error);
+    }
+  }
+  await db.recordingRun.updateMany({
+    where: { id: run.id, status: 'exploring' },
+    data: { status: 'ended', endReason: end, endedAt: new Date() },
+  });
+}
+const planEnds: Record<string, RunEnd> = {
+  'recordings.errors.noPlan': 'no_plan',
+  'recordings.errors.monthLimit': 'month_limit',
+  'recordings.errors.costLimit': 'cost_limit',
+};
 
 export async function answerQuestions(actorId: string, runId: string, answers: string[]) {
   const run = await runFor(actorId, runId);
@@ -153,6 +268,7 @@ export async function answerQuestions(actorId: string, runId: string, answers: s
       question,
       answer: answers[i]?.trim().slice(0, 500) || 'Decide for me.',
     })),
+    run.explored ? Exploration.parse(run.explored) : null,
   );
   if (!made) throw new RuleError('recordings.errors.noPlan');
   await db.recordingRun.updateMany({
@@ -266,31 +382,8 @@ export async function approveRun(actorId: string, runId: string, input: Recordin
   // The rules may have changed since the plan was made.
   checkStart(request.url);
   if (!(await rateLimit(`record:${actorId}`, 20, 3600))) throw new RuleError('common.rateLimited');
-  const ai = await aiFor(run.workspaceId, { userId: actorId, purpose: 'record', runId });
-  const summary = await aiSummary(run.workspaceId);
-  if (
-    summary &&
-    summary.inputPrice + summary.outputPrice > 0 &&
-    summary.spent >= summary.monthlyLimit
-  )
-    throw new RuleError('recordings.errors.monthLimit');
-
-  // No waiting between these checks and taking the place.
-  for (const other of live.values())
-    if (other.userId === actorId) throw new RuleError('recordings.errors.oneAtATime');
-  if (live.size >= MAX_AT_ONCE) throw new RuleError('recordings.errors.busy');
-  const entry: Live = {
-    recording: null,
-    changes: new Changes(),
-    userId: actorId,
-    stopped: false,
-    writes: Promise.resolve(),
-    done: Promise.resolve(),
-  };
-  live.set(runId, entry);
-
-  let browser;
-  try {
+  await aiReady(run.workspaceId);
+  await launch(run, request, approved, async () => {
     const { count } = await db.recordingRun.updateMany({
       where: { id: runId, status: 'review' },
       data: {
@@ -300,30 +393,84 @@ export async function approveRun(actorId: string, runId: string, input: Recordin
         heartbeatAt: new Date(),
       },
     });
-    if (!count) {
+    return count > 0;
+  }).catch(async (error: unknown) => {
+    await db.recordingRun.updateMany({
+      where: { id: runId, status: 'active' },
+      data: { status: 'review', approvedAt: null },
+    });
+    throw error;
+  });
+}
+
+/** Set up, and the month's money isn't used up. */
+async function aiReady(workspaceId: string) {
+  const summary = await aiSummary(workspaceId);
+  if (!summary) throw new RuleError('ai.errors.notSetUp');
+  if (summary.inputPrice + summary.outputPrice > 0 && summary.spent >= summary.monthlyLimit)
+    throw new RuleError('recordings.errors.monthLimit');
+}
+
+/** Of what one recording may cost, at most this part goes to looking around. */
+const EXPLORE_SHARE = 0.4;
+
+/**
+ * Starts the browser, with an approved plan or, without one, to look around. `begin`
+ * writes that down and says whether it may go on. Throws when nothing was started.
+ */
+async function launch(
+  run: { id: string; workspaceId: string; userId: string; updatesDemoId?: string | null },
+  request: RecordingRequest,
+  approved: RecordingPlan | null,
+  begin: () => Promise<boolean>,
+) {
+  const { id: runId, userId } = run;
+  // No waiting between these checks and taking the place.
+  for (const other of live.values())
+    if (other.userId === userId) throw new RuleError('recordings.errors.oneAtATime');
+  if (live.size >= MAX_AT_ONCE) throw new RuleError('recordings.errors.busy');
+  const entry: Live = {
+    recording: null,
+    changes: new Changes(),
+    userId,
+    stopped: false,
+    stop: new AbortController(),
+    writes: Promise.resolve(),
+    done: Promise.resolve(),
+  };
+  live.set(runId, entry);
+
+  let browser;
+  try {
+    if (!(await begin())) {
       live.delete(runId);
       return;
     }
+    const purpose = approved ? 'record' : 'explore';
+    const ai = await aiFor(run.workspaceId, { userId, purpose, runId });
     const settings = browserSettings();
     const proxy = await sharedProxy(settings);
     browser = await openBrowser(settings);
     const site = new URL(request.url).host;
-    const actor = { userId: actorId, deviceId: null };
-    await startRecording(actor, {
-      id: runId,
-      workspaceId: run.workspaceId,
-      title: approved.title,
-    });
+    const actor = { userId, deviceId: null };
+    if (approved)
+      await startRecording(actor, {
+        id: runId,
+        workspaceId: run.workspaceId,
+        title: approved.title,
+      });
     await audit(db, {
-      action: 'recording.start',
-      actorId,
+      action: approved ? 'recording.start' : 'recording.explore',
+      actorId: userId,
       workspaceId: run.workspaceId,
       targetType: 'recording',
       targetId: runId,
       metadata: { site },
     });
-    let n = 0;
+    // The log goes on where looking around left off.
+    let n = await db.recordingAction.count({ where: { runId } });
     let overMonth = false;
+    const now = kept.get(runId);
     const recording = new Recording({
       browser,
       proxy,
@@ -339,7 +486,13 @@ export async function approveRun(actorId: string, runId: string, input: Recordin
       },
       request,
       plan: approved,
-      session: request.signIn ? await savedSession(run, site) : null,
+      // Signed in while looking around: not again a minute later.
+      session: now?.session ?? (request.signIn ? await savedSession(run, site) : null),
+      sites: now?.sites,
+      enough: async () => {
+        const limit = (await aiSummary(run.workspaceId))?.recordingLimit ?? 0;
+        return limit > 0 && (await spentOnRun(runId)) >= limit * EXPLORE_SHARE;
+      },
       hooks: {
         onStep: ({ step, image, planKey }) => addRecordedStep(actor, runId, step, image, planKey),
         onLog: ({ code, detail }) => {
@@ -365,7 +518,15 @@ export async function approveRun(actorId: string, runId: string, input: Recordin
       try {
         const reason = await recording.run();
         await entry.writes;
-        await endRun(run, overMonth ? 'month_limit' : reason, approved.endText);
+        const end = overMonth ? 'month_limit' : reason;
+        if (approved) {
+          forget(runId);
+          await endRun({ updatesDemoId: null, ...run }, end, approved.endText);
+        } else {
+          // The plan needs no browser, and someone else may be waiting for one.
+          await opened.close().catch(() => undefined);
+          await endExploring(run, request, recording, entry, end);
+        }
       } catch (error) {
         console.error('Prompt recording:', error instanceof Error ? error.message : error);
       } finally {
@@ -378,10 +539,6 @@ export async function approveRun(actorId: string, runId: string, input: Recordin
   } catch (error) {
     live.delete(runId);
     await browser?.close().catch(() => undefined);
-    await db.recordingRun.updateMany({
-      where: { id: runId, status: 'active' },
-      data: { status: 'review', approvedAt: null },
-    });
     if (error instanceof NoBrowser) {
       console.error('The recording browser did not start:', error.reason);
       throw new RuleError('recordings.errors.noBrowser');
@@ -431,7 +588,8 @@ export async function makeDemo(actorId: string, runId: string) {
 /** Throws a recording away, with its pictures. A demo made from it stays. */
 export async function discardRun(actorId: string, runId: string) {
   const run = await runFor(actorId, runId);
-  if (run.status === 'active' || run.demoId) throw new WorkspaceError('not_found');
+  if (isGoing(run.status) || run.demoId) throw new WorkspaceError('not_found');
+  forget(runId);
   await db.$transaction([
     db.recording.deleteMany({ where: { id: runId, demoId: null } }),
     db.recordingRun.delete({ where: { id: runId } }),
@@ -442,7 +600,7 @@ export async function discardRun(actorId: string, runId: string) {
 export async function endStaleRuns(now = new Date()) {
   await db.recordingRun.updateMany({
     where: {
-      status: 'active',
+      status: { in: GOING },
       heartbeatAt: { lt: new Date(now.getTime() - STALE_MS) },
       id: { notIn: [...live.keys()] },
     },
@@ -457,7 +615,7 @@ export async function cleanRuns(now = new Date()) {
   await db.recordingRun.deleteMany({
     where: {
       demoId: null,
-      status: { not: 'active' },
+      status: { notIn: GOING },
       createdAt: { lt: new Date(now.getTime() - RECORDING_LIMITS.keepDays * 86_400_000) },
     },
   });
@@ -476,7 +634,7 @@ export async function runState(
   news?: { after: number; signal?: AbortSignal },
 ): Promise<RunState> {
   let run = await runFor(actorId, runId);
-  if (news && run.status === 'active') {
+  if (news && isGoing(run.status)) {
     const changes = live.get(runId)?.changes;
     await (changes ? changes.after(news.after, WAIT_MS, news.signal) : pause(1000));
     run = await runFor(actorId, runId);
@@ -484,7 +642,7 @@ export async function runState(
   const entry = live.get(runId);
   // Read before the rest: a change from here on counts as news next time.
   const version = entry?.changes.version ?? 0;
-  if (run.status === 'active' && !entry) {
+  if (isGoing(run.status) && !entry) {
     await endStaleRuns();
     run = await runFor(actorId, runId);
   }
@@ -493,15 +651,16 @@ export async function runState(
     orderBy: { n: 'desc' },
     take: 200,
   });
-  const recording = run.status === 'active' ? entry?.recording : null;
+  const recording = isGoing(run.status) ? entry?.recording : null;
   return {
     version,
     status: run.status as RunStatus,
-    mode: recording?.mode ?? (run.status === 'active' ? 'starting' : null),
+    mode: recording?.mode ?? (isGoing(run.status) ? 'starting' : null),
     ask: recording?.ask ?? null,
     askId: recording?.askId ?? 0,
     thinking: recording?.thinking ?? false,
     current: recording?.current ?? 0,
+    seen: recording?.seen.pages.length ?? 0,
     recorded:
       recording?.recorded ?? (await db.recordingStep.count({ where: { recordingId: runId } })),
     endReason: run.endReason as RunEnd | null,
@@ -562,7 +721,10 @@ export type ControlInput = z.infer<typeof ControlInput>;
 export async function controlRun(actorId: string, runId: string, control: ControlInput) {
   const run = await runFor(actorId, runId);
   const entry = live.get(runId);
-  if (control.type === 'stop' && entry && !entry.recording) entry.stopped = true;
+  if (control.type === 'stop' && entry) {
+    entry.stopped = true;
+    entry.stop.abort();
+  }
   const recording = entry?.recording;
   if (!recording) return;
   switch (control.type) {
@@ -608,6 +770,19 @@ export async function getRun(actorId: string, runId: string) {
     site,
     questions: run.questions ? Questions.parse(run.questions) : [],
     plan: approved,
+    /** The pages the plan was made from. One that was seen with a menu or form open counts once. */
+    seen: run.explored
+      ? [
+          ...new Map(
+            Exploration.parse(run.explored).pages.map(({ path, title }) => [
+              path + title,
+              { path, title },
+            ]),
+          ).values(),
+        ]
+      : [],
+    /** Signed in just now, for this recording only. */
+    staysSignedIn: kept.get(run.id)?.signedIn ?? false,
     updatesDemoId: run.updatesDemoId,
     ai: summary && {
       recipient: summary.recipient,

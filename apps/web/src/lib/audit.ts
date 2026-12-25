@@ -48,6 +48,7 @@ export type AuditAction =
   | 'ai.update'
   | 'ai.remove'
   | 'recording.start'
+  | 'recording.explore'
   | 'recording.update_demo'
   | 'session.save'
   | 'session.delete'

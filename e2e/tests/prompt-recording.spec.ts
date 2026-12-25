@@ -14,7 +14,7 @@ test.skip(!!external && !docker, 'Needs a server that may record the sample prod
 const BASE = external ?? 'http://127.0.0.1:3101';
 
 test.describe.configure({ mode: 'serial' });
-test.setTimeout(90_000);
+test.setTimeout(150_000);
 
 let app: { url: string; close: () => Promise<unknown> } | undefined;
 let ai: { url: string; close: () => Promise<unknown> } | undefined;
@@ -54,7 +54,13 @@ async function plan(page: Page, start: string, prompt: string, signIn = false) {
   await page.getByLabel("I'm allowed to record this site.").check();
   await page.getByRole('button', { name: 'Make a plan' }).click();
 }
-const approve = (page: Page) => page.getByRole('button', { name: 'Approve and record' }).click();
+/** The plan comes after looking around. */
+const checkPlan = (page: Page) =>
+  expect(page.getByRole('heading', { name: 'Check the plan' })).toBeVisible({ timeout: 60_000 });
+async function approve(page: Page) {
+  await checkPlan(page);
+  await page.getByRole('button', { name: 'Approve and record' }).click();
+}
 
 test('an admin sets up AI; a wrong key is found right away', async ({ browser }) => {
   const { context, page } = await admin(browser);
@@ -117,7 +123,14 @@ test('a prompt becomes a plan, a watched recording and an unpublished draft', as
     '/inbox',
     'Show how to add a new contact named Noor Haddad, tagged as a shop owner.',
   );
-  await expect(page.getByRole('heading', { name: 'Check the plan' })).toBeVisible();
+  // It looks around first, in sight, without changing anything.
+  await expect(page.getByRole('heading', { name: 'Looking around your site' })).toBeVisible();
+  await expect(page.getByAltText('The recording browser, live')).toBeVisible({ timeout: 30_000 });
+  await page.screenshot({ path: 'test-results/record-explore.png', fullPage: true });
+  await checkPlan(page);
+  expect(await effects()).toEqual([]);
+  await page.getByText(/^Made from \d+ pages of your site$/).click();
+  await expect(page.getByText('Contacts · Harbour')).toBeVisible();
   await expect(page.getByText(/About \$\d+\.\d\d for 6 steps/)).toBeVisible();
 
   await page.screenshot({ path: 'test-results/record-plan.png', fullPage: true });
@@ -171,7 +184,7 @@ test('the person signs in by hand, and the sign-in can be kept and deleted', asy
 }) => {
   const { context, page } = await admin(browser);
   await plan(page, '/members', 'Look around after signing in', true);
-  await approve(page);
+  // Before anything else: what is behind the sign-in is what the plan is made from.
   const question = page.getByRole('alert').filter({ hasText: 'Please sign in' });
   await expect(question).toBeVisible({ timeout: 30_000 });
   const screen = page.getByRole('application', { name: /The recording browser/ });
@@ -188,11 +201,14 @@ test('the person signs in by hand, and the sign-in can be kept and deleted', asy
   await page.waitForTimeout(1500);
   await page.screenshot({ path: 'test-results/record-sign-in.png', fullPage: true });
   await question.getByRole('button', { name: "I'm signed in, continue" }).click();
+  // Not asked a second time for the recording itself.
+  await approve(page);
   await expect(page.getByText('Your draft is ready.')).toBeVisible({ timeout: 45_000 });
   expect(await page.content()).not.toMatch(/harbour-demo|maya@work/);
 
   // Next time nobody has to sign in.
   await plan(page, '/members', 'Look around after signing in', true);
+  await checkPlan(page);
   await expect(page.getByText('Your saved sign-in for')).toBeVisible();
   await approve(page);
   await expect(page.getByText('Your draft is ready.')).toBeVisible({ timeout: 45_000 });

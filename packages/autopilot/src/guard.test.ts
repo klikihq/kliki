@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { judge, neverTyped, type Facts } from './guard';
+import { judge, mayLook, neverTyped, wouldChange, type Facts } from './guard';
 
 const facts = (over: Partial<Facts>): Facts => ({
   role: 'button',
@@ -90,6 +90,38 @@ describe('what pressing something could do', () => {
     expect(field({ name: 'Card number' })).toBe('payment');
     expect(field({ hints: 'cvc' })).toBe('payment');
     expect(field({ name: 'Campaign name' })).toBeNull();
+  });
+});
+
+describe('looking around', () => {
+  it('opens links, tabs and menus, and nothing that could change something', () => {
+    const may = (over: Partial<Facts>) => mayLook(facts(over));
+    expect(may({ name: 'Campaigns', role: 'link', link: true })).toBe(true);
+    expect(may({ name: 'Broadcast', role: 'link', link: true })).toBe(true);
+    expect(may({ name: 'New campaign' })).toBe(true);
+    expect(may({ name: 'Reports', role: 'tab' })).toBe(true);
+    expect(may({ name: 'Delete account', role: 'link', link: true })).toBe(false);
+    expect(may({ name: 'Sign out', role: 'link', link: true })).toBe(false);
+    expect(may({ name: 'Broadcast' })).toBe(false);
+    expect(may({ name: 'Continue', submits: true })).toBe(false);
+    expect(may({ name: 'Away', role: 'switch' })).toBe(false);
+    expect(may({ name: 'Name', role: 'textbox' })).toBe(false);
+  });
+
+  it('stops requests that would change something, not the ones that load a page', () => {
+    const post = (path: string, pressed: boolean, body: string | null = null, method = 'POST') =>
+      wouldChange({ method, url: `https://a.example${path}`, body }, pressed);
+    expect(post('/x', true, null, 'GET')).toBe(false);
+    expect(post('/api/items/1', false, null, 'PATCH')).toBe(true);
+    expect(post('/api/documents', true)).toBe(true);
+    expect(post('/api/documents', false)).toBe(false);
+    expect(post('/api/documents/create', false)).toBe(true);
+    expect(post('/api/contacts/search', true)).toBe(false);
+    expect(post('/api/orders/list', true)).toBe(false);
+    expect(post('/api/addressBook', false)).toBe(false);
+    expect(post('/rpc/createContact', false)).toBe(true);
+    expect(post('/graphql', true, '{"query":"query { me }"}')).toBe(false);
+    expect(post('/graphql', false, '{"query":"mutation { add }"}')).toBe(true);
   });
 });
 

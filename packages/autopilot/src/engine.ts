@@ -1,5 +1,7 @@
 /**
- * Carries out an approved plan in a browser and records each step.
+ * Carries out an approved plan in a browser and records each step. Without a plan it
+ * looks around first, so that one can be made from what the product really has: then
+ * nothing is typed, saved, sent or recorded.
  *
  * What the engine guarantees, whatever the AI or the page says:
  * - only the plan's own text is ever typed;
@@ -24,10 +26,11 @@ import type {
   Page,
 } from 'playwright-core';
 import type { GuardProxy, ProxyPass } from '@kliki/netguard/proxy';
-import { judge, neverTyped, riskInText } from './guard';
+import { judge, mayLook, neverTyped, riskInText, wouldChange } from './guard';
 import { LiveScreen } from './live';
 import {
   atPoint,
+  brief,
   byRef,
   CantMask,
   maskedShot,
@@ -41,14 +44,16 @@ import {
   type View,
 } from './page';
 import {
+  EXPLORE_LIMITS,
   PLAN_LIMITS,
   screens,
+  type Exploration,
   type PlanStep,
   type RecordingPlan,
   type RecordingRequest,
   type Risk,
 } from './plan';
-import { askForCheck, askForChoice, sameText } from './questions';
+import { askForCheck, askForChoice, askForLook, sameText } from './questions';
 
 export type SavedSession = Exclude<BrowserContextOptions['storageState'], string | undefined>;
 
@@ -87,6 +92,9 @@ export type LogEntry = {
     | 'site_blocked'
     | 'address_blocked'
     | 'delete_blocked'
+    | 'change_blocked'
+    | 'looked'
+    | 'left_alone'
     | 'new_tab'
     | 'message'
     | 'hidden'
@@ -202,6 +210,14 @@ export class Recording {
   /** Position in the plan, from 0. */
   current = 0;
   recorded = 0;
+  /** What was seen while looking around. */
+  readonly seen: Exploration = { pages: [], notes: [] };
+  /** The sign-in, for the recording that follows. Never stored by this class. */
+  kept: SavedSession | null = null;
+  /** The person signed in by hand. */
+  signedIn = false;
+  /** A button was just pressed while looking around. */
+  private pressing = false;
 
   private context!: BrowserContext;
   private pages: Page[] = [];
@@ -239,18 +255,29 @@ export class Recording {
       allowPrivate: boolean;
       ai: AiProvider;
       request: RecordingRequest;
-      plan: RecordingPlan;
+      /** null: only look around. */
+      plan: RecordingPlan | null;
+      /** Other sites the person allowed while looking around. */
+      sites?: string[];
+      /** Asked before each look: whether that was enough, such as for the money. */
+      enough?: () => Promise<boolean>;
       session: SavedSession | null;
       hooks: EngineHooks;
       /** For tests. */
       limits?: { activeMs?: number; waitMs?: number };
     },
   ) {
-    this.sites = new Set([new URL(options.request.url).host]);
-    this.steps = options.plan.steps.map((step) => ({ ...step }));
+    this.sites = new Set([new URL(options.request.url).host, ...(options.sites ?? [])]);
+    this.steps = (options.plan?.steps ?? []).map((step) => ({ ...step }));
     this.live = new LiveScreen(screens[options.request.screen]);
   }
 
+  private get exploring() {
+    return !this.options.plan;
+  }
+  get allowedSites() {
+    return [...this.sites];
+  }
   private get page(): Page {
     const page = this.pages.at(-1);
     if (!page) throw new Ended('browser_lost');
@@ -273,7 +300,13 @@ export class Recording {
   }
   private log(code: LogEntry['code'], detail?: string) {
     // Host names are shown as they are; an IP address looks like a phone number to the mask.
-    const host = ['opened', 'site_blocked', 'address_blocked', 'delete_blocked'].includes(code);
+    const host = [
+      'opened',
+      'site_blocked',
+      'address_blocked',
+      'delete_blocked',
+      'change_blocked',
+    ].includes(code);
     this.options.hooks.onLog({ code, detail: host ? detail : detail && this.clean(detail) });
   }
 
@@ -286,8 +319,11 @@ export class Recording {
     let reason: EndReason;
     try {
       await this.open();
-      if (this.options.request.signIn && !this.options.session)
-        await this.askPerson({ kind: 'sign_in' });
+      if (this.options.request.signIn && !this.options.session) await this.signInByHand();
+      if (this.exploring) {
+        await this.explore();
+        this.kept = await this.session();
+      }
       for (this.current = 0; this.current < this.steps.length; this.current++) {
         this.options.hooks.onChange();
         await this.doStep(this.steps[this.current]!);
@@ -365,6 +401,16 @@ export class Recording {
           // "Nothing to show": the browser stays on the page it was on.
           return route.fulfill({ status: 204 });
         }
+        if (
+          this.exploring &&
+          wouldChange(
+            { method: req.method(), url: req.url(), body: req.postData() },
+            this.pressing || req.isNavigationRequest(),
+          )
+        ) {
+          this.log('change_blocked', new URL(req.url()).host);
+          return route.abort('blockedbyclient');
+        }
         if (req.method() === 'DELETE' && this.allowedNow !== 'delete') {
           this.log('delete_blocked', new URL(req.url()).host);
           return route.abort('blockedbyclient');
@@ -418,6 +464,8 @@ export class Recording {
     this.log('message', message);
     if (dialog.type() === 'alert' || dialog.type() === 'beforeunload')
       return dialog.accept().catch(() => undefined);
+    // Nobody approved anything yet, so the answer is no.
+    if (this.exploring) return dialog.dismiss().catch(() => undefined);
     const risk = riskInText(dialog.message());
     if (dialog.type() === 'confirm' && risk && risk === this.allowedNow)
       return dialog.accept().catch(() => undefined);
@@ -433,6 +481,133 @@ export class Recording {
       }
     })();
     await this.box;
+  }
+
+  // -------------------------------------------------------------------------
+  // Looking around
+  // -------------------------------------------------------------------------
+
+  private async signInByHand() {
+    const reply = await this.askPerson({ kind: 'sign_in' });
+    if (reply.do !== 'continue') return;
+    this.signedIn = true;
+    if (!this.exploring) return;
+    // The recording starts at this address, so that is the page to see first.
+    await this.page
+      .goto(this.options.request.url, { waitUntil: 'domcontentloaded', timeout: 30_000 })
+      .catch(() => undefined);
+  }
+
+  /** Opens the pages the demo is about, one at a time, and keeps what they say. */
+  private async explore() {
+    const { request, ai } = this.options;
+    const { pages, notes } = this.seen;
+    const known = new Set<string>();
+    const trail: string[] = [];
+    let via = 'the start page';
+    let problem: string | null = null;
+    let failed = 0;
+    let signInAsked = 0;
+    const step: PlanStep = {
+      id: 'look',
+      text: 'Look around',
+      kind: 'click',
+      value: null,
+      risk: null,
+      allowed: false,
+    };
+    for (let left = EXPLORE_LIMITS.looks; left > 0 && failed < 4; left--) {
+      try {
+        await this.ready();
+        const view = await this.look();
+        const text = brief(view, EXPLORE_LIMITS.pageText);
+        const path = new URL(view.url).pathname;
+        if (!known.has(path + text)) {
+          known.add(path + text);
+          pages.push({ path, title: view.title, via, text });
+          this.log('looked', view.title || path);
+          this.options.hooks.onChange();
+        }
+        if (await this.options.enough?.()) return;
+        // The outline is enough when a busy page can't be masked for a picture.
+        const shot = await this.shot().catch((error: unknown) => {
+          if (error instanceof CantMask) return null;
+          throw error;
+        });
+        const choice = await this.paid(
+          askForLook(
+            ai,
+            { request, view, jpeg: shot?.jpeg ?? null, trail: trail.slice(-20), left, problem },
+            this.stopper.signal,
+          ),
+        );
+        await this.gate();
+        problem = null;
+        if (choice.note) notes.push(this.clean(choice.note, 300));
+        if (choice.action === 'enough') return;
+        if (choice.action === 'sign_in') {
+          if (signInAsked++) {
+            problem = 'The person was asked already. Go on with what is there.';
+            continue;
+          }
+          await this.signInByHand();
+          via = 'signing in';
+          trail.push('signed in');
+          continue;
+        }
+        if (choice.action === 'back') {
+          await this.page.goBack({ timeout: 10_000 }).catch(() => undefined);
+          via = 'going back';
+          trail.push(via);
+          continue;
+        }
+        const pressed = await this.openPart(choice.ref, view);
+        via = `pressing ${pressed}`;
+        trail.push(pressed);
+      } catch (error) {
+        // The person passed over a sign-in: go on with what can be seen without.
+        if (error instanceof Skipped) continue;
+        // Out of time, but there is something to make a plan from.
+        if (error instanceof Ended && error.reason === 'time_limit' && pages.length) return;
+        problem = this.asProblem(error, step).found;
+        // Remembered, so that it isn't tried over and over.
+        trail.push(problem);
+        failed++;
+      }
+    }
+  }
+
+  /** Presses one thing that only opens something. Returns what it was. */
+  private async openPart(ref: string | null, view: View): Promise<string> {
+    const { locator, facts } = await this.find({ ref, x: null, y: null }, view);
+    const what = `${facts.role || 'part'} "${this.clean(facts.label, 80)}"`;
+    if (!mayLook(facts)) {
+      this.log('left_alone', facts.label || facts.role);
+      throw new Problem('', `${what} was left alone: it could change something. Pick another way.`);
+    }
+    this.offSite = null;
+    this.pressing = !facts.link && facts.role !== 'tab';
+    try {
+      await (locator as Locator).click({ timeout: 8000 });
+      await settle(this.page);
+    } finally {
+      this.pressing = false;
+    }
+    // Many products have their app on a second address of the same name. Others are elsewhere.
+    const host = this.offSite as string | null;
+    if (host && !this.sameOwner(host)) {
+      this.offSite = null;
+      throw new Problem('', `${what} leads to another site, ${host}, which is not part of this.`);
+    }
+    await this.stayOnSite();
+    const after = await this.look();
+    if (sameText(view, after)) throw new Problem('', `${what} opened nothing.`);
+    return what;
+  }
+
+  private sameOwner(host: string) {
+    const name = (h: string) => h.split(':')[0]!.split('.').slice(-2).join('.');
+    return [...this.sites].some((site) => name(site) === name(host));
   }
 
   // -------------------------------------------------------------------------
@@ -513,7 +688,7 @@ export class Recording {
         ai,
         {
           step,
-          goal: request.prompt || plan.title,
+          goal: request.prompt || (plan?.title ?? ''),
           language: request.language,
           done: this.doneNotes,
           problem,
@@ -774,6 +949,8 @@ export class Recording {
     const wall = await wallOn(this.page);
     const place = `${wall} ${new URL(this.page.url()).host}${new URL(this.page.url()).pathname}`;
     if (wall && !this.passedWalls.has(place)) {
+      // Whoever passes over a sign-in while we look around isn't asked again.
+      if (this.exploring) this.passedWalls.add(place);
       await this.leaveToPerson({ kind: wall });
       this.passedWalls.add(place);
       await settle(this.page);
@@ -804,6 +981,7 @@ export class Recording {
   private async leaveToPerson(ask: Ask) {
     const reply = await this.askPerson(ask);
     if (reply.do === 'skip') throw new Skipped();
+    if (ask.kind === 'sign_in') this.signedIn = true;
   }
 
   /** Stops the clock, asks, and waits. The person can use the browser meanwhile. */
@@ -852,7 +1030,8 @@ export class Recording {
   /** Where a pause or stop takes effect: between actions, never halfway through one. */
   private async gate() {
     if (this.stopper.signal.aborted) throw new Ended('stopped');
-    if (this.activeTime() > (this.options.limits?.activeMs ?? PLAN_LIMITS.minutes * 60_000))
+    const minutes = this.exploring ? EXPLORE_LIMITS.minutes : PLAN_LIMITS.minutes;
+    if (this.activeTime() > (this.options.limits?.activeMs ?? minutes * 60_000))
       throw new Ended('time_limit');
     if (!this.pauseAsked && !this.takeoverAsked) return;
     this.pauseClock();
@@ -972,6 +1151,7 @@ export class Recording {
 
   /** Clicks made by hand become steps too, except while signing in or paying. */
   private async recordByHand(x: number, y: number) {
+    if (this.exploring) return;
     if (this.ask && ['sign_in', 'captcha', 'payment'].includes(this.ask.kind)) return;
     if (!this.onSite(this.page.url()) || (await wallOn(this.page))) return;
     try {

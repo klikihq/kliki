@@ -87,6 +87,20 @@ export async function readPage(
   };
 }
 
+/** A page in few words for the plan: what there is to press and read, without the scaffolding. */
+export function brief(view: View, max: number): string {
+  const lines = view.text.split('\n').flatMap((line) => {
+    const said = line
+      .replace(/ \[[^\]]*\]/g, '')
+      .trim()
+      .replace(/^- /, '');
+    // "generic:" and "list:" only say that something follows.
+    return !said || /^[a-z]+:?$/.test(said) ? [] : [said];
+  });
+  const text = lines.join('\n');
+  return text.length > max ? `${text.slice(0, max)}\n(more below)` : text;
+}
+
 /** Waits until the page stops changing, for at most `limit` ms. */
 export async function settle(page: Page, limit = 6000) {
   const end = Date.now() + limit;
@@ -176,6 +190,7 @@ export async function readFacts(
       path: location.pathname,
       lang: document.documentElement.lang,
       link: tag === 'A' && /^https?:/.test((el as HTMLAnchorElement).href),
+      submits: !!input.form && ['submit', 'image'].includes(input.type),
     };
   };
   // Both kinds of target can run a function on the element; their types just differ.

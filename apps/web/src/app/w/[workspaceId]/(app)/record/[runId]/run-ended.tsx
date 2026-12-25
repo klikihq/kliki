@@ -2,7 +2,7 @@
 
 import { Alert, Button, buttonVariants } from '@kliki/ui';
 import Link from 'next/link';
-import { makeDemoAction } from '@/actions/recordings';
+import { exploreAgainAction, makeDemoAction } from '@/actions/recordings';
 import { FormMessage } from '@/components/form-bits';
 import { useT } from '@/components/i18n';
 import type { RunState } from '@/lib/recording-view';
@@ -15,12 +15,15 @@ export function RunEnded({
   runId,
   state,
   update,
+  planned,
 }: {
   workspaceId: string;
   runId: string;
   state: RunState;
   /** A "Record again": its pictures are for an existing demo. */
   update: boolean;
+  /** false: it ended while looking around, before there was a plan. */
+  planned: boolean;
 }) {
   const t = useT();
   const action = useAction();
@@ -30,7 +33,7 @@ export function RunEnded({
       {update && reason === 'finished' && state.recorded ? null : (
         <Alert tone={reason === 'finished' && state.recorded ? 'success' : 'info'}>
           {reason === 'finished' && !state.recorded ? null : `${t(`recordings.end.${reason}`)} `}
-          {state.recorded ? null : t('recordings.keepNone')}
+          {state.recorded || !planned ? null : t('recordings.keepNone')}
         </Alert>
       )}
       <div className="flex flex-wrap items-center gap-2">
@@ -47,6 +50,14 @@ export function RunEnded({
             {t('recordings.keep', { n: state.recorded })}
           </Button>
         ) : null}
+        {planned ? null : (
+          <Button
+            disabled={action.busy}
+            onClick={() => void action.run(() => exploreAgainAction(runId))}
+          >
+            {t('recordings.retry')}
+          </Button>
+        )}
         <Link
           href={`/w/${workspaceId}/record`}
           className={buttonVariants({ variant: 'secondary' })}

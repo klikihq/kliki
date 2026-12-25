@@ -19,12 +19,16 @@ export function PlanEditor({
   plan,
   ai,
   sessionFor,
+  signedInAt,
+  seen,
 }: {
   workspaceId: string;
   runId: string;
   plan: RecordingPlan;
   ai: Awaited<ReturnType<typeof getRun>>['ai'];
   sessionFor: string | null;
+  signedInAt: string | null;
+  seen: { path: string; title: string }[];
 }) {
   const t = useT();
   const { state, busy, run } = useAction();
@@ -215,8 +219,26 @@ export function PlanEditor({
         {ai && cost > ai.left ? (
           <Alert>{t('recordings.estimateOver', { left: dollars(ai.left) })}</Alert>
         ) : null}
-        {sessionFor ? (
-          <p className="text-sm text-muted">{t('recordings.usesSession', { site: sessionFor })}</p>
+        {seen.length ? (
+          <details className="text-sm">
+            <summary className="cursor-pointer font-medium">
+              {t('recordings.madeFrom', { n: seen.length })}
+            </summary>
+            <ul className="mt-2 flex flex-col gap-1 text-muted">
+              {seen.map((page, i) => (
+                <li key={i} className="break-words">
+                  {page.title || page.path}
+                </li>
+              ))}
+            </ul>
+          </details>
+        ) : null}
+        {sessionFor || signedInAt ? (
+          <p className="text-sm text-muted">
+            {sessionFor
+              ? t('recordings.usesSession', { site: sessionFor })
+              : t('recordings.staysSignedIn', { site: signedInAt ?? '' })}
+          </p>
         ) : null}
         {ai ? null : <Alert tone="error">{t('recordings.notSetUp')}</Alert>}
         {problem ? <Alert tone="error">{t('recordings.planBad')}</Alert> : null}

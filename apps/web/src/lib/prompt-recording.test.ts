@@ -26,6 +26,7 @@ import {
   createRun,
   deleteSession,
   discardRun,
+  exploreAgain,
   getRun,
   listOpenRuns,
   listSessions,
@@ -37,10 +38,38 @@ import { addRecordedStep, startRecording } from './recorder';
 import { seal } from './secrets';
 import { createWorkspace, removeMember } from './workspaces';
 
+/** What the stand-in for a browser finds. The real one is tested in e2e/recording. */
+const site = vi.hoisted(() => ({
+  end: 'finished',
+  signedIn: false,
+  /** The options of every browser that was started. */
+  started: [] as { plan: unknown; session: unknown; sites?: string[] }[],
+}));
+vi.mock('@kliki/autopilot', async (original) => ({
+  ...(await original<object>()),
+  openBrowser: () => Promise.resolve({ close: () => Promise.resolve() }),
+  sharedProxy: () => Promise.resolve({ port: 1 }),
+  Recording: class {
+    seen = {
+      pages: [{ path: '/reports', title: 'Reports', via: 'the start page', text: 'tab "Revenue"' }],
+      notes: [],
+    };
+    kept = site.signedIn ? { cookies: [], origins: [] } : null;
+    signedIn = site.signedIn;
+    allowedSites = ['127.0.0.1:4300', 'app.example.com'];
+    constructor(options: (typeof site.started)[number]) {
+      site.started.push(options);
+    }
+    run = () => Promise.resolve(site.end);
+    stop = () => undefined;
+  },
+}));
+
 setupTempStorage();
 const fake = await startFakeAi();
 afterAll(() => fake.close());
 beforeEach(async () => {
+  Object.assign(site, { end: 'finished', signedIn: false, started: [] });
   await resetDatabase();
   vi.spyOn(env, 'getEnv').mockReturnValue({ ...env.readEnv(), ALLOW_PRIVATE_NETWORK: true });
 });
@@ -74,6 +103,19 @@ async function setup() {
   await saveAiSettings(owner.id, id, settings);
   return { owner, editor, id };
 }
+
+/** Looks around and waits for what comes of it. */
+async function planned(...input: Parameters<typeof createRun>) {
+  const runId = await createRun(...input);
+  await lookedAround(runId);
+  return runId;
+}
+const lookedAround = (runId: string) =>
+  vi.waitFor(async () =>
+    expect((await db.recordingRun.findUniqueOrThrow({ where: { id: runId } })).status).not.toBe(
+      'exploring',
+    ),
+  );
 
 /** As if a browser had recorded these. */
 async function recorded(userId: string, workspaceId: string, runId: string, keys: string[]) {
@@ -209,7 +251,7 @@ describe('AI settings', () => {
 describe('plans', () => {
   it('makes a plan that only its author can see', async () => {
     const { owner, editor, id } = await setup();
-    const runId = await createRun(editor.id, id, request);
+    const runId = await planned(editor.id, id, request);
     const run = await getRun(editor.id, runId);
     expect(run.status).toBe('review');
     expect(run.plan?.steps.map((s) => s.kind)).toEqual(['click', 'click', 'show']);
@@ -224,7 +266,7 @@ describe('plans', () => {
 
   it('is refused to viewers, and to editors who were removed', async () => {
     const { owner, editor, id } = await setup();
-    const runId = await createRun(editor.id, id, request);
+    const runId = await planned(editor.id, id, request);
     const member = await db.member.findFirstOrThrow({ where: { userId: editor.id } });
     await db.member.update({ where: { id: member.id }, data: { role: 'viewer' } });
     await expect(createRun(editor.id, id, request)).rejects.toThrow('forbidden');
@@ -235,7 +277,7 @@ describe('plans', () => {
 
   it('asks at most two questions, then plans', async () => {
     const { editor, id } = await setup();
-    const runId = await createRun(editor.id, id, { ...request, prompt: 'Show me something' });
+    const runId = await planned(editor.id, id, { ...request, prompt: 'Show me something' });
     expect((await getRun(editor.id, runId)).questions).toHaveLength(2);
     await answerQuestions(editor.id, runId, ['Reports', '']);
     const run = await getRun(editor.id, runId);
@@ -245,10 +287,66 @@ describe('plans', () => {
   });
 });
 
+describe('looking around first', () => {
+  it('makes the plan from the pages that were seen', async () => {
+    const { editor, id } = await setup();
+    const runId = await planned(editor.id, id, request);
+    expect(site.started).toMatchObject([{ plan: null }]);
+    const asked = fake.seen.at(-1)!;
+    expect(asked.name).toBe('demo_plan');
+    expect(asked.text).toContain('Page 1: /reports "Reports"');
+    expect(asked.text).toContain('tab "Revenue"');
+    expect((await getRun(editor.id, runId)).seen).toEqual([{ path: '/reports', title: 'Reports' }]);
+  });
+
+  it('keeps a sign-in for the recording, in memory only', async () => {
+    const { editor, id } = await setup();
+    site.signedIn = true;
+    const runId = await planned(editor.id, id, request);
+    const run = await getRun(editor.id, runId);
+    expect(run).toMatchObject({ staysSignedIn: true, hasSession: false });
+    // Known from now on, so "Record again" asks for it at the start.
+    expect(run.request.signIn).toBe(true);
+    expect(await db.browserSession.count()).toBe(0);
+    await approveRun(editor.id, runId, run.plan!);
+    expect(site.started.at(-1)).toMatchObject({
+      session: { cookies: [] },
+      sites: ['127.0.0.1:4300', 'app.example.com'],
+    });
+    await vi.waitFor(async () =>
+      expect((await getRun(editor.id, runId)).staysSignedIn).toBe(false),
+    );
+  });
+
+  it('says why there is no plan, and can try again', async () => {
+    const { editor, id } = await setup();
+    site.end = 'cant_open';
+    const runId = await planned(editor.id, id, request);
+    expect(await runState(editor.id, runId)).toMatchObject({
+      status: 'ended',
+      endReason: 'cant_open',
+    });
+    site.end = 'finished';
+    await exploreAgain(editor.id, runId);
+    await lookedAround(runId);
+    expect((await getRun(editor.id, runId)).status).toBe('review');
+  });
+
+  it('is over when its server stopped', async () => {
+    const { editor, id } = await setup();
+    const runId = await planned(editor.id, id, request);
+    await db.recordingRun.update({
+      where: { id: runId },
+      data: { status: 'exploring', heartbeatAt: new Date(Date.now() - 120_000) },
+    });
+    expect((await runState(editor.id, runId)).status).toBe('ended');
+  });
+});
+
 describe('after a recording', () => {
   it('keeps the steps when the server stopped, and makes a draft when asked', async () => {
     const { editor, id } = await setup();
-    const runId = await createRun(editor.id, id, request);
+    const runId = await planned(editor.id, id, request);
     await recorded(editor.id, id, runId, ['s1.0', 's2.0']);
     await db.recordingRun.update({
       where: { id: runId },
@@ -265,7 +363,7 @@ describe('after a recording', () => {
 
   it('replaces only the chosen pictures and leaves the rest of the demo alone', async () => {
     const { owner, editor, id } = await setup();
-    const first = await createRun(editor.id, id, request);
+    const first = await planned(editor.id, id, request);
     await recorded(editor.id, id, first, ['s1.0', 's2.0', 's3.0']);
     const demoId = await makeDemo(editor.id, first);
     const before = readSteps(docFromUpdate(await readDocState(editor.id, demoId)));

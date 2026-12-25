@@ -13,6 +13,7 @@ import {
   createRun,
   deleteSession,
   discardRun,
+  exploreAgain,
   makeDemo,
   startAgain,
 } from '@/lib/prompt-recording';
@@ -87,6 +88,10 @@ export async function createRunAction(_prev: ActionState, form: FormData): Promi
 
 export async function answerAction(runId: string, answers: string[]): Promise<ActionState> {
   return change((userId) => answerQuestions(userId, runId, answers.slice(0, 2).map(String)));
+}
+
+export async function exploreAgainAction(runId: string): Promise<ActionState> {
+  return change((userId) => exploreAgain(userId, runId));
 }
 
 export async function approveAction(runId: string, plan: RecordingPlan): Promise<ActionState> {

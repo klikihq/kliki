@@ -690,9 +690,11 @@ model RecordingRun {
   user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   /// See RecordingRequest and RecordingPlan in packages/autopilot.
   request       Json
+  /// What was seen while looking around, for the plan. See Exploration there.
+  explored      Json?
   questions     Json?
   plan          Json?
-  /// questions, review, active or ended.
+  /// exploring, questions, review, active or ended.
   status        String
   endReason     String?
   approvedAt    DateTime? @db.Timestamptz(3)

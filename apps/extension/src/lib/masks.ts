@@ -1,5 +1,5 @@
 import { findPrivate } from '@kliki/capture';
-import type { HiddenPart, Options } from './types';
+import type { Box, HiddenPart, Options } from './types';
 
 /**
  * Hides private details in the page itself, so they are never in a picture:
@@ -8,12 +8,15 @@ import type { HiddenPart, Options } from './types';
  *   (the CSS Highlight API paints them without changing the page);
  * - parts the person picked are made invisible. Not blurred: blurred text can
  *   sometimes be worked out again;
- * - embedded pages we can't see into are left out while a picture is taken.
+ * - embedded pages we can't see into are painted over in the picture, so they stay
+ *   as they are on the screen. Ones with something in front are left out of the page
+ *   for that moment.
  */
 
 const HIGHLIGHT = 'demo-recorder-private';
 const HIDE = 'data-demo-recorder-hide';
 const FRAME_OK = 'data-demo-recorder-ok';
+const FRAME_PAINTED = 'data-demo-recorder-paint';
 
 const DOTTED = [
   'input:not([type="button"],[type="submit"],[type="reset"],[type="checkbox"],[type="radio"],[type="range"],[type="color"],[type="file"],[type="image"]):not(:placeholder-shown)',
@@ -31,7 +34,7 @@ input::-webkit-datetime-edit { color: transparent !important; -webkit-text-fill-
 `;
 
 const FRAME_CSS = `
-:is(iframe, frame):not([${FRAME_OK}]) { opacity: 0 !important; transition: none !important; animation: none !important; }
+:is(iframe, frame):not([${FRAME_OK}], [${FRAME_PAINTED}]) { opacity: 0 !important; transition: none !important; animation: none !important; }
 `;
 
 const SKIP = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'TEXTAREA']);
@@ -45,7 +48,13 @@ export class Masks {
   private readonly ranges = new Map<Text, Range[]>();
   private options: Options;
   private typed: string[] = [];
+  /** Parts to leave out on this site, and what each one turned out to be on this page. */
   private hidden: HiddenPart[] = [];
+  private readonly picked: HiddenPart[] = [];
+  private readonly found = new Map<string, Element[]>();
+  /** Texts in drawings that are hidden as a whole. */
+  private readonly drawn = new Map<Text, Element>();
+  private painted = new Map<Element, Box>();
 
   constructor(
     options: Options,
@@ -62,19 +71,42 @@ export class Masks {
   }
 
   update(options: Options, typed: string[], hidden: HiddenPart[]) {
+    const next = options.typed ? typed : [];
     const textChanged =
-      options.contacts !== this.options.contacts || typed.length !== this.typed.length;
+      options.contacts !== this.options.contacts ||
+      next.length !== this.typed.length ||
+      next.at(-1) !== this.typed.at(-1);
     this.options = options;
-    this.typed = options.typed ? typed : [];
-    this.hidden = hidden.filter(
-      (h) => h.origin === location.origin && (h.path === null || h.path === location.pathname),
-    );
+    this.typed = next;
+    this.hidden = hidden.filter((h) => h.origin === location.origin);
     if (textChanged) for (const root of this.roots) this.scan(root);
     this.hideParts();
   }
 
-  hideFrames(hide: boolean) {
-    this.frameSheet.disabled = !hide;
+  /** Before a picture: finds the embedded pages to paint over, and leaves out the rest. */
+  coverFrames() {
+    this.painted.clear();
+    // Zoomed in, places on the page and in the picture differ.
+    if ((window.visualViewport?.scale ?? 1) === 1)
+      for (const root of this.roots)
+        for (const frame of root.querySelectorAll(`:is(iframe, frame):not([${FRAME_OK}])`)) {
+          const box = boxOf(frame);
+          if (!box || !inFront(root, frame, box)) continue;
+          frame.setAttribute(FRAME_PAINTED, '');
+          this.painted.set(frame, box);
+        }
+    this.frameSheet.disabled = false;
+  }
+
+  /** After a picture: where to paint. Covers the way from the old place to the new one. */
+  uncoverFrames(): Box[] {
+    this.frameSheet.disabled = window.top === window;
+    const boxes = [...this.painted].map(([frame, before]) => {
+      frame.removeAttribute(FRAME_PAINTED);
+      return around(before, boxOf(frame) ?? before);
+    });
+    this.painted.clear();
+    return boxes;
   }
 
   private addRoot(root: Document | ShadowRoot) {
@@ -125,13 +157,17 @@ export class Masks {
   private checkText(node: Text) {
     for (const range of this.ranges.get(node) ?? []) this.highlight.delete(range);
     this.ranges.delete(node);
-    const spans = findPrivate(node.data, { contacts: this.options.contacts, typed: this.typed });
-    if (!spans.length) return;
-    if (node.parentElement instanceof SVGElement) {
+    const wasDrawn = this.drawn.delete(node);
+    const spans = findPrivate(node.data, this.privacy());
+    if (spans.length && node.parentElement instanceof SVGElement) {
       // Highlights aren't painted on SVG text.
+      this.drawn.set(node, node.parentElement);
       node.parentElement.setAttribute(HIDE, '');
       return;
     }
+    // A chart that now says something harmless there is shown again.
+    if (wasDrawn) this.hideParts();
+    if (!spans.length) return;
     this.ranges.set(
       node,
       spans.map(({ start, end }) => {
@@ -144,31 +180,65 @@ export class Masks {
     );
   }
 
+  private privacy() {
+    return { contacts: this.options.contacts, typed: this.typed, whole: true };
+  }
+
+  /**
+   * Hides the picked parts, and shows what is hidden no longer: single-page apps use the
+   * same elements again for other pages.
+   */
   hideParts() {
-    for (const part of this.hidden)
-      for (const root of this.roots) {
-        try {
-          for (const el of root.querySelectorAll(part.selector))
-            if (!el.hasAttribute(HIDE)) el.setAttribute(HIDE, '');
-        } catch {
-          // A selector this page can't read hides nothing here.
-        }
+    const wanted = new Set<Element>(this.drawn.values());
+    for (const part of [...this.hidden, ...this.picked]) {
+      const key = keyOf(part);
+      if (part.path !== null && part.path !== location.pathname) {
+        this.found.delete(key);
+        continue;
       }
+      // The same element for as long as it is there: its place in a list can change.
+      let elements = (this.found.get(key) ?? []).filter((el) => el.isConnected);
+      if (!elements.length)
+        elements = [...this.roots].flatMap((root) => {
+          try {
+            return [...root.querySelectorAll(part.selector)];
+          } catch {
+            return []; // A selector this page can't read hides nothing here.
+          }
+        });
+      this.found.set(key, elements);
+      for (const el of elements) wanted.add(el);
+    }
+    for (const root of this.roots)
+      for (const el of root.querySelectorAll(`[${HIDE}]`))
+        if (!wanted.has(el)) el.removeAttribute(HIDE);
+    for (const el of wanted) if (!el.hasAttribute(HIDE)) el.setAttribute(HIDE, '');
+  }
+
+  /** Every text on the page now, except what is in this field. */
+  allText(field: Element): string {
+    const out: string[] = [];
+    for (const root of this.roots) {
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      for (let n = walker.nextNode(); n; n = walker.nextNode())
+        if (!SKIP.has(n.parentElement?.tagName ?? '') && !field.contains(n))
+          out.push((n as Text).data);
+    }
+    return out.join('\n');
   }
 
   /** The same rules for a copy of the page: dots in place of what is covered. */
   readonly cover = (text: string): string => {
     let out = text;
-    for (const { start, end } of findPrivate(text, {
-      contacts: this.options.contacts,
-      typed: this.typed,
-    }))
+    for (const { start, end } of findPrivate(text, this.privacy()))
       out = out.slice(0, start) + '\u2022'.repeat(end - start) + out.slice(end);
     return out;
   };
   readonly ownSheet = (sheet: CSSStyleSheet) => sheet === this.sheet || sheet === this.frameSheet;
 
-  hideNow(el: Element) {
+  hideNow(el: Element, part: HiddenPart) {
+    this.picked.push(part);
+    this.found.set(keyOf(part), [el]);
     el.setAttribute(HIDE, '');
   }
 
@@ -179,6 +249,7 @@ export class Masks {
         for (const range of ranges) this.highlight.delete(range);
         this.ranges.delete(node);
       }
+    for (const node of this.drawn.keys()) if (!node.isConnected) this.drawn.delete(node);
   }
 
   remove() {
@@ -187,18 +258,53 @@ export class Masks {
       root.adoptedStyleSheets = root.adoptedStyleSheets.filter(
         (s) => s !== this.sheet && s !== this.frameSheet,
       );
-      for (const el of root.querySelectorAll(`[${HIDE}],[${FRAME_OK}]`)) {
+      for (const el of root.querySelectorAll(`[${HIDE}],[${FRAME_OK}],[${FRAME_PAINTED}]`)) {
         el.removeAttribute(HIDE);
         el.removeAttribute(FRAME_OK);
+        el.removeAttribute(FRAME_PAINTED);
       }
     }
     this.roots.clear();
   }
 }
 
+const keyOf = (part: HiddenPart) => `${part.path ?? ''} ${part.selector}`;
+
+/** Where it is on the screen, or null when nobody can see it. */
+function boxOf(el: Element): Box | null {
+  const r = el.getBoundingClientRect();
+  const x = Math.max(0, r.left);
+  const y = Math.max(0, r.top);
+  const w = Math.min(innerWidth, r.right) - x;
+  const h = Math.min(innerHeight, r.bottom) - y;
+  const shown =
+    w > 0 && h > 0 && el.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+  return shown ? { x, y, w, h } : null;
+}
+
+const around = (a: Box, b: Box): Box => {
+  const x = Math.min(a.x, b.x);
+  const y = Math.min(a.y, b.y);
+  return {
+    x,
+    y,
+    w: Math.max(a.x + a.w, b.x + b.w) - x,
+    h: Math.max(a.y + a.h, b.y + b.h) - y,
+  };
+};
+
+/** Nothing of the page lies over it or cuts it off, as far as nine points can tell. */
+const inFront = (root: Document | ShadowRoot, el: Element, box: Box) =>
+  [0.08, 0.5, 0.92].every((across) =>
+    [0.08, 0.5, 0.92].every(
+      (down) => root.elementFromPoint(box.x + box.w * across, box.y + box.h * down) === el,
+    ),
+  );
+
 export const HIDDEN_PARTS = `[${HIDE}]`;
 export const frameIsMasked = (el: Element) => el.hasAttribute(FRAME_OK);
-export const isOurAttribute = (name: string | null) => name === HIDE || name === FRAME_OK;
+export const isOurAttribute = (name: string | null) =>
+  name === HIDE || name === FRAME_OK || name === FRAME_PAINTED;
 export const markFrame = (el: Element, ok: boolean) =>
   ok ? el.setAttribute(FRAME_OK, '') : el.removeAttribute(FRAME_OK);
 

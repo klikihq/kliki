@@ -39,6 +39,11 @@ export async function startFakeSpeech(port = 0, host = '127.0.0.1') {
     spoken: [] as { voice: string; text: string; speed: number; lang: string }[],
     /** Answers these kinds of request with this status instead. */
     fail: {} as Partial<Record<'speak' | 'hear' | 'make' | 'delete' | 'list', number>>,
+    /** Its "Default" voices end with 2026; library voices are there once somebody adds them. */
+    defaults: true,
+    library: false,
+    /** What the next refusal says, besides its status. */
+    refusal: 'made_to_fail',
     unproven: false,
     /** Runs while a text is being spoken, before the answer. */
     whileSpeaking: null as (() => Promise<void>) | null,
@@ -60,7 +65,7 @@ export async function startFakeSpeech(port = 0, host = '127.0.0.1') {
       const problem = (status: number, code: string) => json(status, { detail: { code } });
       const fails = (what: keyof typeof state.fail) => {
         const status = state.fail[what];
-        if (status) problem(status, 'made_to_fail');
+        if (status) problem(status, state.refusal);
         return !!status;
       };
       const url = new URL(request.url!, 'http://x');
@@ -87,9 +92,23 @@ export async function startFakeSpeech(port = 0, host = '127.0.0.1') {
           { voice_id: 'anna', name: 'Anna', category: 'premade', labels: { gender: 'female' } },
           { voice_id: 'ben', name: 'Ben', category: 'premade', labels: { gender: 'male' } },
         ];
+        // Added from their library by somebody, and a colleague's clone that is shared there too.
+        const library = [
+          { voice_id: 'iris', name: 'Iris', category: 'professional', is_owner: false },
+          { voice_id: 'boss', name: 'The boss', category: 'professional', is_owner: true },
+        ];
+        const type = url.searchParams.get('voice_type');
         const voices = search
           ? cloned.filter((v) => v.name.includes(search))
-          : [...ready, ...cloned];
+          : type === 'default'
+            ? state.defaults
+              ? ready
+              : []
+            : type === 'community'
+              ? state.library
+                ? library
+                : []
+              : cloned.filter((v) => v.category === url.searchParams.get('category'));
         return json(200, { voices, has_more: false });
       }
       const speak = own
@@ -101,7 +120,7 @@ export async function startFakeSpeech(port = 0, host = '127.0.0.1') {
         const voice = own ? String(body.voice) : decodeURIComponent((speak as RegExpExecArray)[1]!);
         const known = own
           ? voice === 'river' || [...state.voices.values()].includes(voice)
-          : ['anna', 'ben'].includes(voice) || state.voices.has(voice);
+          : ['anna', 'ben'].includes(voice) || voice === 'iris' || state.voices.has(voice);
         if (!known) return problem(404, 'voice_not_found');
         const text = String(body.text ?? body.input);
         const speed = Number(body.speed ?? (body.voice_settings as { speed: number }).speed);

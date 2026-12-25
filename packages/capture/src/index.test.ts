@@ -11,12 +11,49 @@ describe('private details', () => {
     ['(555) 010-4477', '•••'],
     ['9876543210', '•••'],
     ['Card 4242 4242 4242 4242', 'Card •••'],
+    ['4111 1111 1111 1111 12/27', '••• 12/27'],
+    ['ref 20260001 4111111111111111', 'ref 20260001 •••'],
+    ['01 23 45 67 89', '•••'],
+    ['098765 43210', '•••'],
+    ['555-0104', '•••'],
+    ['12 34 56 79', '•••'],
+    ['919876543210', '•••'],
+    ['https://wa.me/919876543210', 'https://wa.me/•••'],
+    ['1-800-555-0104', '•••'],
   ])('hides %s', (text, expected) => expect(scrub(text, on)).toBe(expected));
 
-  it.each(['Order 1048213', '2026-12-23', '23/12/2026', 'Total 1,299.00', 'Version 1.2.3', '100%'])(
-    'keeps %s',
-    (text) => expect(scrub(text, on)).toBe(text),
-  );
+  it.each([
+    'Order 1048213',
+    '2026-12-23',
+    '23/12/2026',
+    'Total 1,299.00',
+    'Version 1.2.3',
+    '100%',
+    '2026-12-23 10:30',
+    '2025-2026',
+    '2024 2025 2026',
+    '1 2 3 4 5 6 7 8',
+    '100 200 300 400',
+    '1.234.567',
+    '12 345 678',
+    '$1234567.89',
+    '₹ 10 000 000',
+    '192.168.10.250',
+    'INV-2026-00123',
+    '#2026-000123',
+    'Order 1766671200',
+    'ID 1766671200123',
+    '10.30-11.30',
+    'react@19.2.0',
+    'sku 1234567890128',
+  ])('keeps %s', (text) => expect(scrub(text, on)).toBe(text));
+
+  it('hides short words that were typed only as whole words', () => {
+    const options = { contacts: false, typed: ['art', '你好吗', 'Spring sale'], whole: true };
+    expect(scrub('Start art, article ART.', options)).toBe('Start •••, article •••.');
+    expect(scrub('说你好吗说', options)).toBe('说•••说');
+    expect(scrub('Offspring sales', options)).toBe('Off•••s');
+  });
 
   it('leaves contacts alone when switched off, but never card numbers', () => {
     expect(scrub('a@b.co 4242424242424242', { contacts: false })).toBe('a@b.co •••');

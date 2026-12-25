@@ -579,6 +579,112 @@ test('private details look the same whatever they say', async () => {
   await page.close();
 });
 
+test('nothing blinks while someone clicks, and ordinary text stays', async () => {
+  const page = await context.newPage();
+  await page.goto(apps.hosts['calm']!);
+  await startRecording(page);
+  const control = page.locator('html > [popover="manual"]');
+  // It says where it is once, after the first picture.
+  await expect(control).toBeVisible();
+  const more = page.getByRole('button', { name: 'Load more' });
+  await more.click();
+  await expect(control).toBeHidden();
+
+  // Looks at every frame that is drawn, as an eye would.
+  await page.evaluate(() => {
+    const watch = window as unknown as { blinks: string[] };
+    watch.blinks = [];
+    const bar = document.querySelector('html > [popover="manual"]')!;
+    const frame = document.querySelector('#closed')!;
+    const look = () => {
+      if (getComputedStyle(bar).visibility !== 'hidden') watch.blinks.push('bar');
+      if (getComputedStyle(frame).opacity !== '1') watch.blinks.push('frame');
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  for (let i = 0; i < 4; i++) {
+    await settle(page);
+    await more.click();
+  }
+  await settle(page);
+  await expect.poll(count).toBe(5);
+
+  // A search for a word the page shows anyway doesn't hide it. What is new is hidden.
+  await page.getByLabel('Search').click();
+  await page.keyboard.type('Marketing');
+  await settle(page);
+  await page.getByRole('button', { name: 'Marketing plan' }).click();
+  await settle(page);
+  await page.getByLabel('Search').fill('Zorilla');
+  await settle(page);
+  await page.getByRole('button', { name: 'About' }).click();
+  await expect.poll(count).toBe(8);
+  expect(await page.evaluate(() => (window as unknown as { blinks: string[] }).blinks)).toEqual([]);
+  const steps = await storedStepsFromExtension();
+  expect(steps.slice(-3).map((s) => s.caption)).toEqual([
+    'Click the Search field.',
+    'Click Marketing plan.',
+    'Click About •••.',
+  ]);
+  expect(steps.filter((s) => s.uncertain).length).toBeLessThanOrEqual(1);
+
+  // The embedded page nobody could mask is painted over in the picture.
+  await page.bringToFront();
+  const box = (await page.locator('#closed').boundingBox())!;
+  const reader = await context.newPage();
+  await reader.goto(`chrome-extension://${extensionId}/upload.html`);
+  const colour = await reader.evaluate(
+    async ({ x, y, w, h }) => {
+      const steps = await new Promise<{ index: number; image: Blob }[]>((resolve) => {
+        const open = indexedDB.open('recorder');
+        open.onsuccess = () => {
+          const get = open.result.transaction('steps').objectStore('steps').getAll();
+          get.onsuccess = () => {
+            open.result.close();
+            resolve(get.result);
+          };
+        };
+      });
+      const image = await createImageBitmap(steps.at(-1)!.image);
+      const canvas = new OffscreenCanvas(image.width, image.height);
+      const c = canvas.getContext('2d')!;
+      c.drawImage(image, 0, 0);
+      return [
+        [x + 2, y + 2],
+        [x + w / 2, y + h / 2],
+        [x + w - 3, y + h - 3],
+      ].map(([a, b]) => [...c.getImageData(a! * 2, b! * 2, 1, 1).data].slice(0, 3).join());
+    },
+    { x: box.x, y: box.y, w: box.width, h: box.height },
+  );
+  expect(colour).toEqual(Array(3).fill('201,201,210'));
+  await reader.close();
+
+  // A part that was hidden doesn't stay hidden when the app shows another page in its place.
+  const pop = await popup();
+  await pop.evaluate(() => chrome.runtime.sendMessage({ t: 'control', action: 'pick' }));
+  await pop.close();
+  await page.bringToFront();
+  await expect(control).toBeVisible();
+  await page.locator('.part').click();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.part')).toHaveCSS('opacity', '0');
+  await page.getByRole('button', { name: 'Other page' }).click();
+  await expect(page.locator('.part')).toHaveText('Opening hours');
+  await expect(page.locator('.part')).toHaveCSS('opacity', '1');
+
+  // The control comes when the mouse rests in its corner, and goes when it leaves.
+  await expect(control).toBeHidden();
+  const height = await page.evaluate(() => innerHeight);
+  await page.mouse.move(60, height - 40);
+  await expect(control).toBeVisible();
+  await page.mouse.move(500, 200);
+  await expect(control).toBeHidden();
+  await cancel();
+  await page.close();
+});
+
 async function cancel() {
   const pop = await popup();
   await pop.getByRole('button', { name: 'Delete recording' }).click();

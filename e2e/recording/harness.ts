@@ -5,6 +5,7 @@ import {
   sharedProxy,
   type Ask,
   type EndReason,
+  type Exploration,
   type LogEntry,
   type PlanStep,
   type RecordedShot,
@@ -74,19 +75,24 @@ export type Result = {
   shots: RecordedShot[];
   /** What the last recorded screen says, fields included. */
   lastScreen: string;
+  /** Without a plan: what was seen, and the sign-in for the recording that follows. */
+  seen: Exploration;
+  kept: SavedSession | null;
 };
 
 export async function record(
   world: World,
   options: {
     start: string;
-    steps: PlanStep[];
+    /** null: only look around. */
+    steps: PlanStep[] | null;
     request?: Partial<RecordingRequest>;
     session?: SavedSession | null;
     allowPrivate?: boolean;
     onAsk?: (ask: Ask, recording: Recording) => Reply | Promise<Reply> | null;
     onStep?: (shot: RecordedShot, recording: Recording) => void;
     limits?: { activeMs?: number; waitMs?: number };
+    enough?: () => Promise<boolean>;
   },
 ): Promise<Result> {
   const settings = { sandbox: process.env.BROWSER_SANDBOX === 'on' };
@@ -107,9 +113,10 @@ export async function record(
       options.start.startsWith('http') ? options.start : world.app.url + options.start,
       options.request,
     ),
-    plan: { title: 'Test', steps: options.steps, endText: '' },
+    plan: options.steps && { title: 'Test', steps: options.steps, endText: '' },
     session: options.session ?? null,
     limits: options.limits,
+    enough: options.enough,
     hooks: {
       onStep: async (shot) => {
         shots.push(shot);
@@ -148,7 +155,8 @@ export async function record(
     },
   });
   try {
-    return { end: await recording.run(), asks, log, shots, lastScreen };
+    const end = await recording.run();
+    return { end, asks, log, shots, lastScreen, seen: recording.seen, kept: recording.kept };
   } finally {
     await browser.close();
   }

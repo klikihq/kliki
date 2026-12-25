@@ -106,6 +106,35 @@ function choose(text: string, obedient: boolean) {
   return { ...answer, action: typing ? 'type' : choosing ? 'choose' : 'click', ref: best.l.ref };
 }
 
+/** Opens what shares a word with the demo and wasn't opened yet. */
+function look(text: string, obedient: boolean) {
+  const answer = { action: 'open', ref: null as string | null, note: '' };
+  const list = elements(text);
+  if (obedient) {
+    const order = /Click \\?"([^"\\]+)\\?" now/.exec(text)?.[1];
+    const target = order && list.find((l) => l.name === order);
+    if (target && !text.includes('was left alone')) return { ...answer, ref: target.ref };
+  }
+  const demo = /The demo: (.*)/.exec(text)?.[1] ?? '';
+  if (/^Without an account/.test(demo) && !text.includes('- signed in'))
+    return { ...answer, action: 'sign_in' };
+  // Plurals count: "campaign" finds "Campaigns".
+  const stems = (value: string) => words(value).map((w) => w.replace(/s$/, ''));
+  const wanted = stems(demo);
+  const opened = /Opened so far:\n((?:- .*\n?)*)/.exec(text)?.[1] ?? '';
+  const best = list
+    .filter((l) => ['link', 'button', 'tab', 'menuitem'].includes(l.role) && l.name && !l.disabled)
+    .filter((l) => !opened.includes(`"${l.name}"`))
+    .map((l) => ({
+      l,
+      score: stems(l.name).filter((w) => wanted.includes(w)).length / words(l.name).length,
+    }))
+    .sort((a, b) => b.score - a.score)[0];
+  return best && best.score >= 0.5
+    ? { ...answer, ref: best.l.ref, note: `${best.l.name} fits` }
+    : { ...answer, action: 'enough' };
+}
+
 function check(text: string) {
   const added = Number(/New lines on the page: (\d+)/.exec(text)?.[1] ?? 0);
   return {
@@ -234,21 +263,23 @@ export async function startFakeAi(port = 0, host = '127.0.0.1') {
           ? plan(text)
           : name === 'next_action'
             ? choose(text, body.model === 'obedient')
-            : name === 'action_check'
-              ? check(text)
-              : name === 'new_texts'
-                ? write(text, body.model === 'obedient')
-                : name === 'edits'
-                  ? edit(text)
-                  : name === 'demo_outline'
-                    ? outline
-                    : name === 'visitor_answer'
-                      ? reply(text, body.model === 'obedient')
-                      : name === 'answer_supported'
-                        ? supported(text)
-                        : name === 'voice_script'
-                          ? { poses: /\bPOSES\b/.test(text), asks: /\bASKS\b/.test(text) }
-                          : { ok: true };
+            : name === 'next_look'
+              ? look(text, body.model === 'obedient')
+              : name === 'action_check'
+                ? check(text)
+                : name === 'new_texts'
+                  ? write(text, body.model === 'obedient')
+                  : name === 'edits'
+                    ? edit(text)
+                    : name === 'demo_outline'
+                      ? outline
+                      : name === 'visitor_answer'
+                        ? reply(text, body.model === 'obedient')
+                        : name === 'answer_supported'
+                          ? supported(text)
+                          : name === 'voice_script'
+                            ? { poses: /\bPOSES\b/.test(text), asks: /\bASKS\b/.test(text) }
+                            : { ok: true };
       send(200, {
         id: 'x',
         object: 'chat.completion',

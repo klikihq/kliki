@@ -54,7 +54,13 @@ export function client(options: {
       if (error instanceof SpeechError || error instanceof BlockedAddress) throw error;
       throw new SpeechError('unreachable');
     }
-    if (!response.ok) throw new SpeechError(codeFor(response.status, body.toString('utf8')));
+    if (!response.ok) {
+      const text = body.toString('utf8');
+      // For whoever runs the server. The provider's own words can hold parts of a key, codes can't.
+      const codes = [...text.slice(0, 5000).matchAll(/"(?:code|status)"\s*:\s*"([a-z_]{1,60})"/g)];
+      console.warn(`Speech provider: ${response.status} ${codes.map((m) => m[1]).join(' ')}`);
+      throw new SpeechError(codeFor(response.status, text));
+    }
     return body;
   }
 
@@ -83,6 +89,10 @@ export const jsonBody = (value: unknown): RequestInit => ({
 
 function codeFor(status: number, body: string): SpeechErrorCode {
   if (/voice_not_found/.test(body)) return 'no_voice';
+  // ElevenLabs says 401 for more than a wrong key.
+  if (/missing_permission/.test(body)) return 'no_permission';
+  if (/quota_exceeded|insufficient_credits/.test(body)) return 'no_credit';
+  if (/unusual_activity/.test(body)) return 'blocked';
   if (status === 401) return 'bad_key';
   if (status === 402) return 'no_credit';
   if (status === 403) return 'no_permission';

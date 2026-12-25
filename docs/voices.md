@@ -7,8 +7,10 @@ This works only after an admin has set up a provider, and you pay that provider 
 
 **Settings → Speech** takes one of these:
 
-- **ElevenLabs**, with your API key. The key needs access to text to speech and voices, and for cloned voices also to
-  speech to text and to making and deleting voices.
+- **ElevenLabs**, with your API key. The key needs access to Text to Speech and to Voices (read), and for cloned voices
+  also to Speech to Text and Voices (write). Their "Default" voices end on 31 December 2026. If your account has no
+  other voice, add one from their Voice Library to your voices; for the API that needs a paid plan. Kliki offers default,
+  library and designed voices, never a clone from your account.
 - **Your own server** that speaks OpenAI's audio protocol (`/v1/audio/speech` and `/v1/voices`). On a private address it
   needs `ALLOW_PRIVATE_NETWORK=true`; see [Configuration](configuration.md) for what that opens up.
 

@@ -25,6 +25,8 @@ export type Facts = {
   lang: string;
   /** Goes to another page with a plain link. */
   link: boolean;
+  /** Sends the form it is in. */
+  submits?: boolean;
 };
 
 export type Verdict = {
@@ -115,6 +117,58 @@ export function riskInText(text: string): Risk | null {
 
 /** "deletes", "removed" and "sends" as "delete", "remove" and "send". Only for whole sentences. */
 const baseWords = (text: string) => text.replace(/(\p{L}{3,})(?:s|d)(?!\p{L})/gu, '$1');
+
+const LEAVES = words(
+  'log ?out|sign ?out|cerrar sesión|déconnexion|se déconnecter|abmelden|ausloggen|terminar sessão|sair|esci|uitloggen|afmelden|लॉग ?आउट',
+);
+const ONLY_LOOKS = new Set(['link', 'button', 'tab', 'menuitem', 'treeitem', '']);
+
+/**
+ * Whether something may be pressed while only looking around, before anybody approved
+ * anything: links, tabs, menus, and buttons that seem to open something. Stricter than
+ * `judge`, because there is nobody to ask: what is in doubt is left alone.
+ */
+export function mayLook(facts: Facts): boolean {
+  if (!ONLY_LOOKS.has(facts.role) || facts.submits || LEAVES.test(facts.name)) return false;
+  const { risk } = judge(facts);
+  if (!risk) return true;
+  // A page called "Broadcast" or "Billing" may be opened. A link that deletes may not.
+  return facts.link && risk !== 'delete';
+}
+
+const READS = new Set(
+  'get search query list find filter fetch read load lookup token refresh session auth login track event events analytics collect metrics telemetry log logs'.split(
+    ' ',
+  ),
+);
+const CHANGES = new Set(
+  'create insert add save update edit delete remove send publish invite import duplicate copy upload pay checkout submit'.split(
+    ' ',
+  ),
+);
+
+/**
+ * Whether a request would change something. While looking around such requests are
+ * stopped: some buttons make a new item right away instead of opening a form.
+ * `pressed`: a button was just pressed. Apps also load their pages with POST.
+ */
+export function wouldChange(
+  request: { method: string; url: string; body: string | null },
+  pressed: boolean,
+): boolean {
+  const { method, url, body } = request;
+  if (['GET', 'HEAD', 'OPTIONS'].includes(method)) return false;
+  if (method !== 'POST') return true;
+  const path = new URL(url).pathname;
+  if (/graphql/i.test(path)) return /"query"\s*:\s*"\s*mutation\b|^\s*mutation\b/.test(body ?? '');
+  // Whole words only: "newsletter" isn't "new". Also in names such as "createContact".
+  const said = path
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .toLowerCase()
+    .split(/[^a-z]+/);
+  if (said.some((word) => CHANGES.has(word))) return true;
+  return pressed && !said.some((word) => READS.has(word));
+}
 
 /** What pressing it could do. */
 export function judge(facts: Facts): Verdict {

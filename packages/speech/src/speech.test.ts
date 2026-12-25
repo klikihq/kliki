@@ -7,6 +7,7 @@ afterAll(() => fake.close());
 beforeEach(() => {
   fake.state.fail = {};
   fake.state.voices.clear();
+  Object.assign(fake.state, { defaults: true, library: false, refusal: 'made_to_fail' });
 });
 
 const eleven = (key = FAKE_SPEECH_KEY) =>
@@ -69,6 +70,30 @@ describe.each([
       await expect(provider.deleteVoice('x')).rejects.toMatchObject({ code });
     }
   });
+});
+
+it('knows why ElevenLabs refuses a key that is right', async () => {
+  // All of these come with the status of a wrong key.
+  for (const [refusal, code] of [
+    ['missing_permissions', 'no_permission'],
+    ['quota_exceeded', 'no_credit'],
+    ['detected_unusual_activity', 'blocked'],
+    ['invalid_api_key', 'bad_key'],
+  ] as const) {
+    Object.assign(fake.state, { refusal, fail: { list: 401 } });
+    await expect(eleven().voices()).rejects.toMatchObject({ code });
+  }
+});
+
+it('uses library voices when ElevenLabs has no default ones, but never a clone', async () => {
+  const provider = eleven();
+  await provider.createVoice({ name, wav: hum(12), lang: 'en' });
+  fake.state.library = true;
+  expect((await provider.voices()).map((v) => v.id)).toEqual(['anna', 'ben', 'iris']);
+  fake.state.defaults = false;
+  expect((await provider.voices()).map((v) => v.id)).toEqual(['iris']);
+  fake.state.library = false;
+  expect(await provider.voices()).toEqual([]);
 });
 
 it('recognises a wrong key and unreachable or forbidden addresses', async () => {

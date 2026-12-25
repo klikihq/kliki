@@ -250,6 +250,7 @@ async function recordingView(status: Status) {
       status.paused ? act('resume', t('extension.resume')) : act('pause', t('extension.pause')),
       act('undo', t('extension.undo')),
     ),
+    ...(here && !status.paused ? [act('pick', t('extension.hide'), 'wide', true)] : []),
     act('finish', t('extension.finish'), here ? 'main wide' : 'wide', true),
     act('cancel', t('extension.cancelConfirm'), 'danger wide'),
   ];

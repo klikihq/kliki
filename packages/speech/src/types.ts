@@ -3,6 +3,10 @@ export type SpeechErrorCode =
   | 'no_permission'
   | 'no_credit'
   | 'no_voice'
+  /** The account has no voice we may use. */
+  | 'no_voices'
+  /** The provider refuses this account or this server's address. */
+  | 'blocked'
   | 'bad_request'
   | 'busy'
   | 'unreadable'
