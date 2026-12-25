@@ -22,13 +22,13 @@ import {
   PlusIcon,
   Select,
   TrashIcon,
+  Textarea,
 } from '@kliki/ui';
 import { useActionState, useEffect, useState } from 'react';
 import { deletePageAction, savePageAction, setPageLiveAction } from '@/actions/storytelling';
 import { CopyField } from '@/components/copy-field';
 import { FormMessage, SubmitButton } from '@/components/form-bits';
 import { useT } from '@/components/i18n';
-import { Textarea } from '@/components/textarea';
 import { pageProblemMessages } from '@/lib/page-problems';
 
 type DemoOption = { id: string; title: string; published: boolean };

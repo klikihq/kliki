@@ -1,6 +1,6 @@
 import { FAKE_KEY, startFakeAi } from '@kliki/sample-app/fake-ai';
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { adminState, asVisitor, makeScreenshot } from './helpers';
+import { adminState, asVisitor, makeScreenshot, newDemo } from './helpers';
 
 /**
  * AI writing, the check, the API and the assistant through the real pages, with the stand-in
@@ -44,7 +44,7 @@ test('without AI, the dialog leads to the settings', async ({ browser }) => {
   await page.getByRole('button', { name: /create/i }).click();
   await page.waitForURL(/\/w\/[^/]+$/);
   workspace = new URL(page.url()).pathname;
-  await page.getByRole('button', { name: 'New demo' }).click();
+  await newDemo(page);
   await expect(page).toHaveURL(/\/demos\/[0-9a-f-]{36}$/);
   demoUrl = page.url();
   await page.getByLabel('Demo title').fill('Orders');
@@ -152,8 +152,7 @@ test('a key works for the API until it is removed, and open editors see its chan
 }) => {
   const { context, page } = await admin(browser);
   await page.goto(workspace);
-  await page.getByRole('button', { name: /^Account/ }).click();
-  await page.getByRole('menuitem', { name: 'API and AI assistants' }).click();
+  await page.getByRole('link', { name: 'API', exact: true }).click();
   await page.getByLabel('Name', { exact: true }).fill('Build');
   await page.getByLabel('Create and change demos').check();
   await page.getByRole('button', { name: 'Make a key' }).click();

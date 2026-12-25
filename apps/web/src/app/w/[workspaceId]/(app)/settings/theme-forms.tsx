@@ -34,7 +34,7 @@ export function ThemeForm({ workspaceId, theme }: { workspaceId: string; theme: 
     state.fields?.[name] ? t(state.fields[name] as MessageKey) : undefined;
 
   return (
-    <form action={action} className="mt-4 grid gap-6 lg:grid-cols-[1fr_280px]">
+    <form action={action} className="grid gap-6 lg:grid-cols-[1fr_280px]">
       <div className="flex max-w-md flex-col gap-4">
         <input type="hidden" name="workspaceId" value={workspaceId} />
         <Field label={t('theme.color')} hint={t('theme.colorHint')} error={fieldError('color')}>
@@ -240,7 +240,7 @@ export function EmbedDomainsForm({
     ? t(state.fields['domain'] as MessageKey)
     : undefined;
   return (
-    <div className="mt-4 flex max-w-md flex-col gap-4">
+    <div className="flex max-w-md flex-col gap-4">
       {domains.length ? (
         <ul className="flex flex-col divide-y divide-line rounded-xl border border-line">
           {domains.map((domain) => (

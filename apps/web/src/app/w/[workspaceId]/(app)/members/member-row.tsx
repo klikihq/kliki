@@ -36,12 +36,18 @@ export function MemberRow({
 
   return (
     <li className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:px-6">
+      <span
+        aria-hidden="true"
+        className="hidden size-9 shrink-0 items-center justify-center rounded-full bg-ink/7 text-[13px] font-semibold sm:flex"
+      >
+        {member.name.trim().charAt(0).toUpperCase() || '?'}
+      </span>
       <div className="min-w-0 flex-1">
-        <p className="truncate font-medium">
+        <p className="truncate text-sm font-medium">
           {member.name}
           {isMe ? <span className="font-normal text-muted"> ({t('common.you')})</span> : null}
         </p>
-        <p className="truncate text-sm text-muted">{member.email}</p>
+        <p className="truncate text-[13px] text-muted">{member.email}</p>
       </div>
 
       {roleOptions.length > 0 ? (

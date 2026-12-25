@@ -1,6 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { adminState, asPerson, asVisitor, loadStory, makeScreenshot, PERSON } from './helpers';
+import {
+  adminState,
+  asPerson,
+  asVisitor,
+  loadStory,
+  makeScreenshot,
+  PERSON,
+  newDemo,
+} from './helpers';
 
 test.describe.configure({ mode: 'serial' });
 test.use({ launchOptions: { args: [asPerson] } });
@@ -40,7 +48,7 @@ test('an editor adds a form, a variable and a tracked link', async ({ browser })
   const { workspaceId } = loadStory();
   const { page, context } = await admin(browser);
   await page.goto(`/w/${workspaceId}`);
-  await page.getByRole('button', { name: 'New demo' }).click();
+  await newDemo(page);
   await expect(page).toHaveURL(/\/demos\/[0-9a-f-]{36}$/);
   demoUrl = page.url();
   await page.getByLabel('Demo title').fill('Lead demo');
@@ -214,7 +222,7 @@ test('leads can be read, downloaded and deleted', async ({ browser }) => {
 test('viewers are asked first when the workspace wants that', async ({ browser }) => {
   const { workspaceId } = loadStory();
   const { page, context } = await admin(browser);
-  await page.goto(`/w/${workspaceId}/settings`);
+  await page.goto(`/w/${workspaceId}/settings/privacy`);
   await page.getByLabel('Ask viewers before storing').check();
   const keep = page.getByLabel('Keep visits for');
   await keep.selectOption('');
@@ -244,7 +252,7 @@ test('viewers are asked first when the workspace wants that', async ({ browser }
   await page.goto(`/w/${workspaceId}/leads`);
   await expect(page.getByText('Visit not stored')).toBeVisible();
 
-  await page.goto(`/w/${workspaceId}/settings`);
+  await page.goto(`/w/${workspaceId}/settings/privacy`);
   await page.getByLabel('Ask viewers before storing').uncheck();
   await page.getByRole('button', { name: 'Save privacy settings' }).click();
   await expect(page.getByText('Privacy settings saved.')).toBeVisible();
@@ -254,7 +262,7 @@ test('viewers are asked first when the workspace wants that', async ({ browser }
 test('webhooks refuse private addresses and log what went wrong', async ({ browser }) => {
   const { workspaceId } = loadStory();
   const { page, context } = await admin(browser);
-  await page.goto(`/w/${workspaceId}/settings`);
+  await page.goto(`/w/${workspaceId}/settings/tools`);
   const section = page.getByRole('region', { name: 'Webhooks' });
   await section.getByLabel('Address').fill('https://169.254.169.254/latest');
   await section.getByRole('button', { name: 'Add', exact: true }).click();

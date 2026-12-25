@@ -25,7 +25,7 @@ export function SpeechForm({ workspaceId, settings, used, voices }: Props) {
   const saved = settings?.provider === provider ? settings : null;
 
   return (
-    <div className="mt-4 flex max-w-md flex-col gap-4">
+    <div className="flex max-w-md flex-col gap-4">
       {settings ? (
         <p className="text-sm">
           {t('speech.used', {

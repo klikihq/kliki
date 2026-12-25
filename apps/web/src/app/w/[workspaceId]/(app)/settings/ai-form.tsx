@@ -80,7 +80,7 @@ export function AiForm({ workspaceId, settings, spent, privateAllowed }: Props) 
   );
 
   return (
-    <div className="mt-4 flex max-w-md flex-col gap-4">
+    <div className="flex max-w-md flex-col gap-4">
       {settings ? (
         <p className="text-sm">
           {settings.inputPrice + settings.outputPrice > 0

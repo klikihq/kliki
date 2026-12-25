@@ -1,13 +1,23 @@
 import { brand } from '@kliki/brand';
-import { buttonVariants, DownloadIcon } from '@kliki/ui';
+import {
+  BrowserIcon,
+  buttonVariants,
+  DownloadIcon,
+  MonitorIcon,
+  PageHeader,
+  Section,
+} from '@kliki/ui';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import { redirect } from 'next/navigation';
+import { AppShell } from '@/components/app-shell';
 import { LocalTime } from '@/components/form-bits';
 import { getEnv } from '@/env';
 import { getT } from '@/lib/i18n';
 import { listRecorders } from '@/lib/recorder';
 import { recorderFile } from '@/lib/recorder-file';
 import { requireUser } from '@/lib/session';
+import { shellProps } from '@/lib/shell';
+import { getMembership, listWorkspaces } from '@/lib/workspaces';
 import { RevokeButton } from './revoke-button';
 
 export const metadata: Metadata = { title: 'Recorder' };
@@ -18,77 +28,85 @@ export default async function RecordersPage() {
   const t = getT();
   const recorders = await listRecorders(user.id);
   const available = !!(await recorderFile());
+  // Recorders belong to a person, not to a workspace. The side menu still needs one to lead back to.
+  const [first] = await listWorkspaces(user.id);
+  const member = first ? await getMembership(first.id, user.id) : null;
+  if (!member) redirect('/onboarding');
+  const step = (n: number, text: string) => (
+    <li className="flex gap-3 text-sm">
+      <span
+        aria-hidden="true"
+        className="flex size-6 shrink-0 items-center justify-center rounded-full bg-ink/7 text-xs font-semibold"
+      >
+        {n}
+      </span>
+      <span className="min-w-0 pt-0.5 break-words">{text}</span>
+    </li>
+  );
   return (
-    <main id="main" className="mx-auto max-w-2xl px-4 py-8 sm:py-12">
-      <Link href="/" className="text-sm font-medium underline underline-offset-4">
-        {t('errors.goHome')}
-      </Link>
-      <h1 className="mt-6 text-3xl font-semibold tracking-tight">{t('recorder.title')}</h1>
-      <p className="mt-2 text-muted">{t('recorder.intro')}</p>
-
-      <section aria-labelledby="install-title" className="mt-10">
-        <h2 id="install-title" className="text-xl font-semibold">
-          {t('recorder.installTitle')}
-        </h2>
-        {available ? (
-          <a href="/recorders/download" download className={buttonVariants({ className: 'mt-4' })}>
-            <DownloadIcon />
-            {t('recorder.download')}
-          </a>
-        ) : (
-          <p className="mt-4 text-sm">{t('recorder.notBuilt')}</p>
-        )}
-        <ol className="mt-4 list-decimal space-y-2 pl-5 text-sm">
-          <li>{t('recorder.install1')}</li>
-          <li>{t('recorder.install2')}</li>
-          <li>{t('recorder.install3')}</li>
-          <li>{t('recorder.install4', { url: getEnv().APP_URL })}</li>
-        </ol>
-      </section>
-
-      <section aria-labelledby="desktop-title" className="mt-10">
-        <h2 id="desktop-title" className="text-xl font-semibold">
-          {t('recorder.desktopTitle')}
-        </h2>
-        <p className="mt-2 text-sm">{t('recorder.desktopIntro')}</p>
-        <a
-          href={brand.releases}
-          target="_blank"
-          rel="noreferrer"
-          className={buttonVariants({ variant: 'secondary', className: 'mt-4' })}
-        >
-          {t('recorder.desktopDownload')}
-        </a>
-      </section>
-
-      <section aria-labelledby="connected-title" className="mt-10">
-        <h2 id="connected-title" className="text-xl font-semibold">
-          {t('recorder.connectedTitle')}
-        </h2>
-        {recorders.length ? (
-          <ul className="mt-4 divide-y divide-line rounded-2xl border border-line">
-            {recorders.map((r) => (
-              <li key={r.id} className="flex flex-wrap items-center gap-3 p-4">
-                <div className="mr-auto">
-                  <p className="font-medium">{r.name}</p>
-                  <p className="text-sm text-muted">
-                    {t('recorder.connected')} <LocalTime iso={r.createdAt.toISOString()} />
-                    {r.lastUsedAt ? (
-                      <>
-                        {' · '}
-                        {t('recorder.lastUsed')} <LocalTime iso={r.lastUsedAt.toISOString()} />
-                      </>
-                    ) : null}
-                  </p>
-                </div>
-                <RevokeButton deviceId={r.id} name={r.name} />
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="mt-2 text-muted">{t('recorder.none')}</p>
-        )}
-      </section>
-    </main>
+    <AppShell {...await shellProps(user, member)}>
+      <div className="flex flex-col gap-6">
+        <PageHeader title={t('recorder.title')} intro={t('recorder.intro')} />
+        <div className="grid items-start gap-6 lg:grid-cols-2">
+          <Section title={t('recorder.installTitle')} action={<BrowserIcon size={20} />}>
+            <ol className="flex flex-col gap-3">
+              {step(1, t('recorder.install1'))}
+              {step(2, t('recorder.install2'))}
+              {step(3, t('recorder.install3'))}
+              {step(4, t('recorder.install4', { url: getEnv().APP_URL }))}
+            </ol>
+            {available ? (
+              <a
+                href="/recorders/download"
+                download
+                className={buttonVariants({ className: 'mt-5' })}
+              >
+                <DownloadIcon />
+                {t('recorder.download')}
+              </a>
+            ) : (
+              <p className="mt-5 text-sm">{t('recorder.notBuilt')}</p>
+            )}
+          </Section>
+          <Section title={t('recorder.desktopTitle')} action={<MonitorIcon size={20} />}>
+            <p className="text-sm">{t('recorder.desktopIntro')}</p>
+            <a
+              href={brand.releases}
+              target="_blank"
+              rel="noreferrer"
+              className={buttonVariants({ variant: 'secondary', className: 'mt-5' })}
+            >
+              <DownloadIcon />
+              {t('recorder.desktopDownload')}
+            </a>
+          </Section>
+        </div>
+        <Section title={t('recorder.connectedTitle')} flush>
+          {recorders.length ? (
+            <ul className="divide-y divide-line">
+              {recorders.map((r) => (
+                <li key={r.id} className="flex flex-wrap items-center gap-3 px-5 py-4 sm:px-6">
+                  <div className="mr-auto min-w-0">
+                    <p className="text-sm font-medium break-words">{r.name}</p>
+                    <p className="text-[13px] text-muted">
+                      {t('recorder.connected')} <LocalTime iso={r.createdAt.toISOString()} />
+                      {r.lastUsedAt ? (
+                        <>
+                          {' · '}
+                          {t('recorder.lastUsed')} <LocalTime iso={r.lastUsedAt.toISOString()} />
+                        </>
+                      ) : null}
+                    </p>
+                  </div>
+                  <RevokeButton deviceId={r.id} name={r.name} />
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="px-5 py-5 text-sm text-muted sm:px-6">{t('recorder.none')}</p>
+          )}
+        </Section>
+      </div>
+    </AppShell>
   );
 }

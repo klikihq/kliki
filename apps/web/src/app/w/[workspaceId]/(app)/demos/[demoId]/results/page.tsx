@@ -1,7 +1,15 @@
-import { buttonVariants, DownloadIcon } from '@kliki/ui';
+import {
+  buttonVariants,
+  DownloadIcon,
+  EmptyState,
+  PageHeader,
+  ResultsIcon,
+  Section,
+} from '@kliki/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { Back } from '@/components/back';
 import { LocalTime } from '@/components/form-bits';
 import {
   Bar,
@@ -60,40 +68,35 @@ export default async function ResultsPage(
   const share = (n: number) => (results.views ? n / results.views : 0);
 
   return (
-    <div className="flex flex-col gap-10">
-      <div className="flex flex-col gap-4">
-        <div className="flex flex-wrap items-center gap-3">
-          <h1 className="mr-auto text-3xl font-semibold tracking-tight">
-            {t('results.of', { title: demo.title || t('editor.untitled') })}
-          </h1>
-          <Link href={base} className={buttonVariants({ variant: 'ghost' })}>
-            {t('results.back')}
-          </Link>
-          {people && results.views ? (
-            <a
-              href={`/api/demos/${demoId}/visits?${address({})}`}
-              download
-              className={buttonVariants({ variant: 'secondary' })}
-            >
-              <DownloadIcon />
-              {t('results.export')}
-            </a>
-          ) : null}
-        </div>
-        <Filters period={period} from={from} to={to} linkId={filter.linkId} links={links} />
-      </div>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        title={t('results.of', { title: demo.title || t('editor.untitled') })}
+        back={<Back href={`/w/${workspaceId}`}>{t('nav.home')}</Back>}
+      >
+        {people && results.views ? (
+          <a
+            href={`/api/demos/${demoId}/visits?${address({})}`}
+            download
+            className={buttonVariants({ variant: 'secondary' })}
+          >
+            <DownloadIcon />
+            {t('results.export')}
+          </a>
+        ) : null}
+        <Link href={base} className={buttonVariants()}>
+          {t('results.back')}
+        </Link>
+      </PageHeader>
+      <Filters period={period} from={from} to={to} linkId={filter.linkId} links={links} />
 
       {results.views === 0 && results.formsSent === 0 ? (
-        <section className="rounded-2xl border border-dashed border-line px-6 py-12 text-center">
-          <h2 className="text-xl font-semibold">{t('results.none')}</h2>
-          <p className="mx-auto mt-2 max-w-md text-muted">
-            {t(demo.publishedVersionId ? 'results.noneBody' : 'results.notPublished')}
-          </p>
-        </section>
+        <EmptyState icon={<ResultsIcon />} title={t('results.none')}>
+          {t(demo.publishedVersionId ? 'results.noneBody' : 'results.notPublished')}
+        </EmptyState>
       ) : (
         <>
           <div>
-            <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <dl className="grid gap-px overflow-hidden rounded-xl border border-line bg-line shadow-xs sm:grid-cols-2 lg:grid-cols-3">
               <Metric
                 label={t('results.views')}
                 value={String(results.views)}
@@ -125,14 +128,10 @@ export default async function ResultsPage(
                 help={t('results.formsHelp')}
               />
             </dl>
-            <p className="mt-3 text-sm text-muted">{t('results.counting')}</p>
+            <p className="mt-2 text-[13px] text-muted">{t('results.counting')}</p>
           </div>
 
-          <section aria-labelledby="steps-title">
-            <h2 id="steps-title" className="text-xl font-semibold">
-              {t('results.steps')}
-            </h2>
-            <p className="mt-1 text-sm text-muted">{t('results.stepsHelp')}</p>
+          <Section title={t('results.steps')} intro={t('results.stepsHelp')}>
             <Table label={t('results.steps')}>
               <thead>
                 <tr>
@@ -165,14 +164,10 @@ export default async function ResultsPage(
                 ))}
               </tbody>
             </Table>
-          </section>
+          </Section>
 
           {results.choices.length ? (
-            <section aria-labelledby="choices-title">
-              <h2 id="choices-title" className="text-xl font-semibold">
-                {t('results.choices')}
-              </h2>
-              <p className="mt-1 text-sm text-muted">{t('results.choicesHelp')}</p>
+            <Section title={t('results.choices')} intro={t('results.choicesHelp')}>
               {results.choices.map((step) => {
                 const total = step.options.reduce((sum, o) => sum + o.count, 0);
                 const name = `${step.number ? `${step.number}. ` : ''}${step.caption || t('results.noCaption')}`;
@@ -207,12 +202,11 @@ export default async function ResultsPage(
                   </div>
                 );
               })}
-            </section>
+            </Section>
           ) : null}
 
-          <div className="grid gap-10 md:grid-cols-2">
+          <div className="grid items-start gap-6 md:grid-cols-2">
             <Breakdown
-              id="devices"
               title={t('results.devices')}
               help={t('results.devicesHelp')}
               total={results.views}
@@ -222,7 +216,6 @@ export default async function ResultsPage(
               }))}
             />
             <Breakdown
-              id="sites"
               title={t('results.sites')}
               help={t('results.sitesHelp')}
               total={results.views}
@@ -234,11 +227,7 @@ export default async function ResultsPage(
           </div>
 
           {links.length ? (
-            <section aria-labelledby="links-title">
-              <h2 id="links-title" className="text-xl font-semibold">
-                {t('results.links')}
-              </h2>
-              <p className="mt-1 text-sm text-muted">{t('results.linksHelp')}</p>
+            <Section title={t('results.links')} intro={t('results.linksHelp')}>
               <Table label={t('results.links')}>
                 <thead>
                   <tr>
@@ -263,15 +252,11 @@ export default async function ResultsPage(
                   ))}
                 </tbody>
               </Table>
-            </section>
+            </Section>
           ) : null}
 
           {visits?.total ? (
-            <section aria-labelledby="visits-title" id="visits" className="scroll-mt-8">
-              <h2 id="visits-title" className="text-xl font-semibold">
-                {t('results.visits')}
-              </h2>
-              <p className="mt-1 text-sm text-muted">{t('results.visitsHelp')}</p>
+            <Section id="visits" title={t('results.visits')} intro={t('results.visitsHelp')}>
               <Table label={t('results.visits')}>
                 <thead>
                   <tr>
@@ -306,7 +291,7 @@ export default async function ResultsPage(
                 total={Math.ceil(visits.total / VISITS_PER_PAGE)}
                 href={(n) => `${base}/results?${address({ page: String(n) })}#visits`}
               />
-            </section>
+            </Section>
           ) : null}
         </>
       )}
@@ -315,7 +300,6 @@ export default async function ResultsPage(
 }
 
 function Breakdown(props: {
-  id: string;
   title: string;
   help: string;
   total: number;
@@ -324,11 +308,7 @@ function Breakdown(props: {
   const t = getT();
   if (!props.rows.length) return null;
   return (
-    <section aria-labelledby={`${props.id}-title`}>
-      <h2 id={`${props.id}-title`} className="text-xl font-semibold">
-        {props.title}
-      </h2>
-      <p className="mt-1 text-sm text-muted">{props.help}</p>
+    <Section title={props.title} intro={props.help}>
       <Table label={props.title}>
         <thead className="sr-only">
           <tr>
@@ -353,6 +333,6 @@ function Breakdown(props: {
           ))}
         </tbody>
       </Table>
-    </section>
+    </Section>
   );
 }

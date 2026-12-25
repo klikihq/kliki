@@ -1,7 +1,7 @@
 'use client';
 
 import type { MessageKey } from '@kliki/i18n';
-import { Alert, Button, Dialog, DialogContent } from '@kliki/ui';
+import { Alert, Badge, Button, Dialog, DialogContent } from '@kliki/ui';
 import Link from 'next/link';
 import { useId, useState } from 'react';
 import {
@@ -64,10 +64,12 @@ export function MyVoice({
   const withdrawn = voice.status === 'withdrawn';
 
   return (
-    <li className="flex flex-col gap-4 rounded-2xl border border-line p-6 text-sm">
-      <div className="flex flex-wrap items-baseline gap-3">
+    <li className="flex flex-col gap-4 px-5 py-5 text-sm sm:px-6">
+      <div className="flex flex-wrap items-center gap-3">
         <h3 className="text-base font-semibold break-words">{voice.name}</h3>
-        <span className="text-muted">{t(`voices.status.${voice.status}`)}</span>
+        <Badge tone={voice.status === 'ready' ? 'live' : 'plain'}>
+          {t(`voices.status.${voice.status}`)}
+        </Badge>
       </div>
 
       {withdrawn ? (

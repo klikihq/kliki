@@ -1,5 +1,18 @@
-import { Logo } from '@kliki/brand/react';
-import { Button, buttonVariants, Input, RecordIcon, Select } from '@kliki/ui';
+import {
+  Badge,
+  Button,
+  buttonVariants,
+  cn,
+  DemosIcon,
+  EmptyState,
+  Input,
+  PageHeader,
+  RecordIcon,
+  ResultsIcon,
+  SearchIcon,
+  Select,
+  SparkIcon,
+} from '@kliki/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { LocalTime } from '@/components/form-bits';
@@ -9,7 +22,9 @@ import { DemoFilter, listDemos, shelves } from '@/lib/organise';
 import { can } from '@/lib/permissions';
 import { loadWorkspace } from '@/lib/workspace-context';
 import { DemoMenu, FolderTools, TrashedDemo } from './demo-menu';
-import { ImportDemoButton, NewDemoButton } from './home-actions';
+import { ImportDemoButton, NewDemoMenu, UploadDemoButton } from './home-actions';
+
+const badges = { draft: 'plain', published: 'live', changed: 'warning' } as const;
 
 export async function generateMetadata(props: PageProps<'/w/[workspaceId]'>): Promise<Metadata> {
   const { member } = await loadWorkspace((await props.params).workspaceId);
@@ -45,7 +60,10 @@ export default async function WorkspaceHome(props: PageProps<'/w/[workspaceId]'>
     <Link
       href={href}
       aria-current={view === name ? 'page' : undefined}
-      className={`rounded-lg px-3 py-2 ${view === name ? 'bg-surface font-medium' : 'text-muted hover:text-ink'}`}
+      className={cn(
+        'flex h-8 items-center rounded-md px-3 text-[13px] font-medium pointer-coarse:h-10',
+        view === name ? 'bg-paper text-ink shadow-xs' : 'text-muted hover:text-ink',
+      )}
     >
       {t(`organise.views.${name}`)} ({count})
     </Link>
@@ -54,32 +72,22 @@ export default async function WorkspaceHome(props: PageProps<'/w/[workspaceId]'>
   const withAi = canEdit && !!(await aiSummary(workspaceId));
 
   return (
-    <>
-      <div className="flex flex-wrap items-center gap-3">
-        <h1 className="mr-auto text-3xl font-semibold tracking-tight">{member.workspace.name}</h1>
-        {canEdit && any ? (
+    <div className="flex flex-col gap-6">
+      <PageHeader title={t('home.demos')} intro={t('home.intro')}>
+        {canEdit ? (
           <>
-            <Link href="/recorders" className={buttonVariants({ variant: 'ghost' })}>
-              <RecordIcon />
-              {t('nav.recorder')}
-            </Link>
-            {withAi ? (
-              <Link
-                href={`/w/${workspaceId}/record`}
-                className={buttonVariants({ variant: 'ghost' })}
-              >
-                {t('home.recordAi')}
-              </Link>
-            ) : null}
-            <ImportDemoButton workspaceId={workspaceId} variant="secondary" />
-            <NewDemoButton workspaceId={workspaceId} />
+            {any ? <ImportDemoButton workspaceId={workspaceId} variant="secondary" /> : null}
+            <NewDemoMenu workspaceId={workspaceId} withAi={withAi} />
           </>
         ) : null}
-      </div>
+      </PageHeader>
 
       {any ? (
-        <div className="mt-6 flex flex-col gap-4">
-          <nav aria-label={t('organise.where')} className="flex flex-wrap gap-1 text-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <nav
+            aria-label={t('organise.where')}
+            className="flex flex-wrap gap-0.5 rounded-lg bg-ink/7 p-0.5"
+          >
             {tab('open', base, shelf.open)}
             {tab('archive', `${base}?view=archive`, shelf.archived)}
             {canEdit ? tab('trash', `${base}?view=trash`, shelf.trashed) : null}
@@ -92,14 +100,17 @@ export default async function WorkspaceHome(props: PageProps<'/w/[workspaceId]'>
             className="flex flex-wrap items-center gap-2"
           >
             {view === 'open' ? null : <input type="hidden" name="view" value={view} />}
-            <Input
-              type="search"
-              name="q"
-              defaultValue={filter.search}
-              placeholder={t('organise.search')}
-              aria-label={t('organise.search')}
-              className="w-full sm:w-64"
-            />
+            <span className="relative w-full sm:w-64">
+              <SearchIcon className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted" />
+              <Input
+                type="search"
+                name="q"
+                defaultValue={filter.search}
+                placeholder={t('organise.search')}
+                aria-label={t('organise.search')}
+                className="pl-9"
+              />
+            </span>
             {shelf.folders.length ? (
               <Select
                 name="folder"
@@ -142,22 +153,22 @@ export default async function WorkspaceHome(props: PageProps<'/w/[workspaceId]'>
             {folder && canEdit ? <FolderTools workspaceId={workspaceId} folder={folder} /> : null}
           </form>
           {view === 'open' ? null : (
-            <p className="text-sm text-muted">{t(`organise.about.${view}`)}</p>
+            <p className="w-full text-sm text-muted">{t(`organise.about.${view}`)}</p>
           )}
         </div>
       ) : null}
 
       {any && !demos.length ? (
-        <p className="mt-10 text-muted">
+        <p className="rounded-xl border border-dashed border-ink/25 px-6 py-14 text-center text-muted">
           {t(narrowed ? 'organise.nothing' : `organise.empty.${view}`)}
         </p>
       ) : view === 'trash' && demos.length ? (
         <ul
-          className="mt-6 flex flex-col divide-y divide-line border-y border-line"
+          className="flex flex-col divide-y divide-line rounded-xl border border-line bg-paper shadow-xs"
           aria-label={t('organise.views.trash')}
         >
           {demos.map((demo) => (
-            <li key={demo.id} className="flex flex-wrap items-center gap-3 py-4">
+            <li key={demo.id} className="flex flex-wrap items-center gap-3 p-4">
               <div className="mr-auto min-w-0">
                 <p className="font-medium break-words">{demo.title || t('editor.untitled')}</p>
                 <p className="text-sm text-muted">
@@ -169,14 +180,14 @@ export default async function WorkspaceHome(props: PageProps<'/w/[workspaceId]'>
           ))}
         </ul>
       ) : demos.length ? (
-        <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-label={t('home.demos')}>
+        <ul className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3" aria-label={t('home.demos')}>
           {demos.map((demo) => (
             <li key={demo.id} className="relative">
               <Link
                 href={`/w/${workspaceId}/demos/${demo.id}`}
-                className="group flex h-full flex-col overflow-hidden rounded-2xl border border-line bg-paper hover:border-ink/30"
+                className="group flex h-full flex-col overflow-hidden rounded-xl border border-line bg-paper shadow-xs hover:border-ink/30"
               >
-                <div className="aspect-[16/10] bg-surface">
+                <div className="aspect-[16/10] border-b border-line bg-surface">
                   {demo.cover ? (
                     // Signed, short-lived links: Next's image optimiser can't cache them.
                     // eslint-disable-next-line @next/next/no-img-element
@@ -190,35 +201,37 @@ export default async function WorkspaceHome(props: PageProps<'/w/[workspaceId]'>
                   ) : null}
                 </div>
                 <div className="flex flex-1 flex-col gap-1 p-4">
-                  <span className="font-medium group-hover:underline">
+                  <span className="text-[15px] font-semibold break-words group-hover:underline">
                     {demo.title || t('editor.untitled')}
                   </span>
-                  <span className="text-sm text-muted">
-                    {t(`home.status.${demo.status}`)} ·{' '}
+                  <span className="text-[13px] text-muted">
                     {t(demo.stepCount === 1 ? 'home.stepOne' : 'home.steps', {
                       count: demo.stepCount,
                     })}{' '}
                     · <LocalTime iso={demo.updatedAt} />
                   </span>
                   {demo.folder || demo.tags.length ? (
-                    <span className="text-sm break-words text-muted">
+                    <span className="text-[13px] break-words text-muted">
                       {[demo.folder?.name, ...demo.tags.map((x) => `#${x}`)]
                         .filter(Boolean)
                         .join(' ')}
                     </span>
                   ) : null}
-                  <span aria-hidden="true" className="h-7" />
+                  <span className="mt-auto flex h-10 items-end">
+                    <Badge tone={badges[demo.status]}>{t(`home.status.${demo.status}`)}</Badge>
+                  </span>
                 </div>
               </Link>
               <Link
                 href={`/w/${workspaceId}/demos/${demo.id}/results`}
-                className="absolute bottom-2 left-4 rounded py-1 text-sm font-medium underline"
+                className="absolute right-13 bottom-3 flex size-9 items-center justify-center rounded-lg hover:bg-ink/5 pointer-coarse:right-15 pointer-coarse:size-11"
                 aria-label={t('results.of', { title: demo.title || t('editor.untitled') })}
+                title={t('results.title')}
               >
-                {t('results.title')}
+                <ResultsIcon />
               </Link>
               {canEdit ? (
-                <div className="absolute right-2 bottom-2">
+                <div className="absolute right-3 bottom-3">
                   <DemoMenu
                     // Fresh after a change, also by others.
                     key={`${demo.folder?.id} ${demo.tags.join()}`}
@@ -233,42 +246,42 @@ export default async function WorkspaceHome(props: PageProps<'/w/[workspaceId]'>
           ))}
         </ul>
       ) : (
-        <section className="mt-8 flex flex-col items-center rounded-2xl border border-dashed border-line px-6 py-16 text-center">
-          <Logo variant="icon" className="h-16" />
-          <h2 className="mt-6 text-xl font-semibold">
-            {canEdit ? t('home.emptyTitle') : t('home.emptyViewerTitle')}
-          </h2>
-          <p className="mt-2 max-w-md text-muted">
-            {canEdit ? t('home.emptyEditor') : t('home.emptyMember')}
-          </p>
-          {canEdit ? (
-            <div className="mt-6 flex flex-wrap justify-center gap-3">
-              <NewDemoButton workspaceId={workspaceId} />
-              <ImportDemoButton workspaceId={workspaceId} variant="secondary" />
-              <Link href="/recorders" className={buttonVariants({ variant: 'secondary' })}>
-                <RecordIcon />
-                {t('home.record')}
-              </Link>
-              {withAi ? (
-                <Link
-                  href={`/w/${workspaceId}/record`}
-                  className={buttonVariants({ variant: 'secondary' })}
-                >
-                  {t('home.recordAi')}
+        <EmptyState
+          icon={<DemosIcon />}
+          title={canEdit ? t('home.emptyTitle') : t('home.emptyViewerTitle')}
+          actions={
+            canEdit ? (
+              <>
+                <Link href="/recorders" className={buttonVariants()}>
+                  <RecordIcon />
+                  {t('home.record')}
                 </Link>
-              ) : null}
-            </div>
-          ) : null}
-          {isAdmin ? (
-            <Link
-              href={`/w/${workspaceId}/members#invite`}
-              className={buttonVariants({ variant: 'ghost', className: 'mt-3' })}
-            >
-              {t('home.invite')}
-            </Link>
-          ) : null}
-        </section>
+                <UploadDemoButton workspaceId={workspaceId} />
+                {withAi ? (
+                  <Link
+                    href={`${base}/record`}
+                    className={buttonVariants({ variant: 'secondary' })}
+                  >
+                    <SparkIcon />
+                    {t('home.recordAi')}
+                  </Link>
+                ) : null}
+                <ImportDemoButton workspaceId={workspaceId} variant="secondary" />
+                {isAdmin ? (
+                  <Link
+                    href={`${base}/members#invite`}
+                    className={buttonVariants({ variant: 'ghost' })}
+                  >
+                    {t('home.invite')}
+                  </Link>
+                ) : null}
+              </>
+            ) : null
+          }
+        >
+          {canEdit ? t('home.emptyEditor') : t('home.emptyMember')}
+        </EmptyState>
       )}
-    </>
+    </div>
   );
 }

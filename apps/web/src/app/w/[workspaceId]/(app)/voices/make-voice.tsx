@@ -2,7 +2,7 @@
 
 import type { MessageKey } from '@kliki/i18n';
 import { languageName } from '@kliki/schema';
-import { Alert, Button, Field, Input, RecordIcon, Select } from '@kliki/ui';
+import { Alert, Button, Field, Input, RecordIcon, Section, Select } from '@kliki/ui';
 import { useRouter } from 'next/navigation';
 import { useEffect, useId, useRef, useState } from 'react';
 import { startReadingAction } from '@/actions/voices';
@@ -123,11 +123,8 @@ export function MakeVoice({
   }
 
   return (
-    <section aria-labelledby={`${id}-title`} className="rounded-2xl border border-line p-6">
-      <h2 id={`${id}-title`} className="text-xl font-semibold">
-        {t('voices.make')}
-      </h2>
-      <div className="mt-4 flex flex-col gap-4">
+    <Section title={t('voices.make')}>
+      <div className="flex max-w-2xl flex-col gap-4 text-sm">
         {reading ? (
           <>
             <h3 className="font-medium">{t('voices.read')}</h3>
@@ -155,7 +152,7 @@ export function MakeVoice({
                     </Button>
                   ) : null}
                   <Button
-                    variant={sound ? 'secondary' : 'primary'}
+                    variant={sound ? 'secondary' : 'record'}
                     disabled={busy}
                     onClick={() => void record()}
                   >
@@ -231,6 +228,6 @@ export function MakeVoice({
         {error ? <Alert tone="error">{t(error)}</Alert> : null}
         {made ? <Alert tone="success">{t('voices.made')}</Alert> : null}
       </div>
-    </section>
+    </Section>
   );
 }

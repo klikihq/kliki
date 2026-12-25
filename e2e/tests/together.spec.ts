@@ -6,6 +6,7 @@ import {
   joinWithNewAccount,
   loadStory,
   makeScreenshot,
+  newDemo,
 } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
@@ -61,7 +62,7 @@ test.beforeAll(async ({ browser }) => {
   vic = await join('Vic Viewer', 'viewer');
 
   await ada.page.goto(`/w/${workspaceId}`);
-  await ada.page.getByRole('button', { name: 'New demo' }).click();
+  await newDemo(ada.page);
   await expect(ada.page).toHaveURL(/\/demos\/[0-9a-f-]{36}$/);
   demoUrl = ada.page.url();
   const chooser = ada.page.waitForEvent('filechooser');

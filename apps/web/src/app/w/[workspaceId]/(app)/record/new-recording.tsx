@@ -1,7 +1,7 @@
 'use client';
 
 import { PLAN_LIMITS } from '@kliki/autopilot/plan';
-import { Button, Field, Input, Select } from '@kliki/ui';
+import { Button, Field, Input, Select, SparkIcon, Textarea } from '@kliki/ui';
 import { useActionState, useState } from 'react';
 import { createRunAction, deleteSessionAction } from '@/actions/recordings';
 import {
@@ -14,7 +14,6 @@ import {
 import { useT } from '@/components/i18n';
 import type { ActionState } from '@/lib/action-state';
 import type { listSessions } from '@/lib/prompt-recording';
-import { TextArea } from './text-area';
 
 export function NewRecordingForm({
   workspaceId,
@@ -27,7 +26,7 @@ export function NewRecordingForm({
   const [state, action, pending] = useActionState(createRunAction, {} as ActionState);
   const error = useFieldError(state);
   return (
-    <form onSubmit={keepValues(action)} className="mt-6 flex max-w-xl flex-col gap-4">
+    <form onSubmit={keepValues(action)} className="flex flex-col gap-4">
       <input type="hidden" name="workspaceId" value={workspaceId} />
       <Field label={t('recordings.url')} hint={t('recordings.urlHint')} error={error('url')}>
         {(p) => (
@@ -40,7 +39,7 @@ export function NewRecordingForm({
         error={error('prompt')}
       >
         {(p) => (
-          <TextArea
+          <Textarea
             {...p}
             name="prompt"
             rows={4}
@@ -117,7 +116,10 @@ export function NewRecordingForm({
       </div>
       <FormMessage state={state} />
       <div>
-        <SubmitButton>{t('recordings.makePlan')}</SubmitButton>
+        <SubmitButton>
+          <SparkIcon />
+          {t('recordings.makePlan')}
+        </SubmitButton>
         <span role="status" className="ml-3 text-sm text-muted">
           {pending ? t('recordings.planning') : ''}
         </span>
@@ -135,9 +137,9 @@ export function SavedSessions({
   const [state, setState] = useState<ActionState>({});
   return (
     <>
-      <ul className="mt-3 divide-y divide-line rounded-xl border border-line">
+      <ul className="divide-y divide-line">
         {sessions.map((s) => (
-          <li key={s.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
+          <li key={s.id} className="flex flex-wrap items-center gap-3 px-5 py-3 text-sm sm:px-6">
             <div className="mr-auto min-w-0">
               <p className="font-medium break-all">{s.site}</p>
               <p className="text-sm text-muted">

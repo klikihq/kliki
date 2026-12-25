@@ -7,6 +7,7 @@ import {
   makeScreenshot,
   newVisitor,
   PERSON,
+  newDemo,
 } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
@@ -38,7 +39,7 @@ test('an editor adds a chapter, choices, a recording and a comment', async ({ br
   const { workspaceId } = loadStory();
   const { page, context } = await adminPage(browser);
   await page.goto(`/w/${workspaceId}`);
-  await page.getByRole('button', { name: 'New demo' }).click();
+  await newDemo(page);
   await expect(page).toHaveURL(/\/demos\/[0-9a-f-]{36}$/);
   demoUrl = page.url();
   await page.getByLabel('Demo title').fill('Choose your path');
@@ -236,7 +237,7 @@ test('a showcase is a page, and a hub inside another app', async ({ browser }) =
   const { page, context } = await adminPage(browser);
   // A demo that isn't published yet. It may be on a page, but visitors don't see it.
   await page.goto(`/w/${workspaceId}`);
-  await page.getByRole('button', { name: 'New demo' }).click();
+  await newDemo(page);
   await page.getByLabel('Demo title').fill('Unfinished idea');
   await saved(page);
   await page.goto(`/w/${workspaceId}`);

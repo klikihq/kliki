@@ -6,6 +6,7 @@ import {
   joinWithNewAccount,
   loadStory,
   makeScreenshot,
+  newDemo,
 } from './helpers';
 
 /** The two promises about speed. The limits are the ones promised, not what a fast computer reaches. */
@@ -29,7 +30,7 @@ const saved = (page: Page) =>
 async function newDemo(page: Page, files: Buffer[]) {
   const { workspaceId } = loadStory();
   await page.goto(`/w/${workspaceId}`);
-  await page.getByRole('button', { name: 'New demo' }).click();
+  await newDemo(page);
   await expect(page).toHaveURL(/\/demos\/[0-9a-f-]{36}$/);
   const chooser = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: 'Choose screenshots' }).click();

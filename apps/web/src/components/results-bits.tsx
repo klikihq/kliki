@@ -24,13 +24,17 @@ export function Metric({
   help: string;
 }) {
   return (
-    <div className="rounded-xl border border-line p-4">
-      <dt className="text-sm font-medium">{label}</dt>
+    <div className="bg-paper p-5">
+      <dt className="text-[13px] text-muted">{label}</dt>
       <dd className="mt-1">
-        <span className={value === null ? 'text-muted' : 'text-3xl font-semibold tracking-tight'}>
+        <span
+          className={
+            value === null ? 'text-muted' : 'text-2xl font-semibold tracking-tight tabular-nums'
+          }
+        >
           {value ?? getT()('results.unknown')}
         </span>
-        <span className="mt-1 block text-sm text-muted">{help}</span>
+        <span className="mt-1 block text-[13px] text-muted">{help}</span>
       </dd>
     </div>
   );
@@ -39,23 +43,23 @@ export function Metric({
 /** A thin bar beside a written number. The number carries the meaning; the bar helps compare. */
 export function Bar({ part }: { part: number }) {
   return (
-    <span aria-hidden="true" className="block h-2 w-full min-w-16 bg-surface">
+    <span aria-hidden="true" className="block h-2 w-full min-w-16 rounded-full bg-ink/7">
       <span
-        className="block h-2 rounded-r bg-ink"
+        className="block h-2 rounded-full bg-ink"
         style={{ width: `${Math.max(0, Math.min(1, part)) * 100}%` }}
       />
     </span>
   );
 }
 
-export const cell = 'px-3 py-2 text-left align-top first:pl-0 last:pr-0';
+export const cell = 'px-3 py-2.5 text-left align-top first:pl-0 last:pr-0';
 export const numberCell = `${cell} text-right tabular-nums`;
 
 export function Table({ label, children }: { label: string; children: ReactNode }) {
   return (
     // Focusable, so it can be scrolled by keyboard on small screens.
-    <div className="mt-3 overflow-x-auto" tabIndex={0} role="region" aria-label={label}>
-      <table className="w-full text-sm [&_thead]:border-b [&_thead]:border-line [&_tbody_tr]:border-b [&_tbody_tr]:border-line">
+    <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={label}>
+      <table className="w-full text-sm [&_thead_th]:text-[13px] [&_thead_th]:font-medium [&_thead_th]:text-muted [&_thead]:border-b [&_thead]:border-line [&_tbody_tr]:border-b [&_tbody_tr]:border-line">
         {children}
       </table>
     </div>

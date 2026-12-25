@@ -2,17 +2,21 @@
 
 import {
   Alert,
+  ArchiveIcon,
   Button,
   Dialog,
   DialogContent,
   Field,
+  FolderIcon,
   Input,
   Menu,
   MenuContent,
   MenuItem,
+  MenuSeparator,
   MenuTrigger,
   MoreIcon,
   Select,
+  TrashIcon,
 } from '@kliki/ui';
 import { useState } from 'react';
 import {
@@ -78,17 +82,25 @@ export function DemoMenu({
     <>
       <Menu>
         <MenuTrigger
-          className="flex size-9 items-center justify-center rounded-lg text-muted hover:bg-surface hover:text-ink"
+          className="flex size-9 items-center justify-center rounded-lg hover:bg-ink/5 pointer-coarse:size-11"
           aria-label={t('organise.menu', { title: demo.title })}
         >
           <MoreIcon />
         </MenuTrigger>
         <MenuContent align="end">
-          <MenuItem onSelect={() => open('place')}>{t('organise.place')}</MenuItem>
+          <MenuItem onSelect={() => open('place')}>
+            <FolderIcon />
+            {t('organise.place')}
+          </MenuItem>
           <MenuItem onSelect={() => void run(() => archiveDemoAction(demo.id, !archived))}>
+            <ArchiveIcon />
             {t(archived ? 'organise.unarchive' : 'organise.archive')}
           </MenuItem>
-          <MenuItem onSelect={() => open('trash')}>{t('organise.trash')}</MenuItem>
+          <MenuSeparator />
+          <MenuItem onSelect={() => open('trash')} className="text-danger">
+            <TrashIcon />
+            {t('organise.trash')}
+          </MenuItem>
         </MenuContent>
       </Menu>
       <Dialog open={dialog === 'place'} onOpenChange={(o) => !o && close()}>

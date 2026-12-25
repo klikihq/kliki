@@ -73,7 +73,7 @@ export function PrivacyForm({
     </Field>
   );
   return (
-    <form onSubmit={keepValues(action)} className="mt-4 flex max-w-md flex-col gap-4">
+    <form onSubmit={keepValues(action)} className="flex max-w-md flex-col gap-4">
       <input type="hidden" name="workspaceId" value={workspaceId} />
       <div>
         <label className="flex items-start gap-2 text-sm font-medium">
@@ -109,7 +109,7 @@ export function Webhooks({ workspaceId, hooks }: { workspaceId: string; hooks: H
   const [added, setAdded] = useState<{ n: number; state: ActionState }>({ n: 0, state: {} });
   const secret = added.state.data?.['secret'];
   return (
-    <div className="mt-4 flex flex-col gap-6">
+    <div className="flex flex-col gap-6">
       {hooks.length ? (
         <ul className="flex flex-col gap-4">
           {hooks.map((hook) => (

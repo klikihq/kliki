@@ -12,7 +12,7 @@ export function RenameForm({ workspaceId, name }: { workspaceId: string; name: s
   const [state, action] = useActionState(renameWorkspaceAction, {} as ActionState);
   const error = useFieldError(state);
   return (
-    <form action={action} className="mt-4 flex max-w-md flex-col gap-4">
+    <form action={action} className="flex max-w-md flex-col gap-4">
       <input type="hidden" name="workspaceId" value={workspaceId} />
       <Field label={t('fields.workspaceName')} error={error('name')}>
         {(p) => (
@@ -38,7 +38,7 @@ export function DeleteWorkspaceForm({ workspaceId, name }: { workspaceId: string
   const [state, action] = useActionState(deleteWorkspaceAction, {} as ActionState);
   const [typed, setTyped] = useState('');
   return (
-    <form action={action} className="mt-4 flex max-w-md flex-col gap-4">
+    <form action={action} className="flex max-w-md flex-col gap-4">
       <input type="hidden" name="workspaceId" value={workspaceId} />
       <Field label={t('settings.dangerConfirm', { name })}>
         {(p) => (

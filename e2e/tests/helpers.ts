@@ -61,12 +61,20 @@ export async function signIn(page: Page, email: string, password: string) {
   await page.getByRole('button', { name: 'Sign in' }).click();
 }
 
+/** Starts an empty demo from the "New demo" menu and waits for the editor. */
+export async function newDemo(page: Page) {
+  await page.getByRole('button', { name: 'New demo' }).click();
+  await page.getByRole('menuitem', { name: 'Upload screenshots' }).click();
+  await expect(page).toHaveURL(/\/demos\/[0-9a-f-]{36}/);
+}
+
 export async function createInviteLink(
   page: Page,
   workspaceId: string,
   role: 'admin' | 'editor' | 'viewer',
 ) {
   await page.goto(`/w/${workspaceId}/members`);
+  await page.getByRole('button', { name: 'Invite people' }).click();
   await page.getByLabel('Join as').selectOption(role);
   await page.getByRole('button', { name: 'Create invite link' }).click();
   const link = page.getByRole('textbox', { name: 'Invite people' });

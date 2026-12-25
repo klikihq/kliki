@@ -17,7 +17,13 @@ test('sign in and the workspace fit a phone screen', async ({ browser }) => {
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
   await signIn(page, admin.email, admin.password);
   await expect(page).toHaveURL(/\/w\/[0-9a-f-]{36}$/);
-  await expect(page.getByRole('heading', { level: 1, name: workspaceName })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Demos' })).toBeVisible();
+  await expect(page.getByText(workspaceName).first()).toBeVisible();
+  await noSidewaysScroll(page);
+  // The bar at the bottom leads to the rest of the workspace.
+  await page.getByRole('button', { name: 'More' }).tap();
+  await page.getByRole('menuitem', { name: 'Members' }).tap();
+  await expect(page.getByRole('heading', { level: 1, name: 'Members' })).toBeVisible();
   await noSidewaysScroll(page);
   await context.close();
 });

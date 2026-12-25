@@ -1,4 +1,5 @@
 import { brand } from '@kliki/brand';
+import { GeistSans } from 'geist/font/sans';
 import type { Metadata, Viewport } from 'next';
 import type { CSSProperties, ReactNode } from 'react';
 import { I18nProvider } from '@/components/i18n';
@@ -28,7 +29,7 @@ const brandVariables = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" style={brandVariables}>
+    <html lang="en" className={GeistSans.variable} style={brandVariables}>
       <body className="min-h-dvh bg-paper font-sans text-ink antialiased">
         <I18nProvider>{children}</I18nProvider>
       </body>

@@ -2,7 +2,7 @@
 
 import type { MessageKey } from '@kliki/i18n';
 import { COMMENT_MAX } from '@kliki/schema';
-import { Alert, Button, cn, Field } from '@kliki/ui';
+import { Alert, Button, cn, Field, Textarea } from '@kliki/ui';
 import { useCallback, useEffect, useState } from 'react';
 import {
   addCommentAction,
@@ -12,7 +12,6 @@ import {
 } from '@/actions/storytelling';
 import { LocalTime } from '@/components/form-bits';
 import { useT } from '@/components/i18n';
-import { Textarea } from '@/components/textarea';
 import type { CommentView } from '@/lib/comments';
 import { Section } from './inspector';
 

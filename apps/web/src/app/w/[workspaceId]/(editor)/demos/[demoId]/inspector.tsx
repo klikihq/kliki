@@ -28,10 +28,10 @@ import {
   Input,
   Select,
   TrashIcon,
+  Textarea,
 } from '@kliki/ui';
 import { useId, useState } from 'react';
 import { useT } from '@/components/i18n';
-import { Textarea } from '@/components/textarea';
 import { apiErrorMessage } from '@/lib/api-errors';
 import type { Area } from './canvas';
 import { ChapterSection } from './chapter';

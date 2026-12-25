@@ -19,12 +19,12 @@ import {
   Field,
   Input,
   Select,
+  Textarea,
 } from '@kliki/ui';
 import Link from 'next/link';
 import { useEffect, useId, useRef, useState } from 'react';
 import { saveWordsAction } from '@/actions/voices';
 import { useT } from '@/components/i18n';
-import { Textarea } from '@/components/textarea';
 import { apiErrorMessage } from '@/lib/api-errors';
 import type { SpeechOptions } from '@/lib/speech';
 
@@ -94,7 +94,7 @@ function Loader(props: Props) {
       <div className="flex flex-col items-start gap-4 text-sm">
         <p>{t('speech.errors.notSetUp')}</p>
         {props.canManage ? (
-          <Link href={`/w/${props.workspaceId}/settings#speech`} className={buttonVariants()}>
+          <Link href={`/w/${props.workspaceId}/settings/speech`} className={buttonVariants()}>
             {t('narration.setUp')}
           </Link>
         ) : (

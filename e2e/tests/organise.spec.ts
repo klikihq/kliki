@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { adminState, asVisitor, makeScreenshot } from './helpers';
+import { adminState, asVisitor, makeScreenshot, newDemo } from './helpers';
 
 /** Folders, tags, search, archive and trash, in a workspace of their own. */
 test.describe.configure({ mode: 'serial' });
@@ -24,7 +24,7 @@ test('demos are sorted into folders and found again', async ({ browser }) => {
   home = page.url();
   for (const title of ['Export orders', 'Refunds']) {
     await page.goto(home);
-    await page.getByRole('button', { name: 'New demo' }).click();
+    await newDemo(page);
     await expect(page).toHaveURL(/\/demos\/[0-9a-f-]{36}$/);
     await page.getByLabel('Demo title').fill(title);
     await page.setInputFiles('input[type="file"][accept*="image/png"]', {
@@ -97,7 +97,7 @@ test('a demo goes to the archive, to the trash and comes back', async ({ browser
 
 test('other tools are connected without showing their secrets again', async ({ browser }) => {
   const { context, page } = await admin(browser);
-  await page.goto(`${home}/settings`);
+  await page.goto(`${home}/settings/tools`);
   const section = page.getByRole('region', { name: 'Webhooks and other tools' });
   const add = section.getByRole('button', { name: 'Add', exact: true });
   await section.getByLabel('Tool').selectOption('Slack');

@@ -174,7 +174,7 @@ export function ShareDialog(props: Props) {
                 title={props.title}
                 domains={props.embedDomains}
                 manageHref={
-                  props.canManageEmbed ? `/w/${props.workspaceId}/settings#embedding` : null
+                  props.canManageEmbed ? `/w/${props.workspaceId}/settings/embedding` : null
                 }
               />
             </>

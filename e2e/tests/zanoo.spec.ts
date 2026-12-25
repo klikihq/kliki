@@ -33,7 +33,7 @@ test('Zanoo is connected by signing in, and alerts are set up', async ({ browser
   await page.getByLabel('Workspace name').fill('Chats');
   await page.getByRole('button', { name: /create/i }).click();
   await page.waitForURL(/\/w\/[^/]+$/);
-  await page.goto(`${page.url()}/settings`);
+  await page.goto(`${page.url()}/settings/tools`);
   const section = page.getByRole('region', { name: 'Webhooks and other tools' });
   const connect = async () => {
     await choose(section);
@@ -78,7 +78,7 @@ test('without an https address it says what is needed', async ({ browser }) => {
   const page = await context.newPage();
   await page.goto('/');
   await page.waitForURL(/\/w\/[^/]+$/);
-  await page.goto(`${page.url()}/settings`);
+  await page.goto(`${page.url()}/settings/tools`);
   const section = page.getByRole('region', { name: 'Webhooks and other tools' });
   await choose(section);
   await section.getByRole('button', { name: 'Connect with Zanoo' }).click();

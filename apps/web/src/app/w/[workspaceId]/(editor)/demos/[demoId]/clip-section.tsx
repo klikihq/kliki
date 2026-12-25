@@ -2,10 +2,9 @@
 
 import { setVideo, type DraftStep, type Y } from '@kliki/doc';
 import { DEMO_LIMITS } from '@kliki/schema';
-import { Button, Field, PlayIcon, TrashIcon } from '@kliki/ui';
+import { Button, Field, PlayIcon, TrashIcon, Textarea } from '@kliki/ui';
 import { useEffect, useState } from 'react';
 import { useT } from '@/components/i18n';
-import { Textarea } from '@/components/textarea';
 import { FilmDialog } from './film-dialog';
 import { Section } from './inspector';
 import { soundLink } from '@/lib/sound';

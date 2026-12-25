@@ -3,10 +3,18 @@
 import { setVoice, type DraftStep, type Y } from '@kliki/doc';
 import type { MessageKey } from '@kliki/i18n';
 import { DEMO_LIMITS, fingerprint } from '@kliki/schema';
-import { Alert, Button, Field, RecordIcon, SoundIcon, TrashIcon, UploadIcon } from '@kliki/ui';
+import {
+  Alert,
+  Button,
+  Field,
+  RecordIcon,
+  SoundIcon,
+  TrashIcon,
+  UploadIcon,
+  Textarea,
+} from '@kliki/ui';
 import { useEffect, useRef, useState } from 'react';
 import { useT } from '@/components/i18n';
-import { Textarea } from '@/components/textarea';
 import { SoundError, soundLink, toWav, uploadSound } from '@/lib/sound';
 import { Section } from './inspector';
 

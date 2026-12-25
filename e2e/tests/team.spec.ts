@@ -22,7 +22,7 @@ test('an invited editor joins, and the invite link stops working', async ({ brow
     name: 'Eddie Editor',
     email: 'eddie@example.com',
   });
-  await expect(editor.page.getByRole('heading', { level: 1, name: workspaceName })).toBeVisible();
+  await expect(editor.page.getByRole('heading', { level: 1, name: 'Demos' })).toBeVisible();
   await expect(editor.page.getByText(workspaceName).first()).toBeVisible();
 
   // The owner sees the new member with the invited role.
@@ -45,6 +45,7 @@ test('if the invite email cannot be sent, the link is shown instead', async ({ b
   const { workspaceId } = loadStory();
   const owner = await adminPage(browser);
   await owner.page.goto(`/w/${workspaceId}/members`);
+  await owner.page.getByRole('button', { name: 'Invite people' }).click();
   const email = owner.page.getByLabel('Or send the invite by email');
   test.skip((await email.count()) === 0, 'Email is not configured on this server.');
   await email.fill('nobody@example.com');
@@ -73,7 +74,7 @@ test('a viewer cannot reach settings or manage members', async ({ browser }) => 
   await expect(viewer.page.getByRole('heading', { name: 'No access' })).toBeVisible();
 
   await viewer.page.goto(`/w/${workspaceId}/members`);
-  await expect(viewer.page.getByRole('button', { name: 'Create invite link' })).toHaveCount(0);
+  await expect(viewer.page.getByRole('button', { name: 'Invite people' })).toHaveCount(0);
   await expect(viewer.page.getByRole('combobox')).toHaveCount(0);
 
   await Promise.all([owner.context.close(), viewer.context.close()]);

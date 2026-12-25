@@ -30,10 +30,10 @@ import {
   Select,
   SparkIcon,
   TrashIcon,
+  Textarea,
 } from '@kliki/ui';
 import { useMemo, useState } from 'react';
 import { useT } from '@/components/i18n';
-import { Textarea } from '@/components/textarea';
 
 /** Every text of the demo beside its translation. */
 export function TranslateDialog({

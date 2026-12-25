@@ -10,6 +10,7 @@ import {
   makeScreenshot,
   newVisitor,
   saveDemo,
+  newDemo,
 } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
@@ -37,7 +38,7 @@ test('an editor builds a five-step demo with hotspots, captions and a blur', asy
   const { workspaceId } = loadStory();
   const { page, context } = await adminPage(browser);
   await page.goto(`/w/${workspaceId}`);
-  await page.getByRole('button', { name: 'New demo' }).click();
+  await newDemo(page);
   await expect(page).toHaveURL(/\/demos\/[0-9a-f-]{36}$/);
   const demoId = page.url().split('/').at(-1)!;
 
@@ -283,7 +284,7 @@ test('other sites can embed it, until embedding is limited to listed sites', asy
 
   // An admin lists only their documentation site: the customer site is now refused.
   const admin = await adminPage(browser);
-  await admin.page.goto(`/w/${workspaceId}/settings`);
+  await admin.page.goto(`/w/${workspaceId}/settings/embedding`);
   await admin.page.getByLabel('Website address').fill('docs.example.com');
   await admin.page.getByRole('button', { name: 'Add site' }).click();
   await expect(admin.page.getByText('docs.example.com', { exact: true })).toBeVisible();

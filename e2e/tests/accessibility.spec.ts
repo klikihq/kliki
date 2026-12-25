@@ -54,6 +54,11 @@ test('a demo is made, published and played with the keyboard alone', async ({ br
   await page.goto(`/w/${loadStory().workspaceId}`);
   await tabTo(page, 'button', /^New demo$/);
   await page.keyboard.press('Enter');
+  const upload = page.getByRole('menuitem', { name: 'Upload screenshots' });
+  for (let i = 0; i < 6 && !(await upload.and(page.locator(':focus')).count()); i++)
+    await page.keyboard.press('ArrowDown');
+  await expect(upload).toBeFocused();
+  await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/demos\/[0-9a-f-]{36}$/);
   demo = page.url();
   await expect(page.getByLabel('Demo title')).toBeVisible();
@@ -114,6 +119,12 @@ test('every main screen passes the automatic check', async ({ browser }) => {
     `${w}/assistant`,
     `${w}/members`,
     `${w}/settings`,
+    `${w}/settings/look`,
+    `${w}/settings/embedding`,
+    `${w}/settings/privacy`,
+    `${w}/settings/ai`,
+    `${w}/settings/speech`,
+    `${w}/settings/tools`,
     `${w}/api`,
     `${w}/voices`,
     `${w}/record`,

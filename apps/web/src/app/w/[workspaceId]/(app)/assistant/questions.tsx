@@ -13,9 +13,10 @@ type Question = Awaited<ReturnType<typeof listQuestions>>['questions'][number];
 /** What visitors asked and were told. Those who wait for a person come first. */
 export function Questions({ questions, canDelete }: { questions: Question[]; canDelete: boolean }) {
   const t = useT();
-  if (!questions.length) return <p className="mt-2 text-sm text-muted">{t('assistant.none')}</p>;
+  if (!questions.length)
+    return <p className="px-5 py-5 text-sm text-muted sm:px-6">{t('assistant.none')}</p>;
   return (
-    <ul className="mt-4 flex flex-col gap-4">
+    <ul className="divide-y divide-line">
       {questions.map((q) => (
         <Item key={q.id} item={q} canDelete={canDelete} />
       ))}
@@ -40,12 +41,12 @@ function Item({ item, canDelete }: { item: Question; canDelete: boolean }) {
     }
   }
   return (
-    <li className="rounded-xl border border-line p-4 text-sm">
+    <li className="px-5 py-4 text-sm sm:px-6">
       <p className="font-medium break-words">{item.question}</p>
       <p className="mt-1 break-words whitespace-pre-wrap text-muted">
         {item.answer ?? t('assistant.unknown')}
       </p>
-      <p className="mt-1 text-muted">
+      <p className="mt-1 text-[13px] text-muted">
         <LocalTime iso={item.createdAt} />
         {item.sources.length ? (
           <> · {t('assistant.from', { sources: item.sources.join(', ') })}</>

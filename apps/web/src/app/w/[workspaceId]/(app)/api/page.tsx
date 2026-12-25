@@ -1,4 +1,6 @@
+import { PageHeader, Section } from '@kliki/ui';
 import type { Metadata } from 'next';
+import { CopyField } from '@/components/copy-field';
 import { NoAccess } from '@/components/no-access';
 import { getEnv } from '@/env';
 import { listApiKeys } from '@/lib/api-keys';
@@ -23,42 +25,27 @@ export default async function ApiPage(props: PageProps<'/w/[workspaceId]/api'>) 
     [t('api.descriptionAddress'), `${base}/api/v1/openapi.json`],
   ] as const;
   return (
-    <div className="flex flex-col gap-12">
-      <div>
-        <h1 className="text-3xl font-semibold tracking-tight">{t('api.title')}</h1>
-        <p className="mt-2 text-muted">{t('api.intro')}</p>
-      </div>
-      <section aria-labelledby="keys-title">
-        <h2 id="keys-title" className="text-xl font-semibold">
-          {t('api.keys')}
-        </h2>
-        <p className="mt-1 text-muted">{t('api.keysIntro')}</p>
-        <ApiKeys workspaceId={workspaceId} keys={await listApiKeys(user.id, workspaceId)} />
-      </section>
-      <section aria-labelledby="addresses-title">
-        <h2 id="addresses-title" className="text-xl font-semibold">
-          {t('api.addresses')}
-        </h2>
-        <dl className="mt-4 flex flex-col gap-4 text-sm">
+    <div className="flex flex-col gap-6">
+      <PageHeader title={t('api.title')} intro={t('api.intro')} />
+      <ApiKeys workspaceId={workspaceId} keys={await listApiKeys(user.id, workspaceId)} />
+      <Section title={t('api.addresses')}>
+        <div className="flex max-w-2xl flex-col gap-4">
           {addresses.map(([name, url]) => (
-            <div key={url}>
-              <dt className="font-medium">{name}</dt>
-              <dd className="font-mono break-all">{url}</dd>
-            </div>
+            <CopyField key={url} label={name} value={url} />
           ))}
-        </dl>
+        </div>
         <p className="mt-4 text-sm">{t('api.mcpHint')}</p>
-        <pre className="mt-2 overflow-x-auto rounded-xl bg-surface p-4 text-sm" tabIndex={0}>
+        <pre
+          className="mt-2 overflow-x-auto rounded-lg bg-ink p-4 text-[13px] text-paper"
+          tabIndex={0}
+        >
           {`claude mcp add --transport http kliki ${base}/api/mcp \\\n  --header "Authorization: Bearer YOUR_KEY"`}
         </pre>
-      </section>
-      <section aria-labelledby="reference-title">
-        <h2 id="reference-title" className="text-xl font-semibold">
-          {t('api.reference')}
-        </h2>
-        <ul className="mt-4 divide-y divide-line rounded-2xl border border-line">
+      </Section>
+      <Section title={t('api.reference')} flush>
+        <ul className="divide-y divide-line">
           {operations.map((op) => (
-            <li key={op.name} className="p-4 text-sm">
+            <li key={op.name} className="px-5 py-4 text-sm sm:px-6">
               <p className="font-medium">{op.summary}</p>
               <p className="mt-1 font-mono text-xs break-all">
                 {op.method} {op.path}
@@ -68,7 +55,7 @@ export default async function ApiPage(props: PageProps<'/w/[workspaceId]/api'>) 
             </li>
           ))}
         </ul>
-      </section>
+      </Section>
     </div>
   );
 }

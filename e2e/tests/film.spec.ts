@@ -2,7 +2,15 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { inflateRawSync } from 'node:zlib';
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { adminState, asPerson, asVisitor, loadStory, makeScreenshot, newVisitor } from './helpers';
+import {
+  adminState,
+  asPerson,
+  asVisitor,
+  loadStory,
+  makeScreenshot,
+  newVisitor,
+  newDemo,
+} from './helpers';
 
 test.describe.configure({ mode: 'serial', timeout: 90_000 });
 // A pretend camera and microphone, and a browser that shares a tab without asking.
@@ -53,7 +61,7 @@ test('a video file is cut into a clip and a picture', async ({ browser }) => {
   const { workspaceId } = loadStory();
   const { page, context } = await adminPage(browser);
   await page.goto(`/w/${workspaceId}`);
-  await page.getByRole('button', { name: 'New demo' }).click();
+  await newDemo(page);
   await expect(page).toHaveURL(/\/demos\/[0-9a-f-]{36}$/);
   demoUrl = page.url();
   await page.getByLabel('Demo title').fill('A film');
@@ -182,7 +190,7 @@ test('upright pictures sit in a phone', async ({ browser }) => {
   const { workspaceId } = loadStory();
   const { page, context } = await adminPage(browser);
   await page.goto(`/w/${workspaceId}`);
-  await page.getByRole('button', { name: 'New demo' }).click();
+  await newDemo(page);
   await page.getByLabel('Demo title').fill('An app');
   const chooser = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: 'Choose screenshots' }).click();

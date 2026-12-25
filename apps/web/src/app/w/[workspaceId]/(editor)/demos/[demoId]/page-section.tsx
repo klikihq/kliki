@@ -13,10 +13,18 @@ import {
 } from '@kliki/doc';
 import { elementOf, placeOfText, textsOf, type PageText } from '@kliki/page';
 import { editKey, PAGE_EDIT_LIMITS, type PageEdit } from '@kliki/schema';
-import { Alert, Button, buttonVariants, Dialog, DialogContent, Field, Input } from '@kliki/ui';
+import {
+  Alert,
+  Button,
+  buttonVariants,
+  Dialog,
+  DialogContent,
+  Field,
+  Input,
+  Textarea,
+} from '@kliki/ui';
 import { useId, useMemo, useState } from 'react';
 import { useT } from '@/components/i18n';
-import { Textarea } from '@/components/textarea';
 import { apiErrorMessage } from '@/lib/api-errors';
 import type { Notice } from './editor';
 import { TargetPicker, type LinkableDemo } from './flow-section';

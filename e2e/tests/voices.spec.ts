@@ -1,7 +1,7 @@
 import { FAKE_SPEECH_KEY, startFakeSpeech } from '@kliki/sample-app/fake-speech';
 import { chromium, expect, test, type Browser, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { adminState, asVisitor, makeScreenshot } from './helpers';
+import { adminState, asVisitor, makeScreenshot, newDemo } from './helpers';
 
 /** Spoken voiceovers and cloned voices through the real pages, with a stand-in that hums. */
 test.skip(!!process.env.E2E_BASE_URL, 'Needs a server that may reach the stand-in.');
@@ -49,7 +49,7 @@ test('an admin sets up speech and speaks a whole demo', async () => {
   await page.getByRole('button', { name: /create/i }).click();
   await page.waitForURL(/\/w\/[^/]+$/);
   workspace = new URL(page.url()).pathname;
-  await page.getByRole('button', { name: 'New demo' }).click();
+  await newDemo(page);
   await expect(page).toHaveURL(/\/demos\/[0-9a-f-]{36}$/);
   demoUrl = page.url();
   await page.getByLabel('Demo title').fill('Orders');
@@ -140,7 +140,7 @@ test('a person clones their voice, uses it and takes it back', async () => {
   await page.goto(`${workspace}/voices`);
   await expect(page.getByText('Cloned voices are switched off here.')).toBeVisible();
 
-  await page.goto(`${workspace}/settings`);
+  await page.goto(`${workspace}/settings/speech`);
   const section = page.getByRole('region', { name: 'Speech' });
   await section.getByLabel('Members may clone their own voice').check();
   await section.getByLabel('Address for speech to text').fill(speech.openaiUrl);
@@ -151,12 +151,8 @@ test('a person clones their voice, uses it and takes it back', async () => {
   await section.getByRole('button', { name: 'Test and save' }).click();
   await expect(section.getByText('It works. Settings saved.')).toBeVisible();
 
-  await page
-    .getByRole('button', { name: /account|Ada/i })
-    .first()
-    .click();
-  await page.getByRole('menuitem', { name: 'My voice' }).click();
-  await expect(page.getByRole('heading', { name: 'My voice', level: 1 })).toBeVisible();
+  await page.getByRole('link', { name: 'Voices' }).click();
+  await expect(page.getByRole('heading', { name: 'Voices', level: 1 })).toBeVisible();
   // There is no way to hand in a file.
   await expect(page.locator('input[type="file"]')).toHaveCount(0);
   const begin = page.getByRole('button', { name: 'Show me what to read' });

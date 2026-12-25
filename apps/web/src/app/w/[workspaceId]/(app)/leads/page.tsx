@@ -1,4 +1,14 @@
-import { Button, buttonVariants, DownloadIcon, Field, Input, Select } from '@kliki/ui';
+import {
+  Button,
+  buttonVariants,
+  DownloadIcon,
+  EmptyState,
+  Field,
+  Input,
+  LeadsIcon,
+  PageHeader,
+  Select,
+} from '@kliki/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { DeletePerson } from '@/components/delete-person';
@@ -31,9 +41,8 @@ export default async function LeadsPage(props: PageProps<'/w/[workspaceId]/leads
   const filtered = !!demoId || !!search;
 
   return (
-    <>
-      <div className="flex flex-wrap items-center gap-3">
-        <h1 className="mr-auto text-3xl font-semibold tracking-tight">{t('leads.title')}</h1>
+    <div className="flex flex-col gap-6">
+      <PageHeader title={t('leads.title')} intro={t('leads.intro')}>
         {total ? (
           <a
             href={`/api/w/${workspaceId}/leads?${address}`}
@@ -44,11 +53,10 @@ export default async function LeadsPage(props: PageProps<'/w/[workspaceId]/leads
             {t('leads.export')}
           </a>
         ) : null}
-      </div>
-      <p className="mt-1 text-muted">{t('leads.intro')}</p>
+      </PageHeader>
 
       {demos.length ? (
-        <form method="get" className="mt-6 flex flex-wrap items-end gap-3">
+        <form method="get" className="flex flex-wrap items-end gap-3">
           <Field label={t('leads.search')}>
             {(p) => <Input {...p} type="search" name="q" defaultValue={search} />}
           </Field>
@@ -71,22 +79,25 @@ export default async function LeadsPage(props: PageProps<'/w/[workspaceId]/leads
       ) : null}
 
       {leads.length ? (
-        <ul className="mt-6 flex flex-col gap-4">
+        <ul className="divide-y divide-line rounded-xl border border-line bg-paper shadow-xs">
           {leads.map((lead) => (
-            <li key={lead.id} className="rounded-xl border border-line p-4">
-              <div className="flex flex-wrap items-baseline gap-x-3">
-                <h2 className="font-semibold break-words">
+            <li
+              key={lead.id}
+              className="flex flex-col gap-3 p-5 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto] lg:gap-6"
+            >
+              <div className="min-w-0">
+                <h2 className="text-sm font-semibold break-words">
                   {lead.name ?? lead.email ?? t('results.anonymous')}
                 </h2>
-                <p className="text-sm text-muted">
+                <p className="mt-0.5 text-[13px] text-muted">
                   {lead.demoTitle || t('editor.untitled')} · <LocalTime iso={lead.createdAt} />
                   {lead.link ? ` · ${lead.link}` : ''}
                 </p>
               </div>
-              <dl className="mt-3 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+              <dl className="grid content-start gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
                 {lead.answers.map((a) => (
                   <div key={a.id}>
-                    <dt className="text-muted">{a.label}</dt>
+                    <dt className="text-[13px] text-muted">{a.label}</dt>
                     <dd className="break-words">
                       {typeof a.value === 'boolean'
                         ? t(a.value ? 'leads.yes' : 'leads.no')
@@ -95,7 +106,7 @@ export default async function LeadsPage(props: PageProps<'/w/[workspaceId]/leads
                   </div>
                 ))}
               </dl>
-              <div className="mt-3 flex flex-wrap items-center gap-3">
+              <div className="flex flex-wrap items-center gap-2 lg:flex-col lg:items-end">
                 {lead.visitId ? (
                   <Link
                     href={`/w/${workspaceId}/demos/${lead.demoId}/results/${lead.visitId}`}
@@ -118,20 +129,15 @@ export default async function LeadsPage(props: PageProps<'/w/[workspaceId]/leads
           ))}
         </ul>
       ) : (
-        <section className="mt-8 rounded-2xl border border-dashed border-line px-6 py-12 text-center">
-          <h2 className="text-xl font-semibold">
-            {t(filtered ? 'leads.noneFound' : 'leads.none')}
-          </h2>
-          {filtered ? null : (
-            <p className="mx-auto mt-2 max-w-md text-muted">{t('leads.noneBody')}</p>
-          )}
-        </section>
+        <EmptyState icon={<LeadsIcon />} title={t(filtered ? 'leads.noneFound' : 'leads.none')}>
+          {filtered ? null : t('leads.noneBody')}
+        </EmptyState>
       )}
       <Pages
         page={page}
         total={Math.ceil(total / LEADS_PER_PAGE)}
         href={(n) => `/w/${workspaceId}/leads?${address}&page=${n}`}
       />
-    </>
+    </div>
   );
 }

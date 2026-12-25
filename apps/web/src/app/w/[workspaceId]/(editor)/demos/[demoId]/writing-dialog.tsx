@@ -9,11 +9,19 @@ import {
   translationState,
   type PlayerWord,
 } from '@kliki/schema';
-import { Alert, Button, buttonVariants, Dialog, DialogContent, Field, Select } from '@kliki/ui';
+import {
+  Alert,
+  Button,
+  buttonVariants,
+  Dialog,
+  DialogContent,
+  Field,
+  Select,
+  Textarea,
+} from '@kliki/ui';
 import Link from 'next/link';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useT } from '@/components/i18n';
-import { Textarea } from '@/components/textarea';
 import type { Notice } from './editor';
 import type { DemoDoc } from './use-demo-doc';
 
@@ -70,7 +78,7 @@ export function WritingDialog(props: Props) {
           <div className="flex flex-col items-start gap-4">
             <p className="text-sm">{t('recordings.notSetUp')}</p>
             {props.canManageAi ? (
-              <Link href={`/w/${props.workspaceId}/settings#ai`} className={buttonVariants()}>
+              <Link href={`/w/${props.workspaceId}/settings/ai`} className={buttonVariants()}>
                 {t('recordings.setUp')}
               </Link>
             ) : (

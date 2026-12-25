@@ -1,3 +1,4 @@
+import { PageHeader, Section } from '@kliki/ui';
 import type { Metadata } from 'next';
 import { NoAccess } from '@/components/no-access';
 import { getEnv } from '@/env';
@@ -21,11 +22,8 @@ export default async function AssistantPage(props: PageProps<'/w/[workspaceId]/a
     : null;
   const { questions, canDelete } = await listQuestions(user.id, workspaceId);
   return (
-    <div className="flex flex-col gap-12">
-      <div>
-        <h1 className="text-3xl font-semibold tracking-tight">{t('assistant.title')}</h1>
-        <p className="mt-2 text-muted">{t('assistant.intro')}</p>
-      </div>
+    <div className="flex flex-col gap-6">
+      <PageHeader title={t('assistant.title')} intro={t('assistant.intro')} />
       {settings ? (
         <AssistantForm
           workspaceId={workspaceId}
@@ -33,12 +31,9 @@ export default async function AssistantPage(props: PageProps<'/w/[workspaceId]/a
           {...settings}
         />
       ) : null}
-      <section aria-labelledby="questions-title">
-        <h2 id="questions-title" className="text-xl font-semibold">
-          {t('assistant.questions')}
-        </h2>
+      <Section title={t('assistant.questions')} flush>
         <Questions questions={questions} canDelete={canDelete} />
-      </section>
+      </Section>
     </div>
   );
 }

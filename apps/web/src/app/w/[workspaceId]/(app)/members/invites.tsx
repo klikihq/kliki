@@ -1,14 +1,56 @@
 'use client';
 
 import type { Role } from '@kliki/schema';
-import { Button, CheckIcon, CopyIcon, Field, Input, Select } from '@kliki/ui';
-import { useActionState, useState } from 'react';
+import {
+  Button,
+  CheckIcon,
+  CopyIcon,
+  Dialog,
+  DialogContent,
+  DialogTrigger,
+  Field,
+  Input,
+  InviteIcon,
+  Section,
+  Select,
+} from '@kliki/ui';
+import { useActionState, useEffect, useState, type ComponentProps } from 'react';
 import { createInviteAction, revokeInviteAction } from '@/actions/invites';
 import { FormMessage, LocalTime, SubmitButton, useFieldError } from '@/components/form-bits';
 import { useT } from '@/components/i18n';
 import type { ActionState } from '@/lib/action-state';
 
-export function InvitePanel({
+/** Opens by itself for links that end in #invite. */
+export function InvitePeople({
+  days,
+  ...props
+}: ComponentProps<typeof InvitePanel> & { days: number }) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the server can't see the hash
+    if (location.hash === '#invite') setOpen(true);
+  }, []);
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button>
+          <InviteIcon />
+          {t('invites.title')}
+        </Button>
+      </DialogTrigger>
+      <DialogContent
+        title={t('invites.title')}
+        description={t('invites.intro', { days })}
+        closeLabel={t('common.close')}
+      >
+        <InvitePanel {...props} />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function InvitePanel({
   workspaceId,
   roles,
   email,
@@ -23,11 +65,11 @@ export function InvitePanel({
   const url = state.data?.['url'];
 
   return (
-    <div className="mt-6 flex flex-col gap-4 rounded-2xl border border-line p-4 sm:p-6">
+    <div className="flex flex-col gap-4">
       <form action={action} className="flex flex-col gap-4">
         <input type="hidden" name="workspaceId" value={workspaceId} />
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
-          <Field label={t('invites.role')} className="sm:w-48">
+        <div className="flex flex-col gap-4">
+          <Field label={t('invites.role')}>
             {(p) => (
               <Select {...p} name="role" defaultValue={state.values?.['role'] ?? 'editor'}>
                 {roles.map((r) => (
@@ -43,13 +85,12 @@ export function InvitePanel({
               label={t('invites.emailLabel')}
               hint={t('invites.emailHint')}
               error={error('email')}
-              className="flex-1"
             >
               {(p) => <Input {...p} name="email" type="email" autoComplete="off" />}
             </Field>
           ) : null}
         </div>
-        <div>
+        <div className="flex justify-end">
           <SubmitButton>{t('invites.create')}</SubmitButton>
         </div>
       </form>
@@ -95,18 +136,17 @@ export function PendingInvites({
 }) {
   const t = useT();
   return (
-    <div className="mt-8">
-      <h3 className="font-semibold">{t('invites.pending')}</h3>
+    <Section title={t('invites.pending')} flush>
       {invites.length === 0 ? (
-        <p className="mt-2 text-sm text-muted">{t('invites.none')}</p>
+        <p className="px-5 py-5 text-sm text-muted sm:px-6">{t('invites.none')}</p>
       ) : (
-        <ul className="mt-3 divide-y divide-line rounded-2xl border border-line">
+        <ul className="divide-y divide-line">
           {invites.map((invite) => (
             <PendingRow key={invite.id} workspaceId={workspaceId} invite={invite} />
           ))}
         </ul>
       )}
-    </div>
+    </Section>
   );
 }
 

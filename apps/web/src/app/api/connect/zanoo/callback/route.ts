@@ -26,7 +26,7 @@ export async function GET(request: NextRequest) {
       cookie,
       request.nextUrl.searchParams,
     );
-    return go(workspaceId ? `/w/${workspaceId}/settings?zanoo=${result}#webhooks` : '/');
+    return go(workspaceId ? `/w/${workspaceId}/settings/tools?zanoo=${result}` : '/');
   } catch (error) {
     if (error instanceof RuleError || error instanceof WorkspaceError) return go('/');
     throw error;

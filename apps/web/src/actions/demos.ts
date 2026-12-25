@@ -37,7 +37,8 @@ export async function createDemoAction(_prev: ActionState, form: FormData): Prom
   } catch (error) {
     return toActionError(error);
   }
-  redirect(`/w/${workspaceId}/demos/${id}`);
+  const video = text(form, 'start') === 'video';
+  redirect(`/w/${workspaceId}/demos/${id}${video ? '?add=video' : ''}`);
 }
 
 export async function publishDemoAction(demoId: string): Promise<Result<{ number: number }>> {
