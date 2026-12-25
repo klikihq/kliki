@@ -1,6 +1,6 @@
 {
   "name": "@kliki/ai",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": true,
   "license": "AGPL-3.0-only",
   "description": "One way to ask an AI model for an answer in a fixed shape.",

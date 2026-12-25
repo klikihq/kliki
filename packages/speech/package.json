@@ -1,6 +1,6 @@
 {
   "name": "@kliki/speech",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": true,
   "license": "AGPL-3.0-only",
   "description": "One way to turn text into speech and speech into text, with any provider.",
