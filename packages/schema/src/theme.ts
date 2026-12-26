@@ -1,6 +1,6 @@
 /** Workspace theme: how demos look. Shared by the app, the player and exported files. */
 import { z } from 'zod';
-import { HotspotStyle } from './demo';
+import { clickStyles } from './demo';
 
 export const themeFonts = ['system', 'serif', 'rounded', 'mono'] as const;
 export const ThemeFont = z.enum(themeFonts);
@@ -25,7 +25,7 @@ export const Theme = z.object({
   color: HexColor,
   font: ThemeFont,
   radius: z.number().int().min(0).max(24),
-  hotspotStyle: HotspotStyle,
+  hotspotStyle: z.enum(clickStyles),
 });
 export type Theme = z.infer<typeof Theme>;
 

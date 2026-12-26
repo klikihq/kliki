@@ -169,16 +169,20 @@ export class Painter {
             (this.data.theme.radius / 2) * unit,
           );
       };
-      if (style === 'box') {
+      const light = style === 'spotlight';
+      if (light || style === 'box') {
         shape();
         ctx.rect(stage.x, stage.y, stage.w, stage.h);
-        ctx.fillStyle = 'rgb(0 0 0 / 0.18)';
+        ctx.fillStyle = light ? 'rgb(0 0 0 / 0.5)' : 'rgb(0 0 0 / 0.18)';
         ctx.fill('evenodd');
       }
-      for (const [w, stroke] of [
-        [6, PAPER],
-        [3, color],
-      ] as const) {
+      const lines: [number, string][] = light
+        ? [[4, PAPER]]
+        : [
+            [6, PAPER],
+            [3, color],
+          ];
+      for (const [w, stroke] of lines) {
         ctx.lineWidth = w * unit;
         ctx.strokeStyle = stroke;
         shape();

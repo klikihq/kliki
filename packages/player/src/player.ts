@@ -212,7 +212,11 @@ function play(
   const hot = el('button', 'kp-hot');
   hot.type = 'button';
   hot.append(el('span', 'kp-mark'));
-  zoom.append(hot);
+  /** Lights up a part that is only shown. Nothing to click, so nothing for screen readers. */
+  const light = el('div', 'kp-spot');
+  light.setAttribute('aria-hidden', 'true');
+  light.hidden = true;
+  zoom.append(hot, light);
 
   const error = el('div', 'kp-error');
   error.hidden = true;
@@ -684,6 +688,8 @@ function play(
   const explores = (step: PlayerStep | undefined) =>
     !!step?.page && !step.page.guide && step.page.links.length > 0;
 
+  const shines = (step: PlayerStep | undefined) => step?.hotspot?.style === 'spotlight';
+
   /** Puts the hotspot and the links where their elements are. Returns the hotspot's place. */
   function placeSpots(step: PlayerStep, width: number) {
     const web = loaded.get(shown)?.web;
@@ -704,7 +710,7 @@ function play(
     if (!step.hotspot || explores(step)) return null;
     const { k } = step.hotspot;
     const place = (typeof k === 'number' && web?.place(k)) || step.hotspot;
-    put(hot, place);
+    put(shines(step) ? light : hot, place);
     return place;
   }
 
@@ -842,7 +848,8 @@ function play(
     choices.hidden = !choices.childElementCount;
     nextButton.classList.toggle('kp-btn--quiet', !!form && !form.sent);
     backText.hidden = index === 0 && !trail.length;
-    if (step.hotspot && !alone) {
+    light.hidden = alone || !shines(step);
+    if (step.hotspot && !alone && !shines(step)) {
       hot.hidden = false;
       hot.className = `kp-hot kp-hot--${step.hotspot.style}`;
       hot.setAttribute('aria-label', `${nextText}: ${nameOf(step)}`.slice(0, 160));
@@ -885,7 +892,8 @@ function play(
   };
   /** Choices are the only way on: there is no hotspot beside them. */
   const onlyChoices = () =>
-    explores(steps[index]) || (!!steps[index]?.choices?.length && !steps[index]?.hotspot);
+    explores(steps[index]) ||
+    (!!steps[index]?.choices?.length && (!steps[index]?.hotspot || shines(steps[index])));
 
   function jump(target: number, focus: boolean) {
     trail = [...trail, index].slice(-500);

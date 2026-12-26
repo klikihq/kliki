@@ -49,6 +49,17 @@ account. What comes after a "Save" can't be seen beforehand; those steps are pla
 The plan lists the pages it was made from. If it is wrong, discard it and name the page or menu to use in
 your description. "Record again" uses the approved plan and doesn't look around.
 
+## Steps that only show something
+
+Some steps press nothing, such as "Point out the Stage column". For each of them, and for the last screen, the AI gets one
+more question: which part is this about? The program measures where that part is, lights it up and dims the rest,
+and the AI writes a caption for your viewers. You can move, change or remove it in the editor.
+
+A screen is recorded a second time in a row only if there is something else to point at. Otherwise the step is left
+out, and "What happened" says so. If the AI finds no fitting part, the step shows the whole screen with its caption.
+
+## What looking around costs
+
 Looking around costs money too, up to one question to the AI for each look. It stops at 40% of the limit
 for one recording and plans with what it has.
 
@@ -119,8 +130,11 @@ Demos recorded before this was added hold pictures only. "Record again" gives th
 
 For a demo made this way, open the editor's menu and choose "Record again". The approved plan runs on
 the product as it is now. You then see old and new pictures side by side and choose which to replace.
-Captions, forms, styling and changes you made in a page stay, as long as the changed element is still there. Nothing is published. Steps you added or duplicated by hand have no
+Captions you wrote, forms, styling and changes you made in a page stay, as long as the changed element is still there. Nothing is published. Steps you added or duplicated by hand have no
 new picture. A picture you blurred is marked and left alone unless you choose it.
+
+Steps that pointed at nothing get a highlight, and a caption unless you wrote your own. You see which before you
+agree. A highlight you removed isn't put back.
 
 There is no schedule for this yet.
 

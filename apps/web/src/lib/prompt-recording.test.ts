@@ -1,8 +1,17 @@
 import { randomUUID } from 'node:crypto';
 import { db } from '@kliki/db';
-import { docFromUpdate, readSteps, setPageEdits, Y } from '@kliki/doc';
+import {
+  captionText,
+  docFromUpdate,
+  readSteps,
+  setHotspot,
+  setPageEdits,
+  updateText,
+  Y,
+} from '@kliki/doc';
 import { textsOf, type CapturedNode } from '@kliki/page';
 import { FAKE_KEY, startFakeAi } from '@kliki/sample-app/fake-ai';
+import type { RecordedStep } from '@kliki/schema';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import * as env from '@/env';
@@ -120,7 +129,13 @@ const lookedAround = (runId: string) =>
   );
 
 /** As if a browser had recorded these. */
-async function recorded(userId: string, workspaceId: string, runId: string, keys: string[]) {
+async function recorded(
+  userId: string,
+  workspaceId: string,
+  runId: string,
+  keys: string[],
+  more: (key: string) => Partial<RecordedStep> = () => ({}),
+) {
   const actor = { userId, deviceId: null };
   await startRecording(actor, { id: runId, workspaceId, title: 'Tour' });
   for (const [index, key] of keys.entries())
@@ -139,6 +154,7 @@ async function recorded(userId: string, workspaceId: string, runId: string, keys
         viewport: { width: 1280, height: 800, scale: 2 },
         caption: `Step ${key}`,
         uncertain: false,
+        ...more(key),
       },
       await makePng(),
       key,
@@ -427,6 +443,53 @@ describe('after a recording', () => {
       { type: 'text', k: fresh.find((t) => t.text === 'Hello Dana')!.k, n: 0, text: 'Hello Sam' },
     ]);
     expect(after!.hotspot?.k).toBe(fresh.find((t) => t.text === 'Continue')!.k);
+  });
+
+  it('adds highlights to steps that pointed at nothing, but never over what people did', async () => {
+    const { owner, id } = await setup();
+    const steps = async (demoId: string) =>
+      readSteps(docFromUpdate(await readDocState(owner.id, demoId)));
+    const shown = (box: RecordedStep['box'], caption: string) => () =>
+      ({ action: 'manual', click: null, box, caption }) as const;
+    const keys = ['s1.0', 's2.0', 's3.0'];
+    const first = await planned(owner.id, id, request);
+    await recorded(owner.id, id, first, keys, shown(null, ''));
+    const demoId = await makeDemo(owner.id, first);
+    const before = await steps(demoId);
+    expect(before.map((s) => s.hotspot)).toEqual([null, null, null]);
+    // Someone wrote a caption for step 2.
+    const doc = docFromUpdate(await readDocState(owner.id, demoId));
+    const state = Y.encodeStateVector(doc);
+    updateText(captionText(doc, before[1]!.id)!, 'My own words');
+    await applyDocUpdate(owner.id, demoId, Y.encodeStateAsUpdate(doc, state), null);
+
+    const box = { x: 20, y: 30, w: 40, h: 50 };
+    const { runId } = await startAgain(owner.id, demoId);
+    await recorded(owner.id, id, runId, keys, shown(box, 'Hot leads stand out'));
+    expect((await compareRun(owner.id, runId)).steps.map((s) => s.highlight)).toEqual([
+      { caption: 'Hot leads stand out' },
+      { caption: null },
+      { caption: 'Hot leads stand out' },
+    ]);
+    await applyRun(owner.id, runId, [before[0]!.id, before[1]!.id]);
+    const after = await steps(demoId);
+    expect(after.map((s) => s.hotspot?.style)).toEqual(['spotlight', 'spotlight', undefined]);
+    expect(after[0]!.hotspot).toMatchObject(box);
+    expect(after.map((s) => s.caption)).toEqual(['Hot leads stand out', 'My own words', '']);
+
+    // Taken away by hand, it stays away the next time.
+    const now = docFromUpdate(await readDocState(owner.id, demoId));
+    const then = Y.encodeStateVector(now);
+    setHotspot(now, before[0]!.id, null);
+    await applyDocUpdate(owner.id, demoId, Y.encodeStateAsUpdate(now, then), null);
+    const again = await startAgain(owner.id, demoId);
+    await recorded(owner.id, id, again.runId, keys, shown(box, 'Other words'));
+    expect((await compareRun(owner.id, again.runId)).steps[0]!.highlight).toBeNull();
+    await applyRun(owner.id, again.runId, [before[0]!.id]);
+    expect((await steps(demoId))[0]).toMatchObject({
+      hotspot: null,
+      caption: 'Hot leads stand out',
+    });
   });
 
   it('replaces only the chosen pictures and leaves the rest of the demo alone', async () => {

@@ -12,7 +12,7 @@ import {
   type Y,
 } from '@kliki/doc';
 import { elementOf, placeOfText, sameEdits, textsOf, type PageText } from '@kliki/page';
-import { editKey, PAGE_EDIT_LIMITS, type PageEdit } from '@kliki/schema';
+import { editKey, PAGE_EDIT_LIMITS, type HotspotStyle, type PageEdit } from '@kliki/schema';
 import {
   Alert,
   Button,
@@ -243,6 +243,15 @@ function ElementPanel({
   const hidden = saved.edits.some((e) => e.type === 'hide' && e.k === chosen);
   const link = saved.links.find((l) => l.k === chosen);
   const isSpot = step.hotspot?.k === chosen;
+  const isLight = step.hotspot?.style === 'spotlight';
+  const point = (style: HotspotStyle | null) =>
+    setHotspot(doc, step.id, {
+      side: step.hotspot?.side ?? 'auto',
+      style,
+      // For where the page itself can't be asked.
+      ...(props.placeOf(chosen) ?? { x: 44, y: 46, w: 12, h: 8 }),
+      k: chosen,
+    });
 
   const change = (from: PageText, text: string) => {
     const edit = asEdit(from, text);
@@ -323,17 +332,18 @@ function ElementPanel({
         <Button
           variant="secondary"
           size="sm"
-          disabled={isSpot}
-          onClick={() =>
-            setHotspot(doc, step.id, {
-              // For where the page itself can't be asked.
-              ...(step.hotspot ?? { style: null, side: 'auto' }),
-              ...(props.placeOf(chosen) ?? { x: 44, y: 46, w: 12, h: 8 }),
-              k: chosen,
-            })
-          }
+          disabled={isSpot && !isLight}
+          onClick={() => point(isLight ? null : (step.hotspot?.style ?? null))}
         >
-          {t(isSpot ? 'webPage.isSpot' : 'webPage.pointHere')}
+          {t(isSpot && !isLight ? 'webPage.isSpot' : 'webPage.pointHere')}
+        </Button>
+        <Button
+          variant="secondary"
+          size="sm"
+          disabled={isSpot && isLight}
+          onClick={() => point('spotlight')}
+        >
+          {t(isSpot && isLight ? 'webPage.isLight' : 'webPage.lightHere')}
         </Button>
         <Button
           variant="secondary"

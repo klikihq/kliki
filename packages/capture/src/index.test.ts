@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findPrivate, hotspotFor, MASK, scrub, suggestCaption } from './index';
+import { findPrivate, hotspotFor, MASK, recordedHotspot, scrub, suggestCaption } from './index';
 import { interactiveTarget, nameOf, roleOf, shorten } from './dom';
 
 const on = { contacts: true };
@@ -102,6 +102,18 @@ describe('captions and hotspots', () => {
       y: 93,
     });
     expect(hotspotFor(null, null)).toBeNull();
+  });
+
+  it('is a spotlight when a step only points something out', () => {
+    const box = { x: 10, y: 10, w: 60, h: 70 };
+    expect(recordedHotspot({ action: 'manual', click: null, box })).toEqual({
+      ...box,
+      style: 'spotlight',
+      side: 'auto',
+    });
+    expect(recordedHotspot({ action: 'manual', click: null, box: null })).toBeNull();
+    const click = { x: 12, y: 12 };
+    expect(recordedHotspot({ action: 'click', click, box: { ...box, h: 5 } })?.style).toBeNull();
   });
 });
 

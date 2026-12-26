@@ -369,3 +369,30 @@ test('exploring freely, and removing the originals for good', async ({ browser }
   await expect(page.locator('.kp-caption')).toHaveText('The end of it');
   await context.close();
 });
+
+test('a part of a saved page is lit up', async ({ browser }) => {
+  const context = await browser.newContext(asVisitor({ storageState: adminState }));
+  const page = await context.newPage();
+  await page.goto(demoUrl);
+  const panel = page.getByRole('complementary');
+  await page.getByRole('listbox', { name: 'Steps' }).getByRole('option').nth(2).click();
+  const at = (await inFrame(page).getByRole('heading').boundingBox())!;
+  await page.mouse.click(at.x + 10, at.y + at.height / 2);
+  await panel.getByRole('button', { name: 'Spotlight this' }).click();
+  await expect(panel.getByRole('button', { name: 'The spotlight is here' })).toBeDisabled();
+  await expect(page.getByRole('status').first()).toHaveText(/Saved/);
+
+  await page.goto(`${demoUrl}/preview`);
+  await page.getByRole('button', { name: 'Reports' }).click();
+  await expect(page.locator('.kp-caption')).toHaveText('The end of it');
+  const light = page.locator('.kp-spot');
+  await expect(light).toBeVisible();
+  const heading = page.locator('.kp-web--on iframe').contentFrame().getByRole('heading');
+  await expect
+    .poll(async () => {
+      const [a, b] = [(await heading.boundingBox())!, (await light.boundingBox())!];
+      return Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+    })
+    .toBeLessThan(3);
+  await context.close();
+});

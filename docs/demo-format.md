@@ -128,12 +128,15 @@ an earlier form; otherwise the `fallback` (up to 200 characters) is shown. Value
 Positions are percentages of the image, measured from its top-left corner, so they stay right at
 any display size.
 
-| Field   | Type                                               | Rules                                       |
-| ------- | -------------------------------------------------- | ------------------------------------------- |
-| `x`,`y` | number                                             | 0 to 100.                                   |
-| `w`,`h` | number                                             | 0.5 to 100. `x + w` and `y + h` ≤ 100.      |
-| `style` | `"pulse"`, `"ring"`, `"box"` or `null`             | `null`: the theme's style.                  |
-| `side`  | `"auto"`, `"top"`, `"bottom"`, `"left"`, `"right"` | Where the caption sits next to the hotspot. |
+| Field   | Type                                                  | Rules                                       |
+| ------- | ----------------------------------------------------- | ------------------------------------------- |
+| `x`,`y` | number                                                | 0 to 100.                                   |
+| `w`,`h` | number                                                | 0.5 to 100. `x + w` and `y + h` ≤ 100.      |
+| `style` | `"pulse"`, `"ring"`, `"box"`, `"spotlight"` or `null` | `null`: the theme's style.                  |
+| `side`  | `"auto"`, `"top"`, `"bottom"`, `"left"`, `"right"`    | Where the caption sits next to the hotspot. |
+
+A `spotlight` shows a part without being clickable: the rest of the picture is dimmed, and the viewer goes on with
+the Next button.
 
 ### Theme
 
@@ -211,7 +214,7 @@ user name or password in them are refused.
 
 ## Versions and migrations
 
-`version` changes whenever the shape above changes, even by one field. Version 5 is the
+`version` changes whenever the shape above changes, even by one field. Version 7 is the
 current one.
 
 - A reader upgrades an older file one version at a time, using the migrations in
@@ -222,6 +225,7 @@ current one.
 
 ### Changes
 
+- **7** (December 2026): added the hotspot style `spotlight`. A version 6 file doesn't use it.
 - **6** (December 2026): added spoken text: `cues`, `from` and `langs` on `voice`, and `ai` in `audio`. A version 5 file
   has none of them.
 - **5** (December 2026): added clips and frames: `video` on steps, `videos` and `settings.frame`. A version 4 file has

@@ -17,14 +17,16 @@ import {
   type UserInput,
 } from '@kliki/autopilot';
 import { AiError } from '@kliki/ai';
-import { hotspotFor } from '@kliki/capture';
+import { recordedHotspot } from '@kliki/capture';
 import { db, type Prisma } from '@kliki/db';
 import {
+  captionText,
   docFromUpdate,
   readSteps,
   setHotspot,
   setStepImage,
   setStepPage,
+  updateText,
   type DraftStep,
   Y,
 } from '@kliki/doc';
@@ -907,6 +909,20 @@ async function nextPage(
   };
 }
 
+/**
+ * What a new recording points out in a step that pointed at nothing when it was recorded. A
+ * caption goes with it, unless someone wrote their own.
+ */
+function newHighlight({ step, origin, fresh }: Awaited<ReturnType<typeof pairs>>['steps'][number]) {
+  if (!origin || !fresh || step.hotspot || step.kind !== 'image') return null;
+  const [old, now] = [RecordedStep.parse(origin.data), RecordedStep.parse(fresh.data)];
+  const spot = recordedHotspot(now);
+  // If it had one, somebody took it away.
+  if (spot?.style !== 'spotlight' || recordedHotspot(old)) return null;
+  const own = step.caption.trim() && step.caption !== old.caption;
+  return { spot, caption: own || now.caption === step.caption ? null : now.caption || null };
+}
+
 /** Old and new pictures side by side. */
 export async function compareRun(actorId: string, runId: string) {
   const { run, demoId, steps } = await pairs(actorId, runId);
@@ -932,19 +948,22 @@ export async function compareRun(actorId: string, runId: string) {
   };
   return {
     demoId,
-    steps: steps.map(({ step, index, fresh, edited }) => ({
-      id: step.id,
-      number: index + 1,
-      caption: step.heading || step.caption,
-      before: step.assetId ? src(step.assetId) : null,
-      after: fresh && src(fresh.assetId),
-      /** Changed by hand after recording, in a way the new one wouldn't have. */
-      edited: edited || lost.has(step.id),
-    })),
+    steps: steps
+      .map((pair) => ({ ...pair, light: newHighlight(pair) }))
+      .map(({ step, index, fresh, edited, light }) => ({
+        id: step.id,
+        highlight: light && { caption: light.caption },
+        number: index + 1,
+        caption: step.heading || step.caption,
+        before: step.assetId ? src(step.assetId) : null,
+        after: fresh && src(fresh.assetId),
+        /** Changed by hand after recording, in a way the new one wouldn't have. */
+        edited: edited || lost.has(step.id),
+      })),
   };
 }
 
-/** Puts the chosen new pictures into the draft. Captions, forms and styling stay. */
+/** Puts the chosen new pictures into the draft. Captions people wrote, forms and styling stay. */
 export async function applyRun(actorId: string, runId: string, stepIds: string[]) {
   const { run, demoId, doc, steps } = await pairs(actorId, runId);
   const chosen = new Set(stepIds);
@@ -954,13 +973,15 @@ export async function applyRun(actorId: string, runId: string, stepIds: string[]
     assetId: string;
     pageAssetId: string | null;
     pageElement: number | null;
+    data: Prisma.InputJsonValue;
   }[] = [];
   for (const pair of steps) {
     const { step, origin, fresh } = pair;
     if (!origin || !fresh || !chosen.has(step.id)) continue;
     const data = RecordedStep.parse(fresh.data);
     const next = await nextPage(run.workspaceId, pair);
-    const spot = hotspotFor(data.click, data.box);
+    const spot = recordedHotspot(data);
+    const light = newHighlight(pair);
     setStepImage(doc, step.id, fresh.assetId);
     if (next) setStepPage(doc, step.id, next.page);
     // Without a new page the old one would go on showing the old look.
@@ -973,11 +994,20 @@ export async function applyRun(actorId: string, runId: string, stepIds: string[]
         style: step.hotspot.style,
         side: step.hotspot.side,
       });
+    if (light) setHotspot(doc, step.id, { ...light.spot, k: next ? fresh.pageElement : null });
+    if (light?.caption) updateText(captionText(doc, step.id)!, light.caption);
     replaced.push({
       id: origin.id,
       assetId: fresh.assetId,
       pageAssetId: fresh.pageAssetId,
       pageElement: fresh.pageElement,
+      // Tells the next one what was recorded and what somebody changed.
+      data: json({
+        ...data,
+        id: origin.id,
+        index: origin.index,
+        caption: light?.caption ?? RecordedStep.parse(origin.data).caption,
+      }),
     });
   }
   const count = replaced.length;

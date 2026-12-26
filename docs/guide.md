@@ -35,6 +35,9 @@ Select a step, then:
 
 A step without a hotspot shows a **Next** button instead. You can change that button's text.
 
+To show something without asking for a click, choose **Add spotlight**, or the style **Spotlight**. That part stays
+bright, the rest is dimmed, and viewers go on with **Next**.
+
 ## Change words in a screenshot
 
 Double-click a text in the picture, or choose **Edit text** under it and click one of the marked texts. Type the
@@ -68,7 +71,7 @@ AI](prompt-recording.md), steps show the page itself instead of a picture of it.
 
 - change its **text** (double-click it to type right there), field hints and descriptions, or **replace a picture**;
 - **hide** it;
-- **point** the hotspot at it. The hotspot follows, even when a changed text moves it;
+- **point** the hotspot at it, or **spotlight** it. Both follow, even when a changed text moves it;
 - **make it a link** to a step, the end, another demo or a web address.
 
 **Do the same in other steps** looks for the same element in the other steps and shows what it found before it changes,

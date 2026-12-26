@@ -43,6 +43,7 @@ import {
   selectorAt,
   settle,
   wallOn,
+  type Box,
   type Named,
   type Shot,
   type View,
@@ -57,7 +58,7 @@ import {
   type RecordingRequest,
   type Risk,
 } from './plan';
-import { askForCheck, askForChoice, askForLook, sameText } from './questions';
+import { askForCheck, askForChoice, askForLook, askForPart, sameText } from './questions';
 
 export type SavedSession = Exclude<BrowserContextOptions['storageState'], string | undefined>;
 
@@ -86,6 +87,8 @@ export type LogEntry = {
     | 'typed'
     | 'chose'
     | 'shown'
+    | 'pointed_out'
+    | 'same_screen'
     | 'by_hand'
     | 'already_done'
     | 'retrying'
@@ -135,6 +138,9 @@ export type RecordedShot = {
 
 /** A step on its way. The page goes separately, because fetching what it shows takes a while. */
 type Draft = Omit<RecordedShot, 'planKey'> & { copy?: PageCopy | null };
+
+/** Lit up, more than this much of the screen points at nothing. In percent of it. */
+const MAX_PART = 60;
 
 /** How long a finished recording waits for the pictures and fonts of its pages. */
 const COPIES_MS = 45_000;
@@ -254,7 +260,8 @@ export class Recording {
   /** The approved risk that may happen right now, if any. */
   private allowedNow: Risk | null = null;
   private inputQueue: Promise<unknown> = Promise.resolve();
-  private lastWasShow = false;
+  /** The screen of the last step, if it was only shown, and what was pointed out on it. */
+  private shown: { view: View; parts: Map<string, string> } | null = null;
   /** The page's own message box, while someone decides. The page stands still until then. */
   private box: Promise<boolean> | null = null;
 
@@ -346,8 +353,15 @@ export class Recording {
         await this.doStep(this.steps[this.current]!);
       }
       // The last picture shows the result, not the button before it.
-      if (!this.lastWasShow && this.recorded)
-        await this.show('end', this.shows || (this.options.plan?.endText ?? ''));
+      if (!this.shown && this.recorded)
+        await this.show({
+          id: 'end',
+          text: this.shows || this.options.plan?.endText || '',
+          kind: 'show',
+          value: null,
+          risk: null,
+          allowed: false,
+        });
       reason = 'finished';
     } catch (error) {
       reason = this.reasonFor(error);
@@ -648,7 +662,7 @@ export class Recording {
     for (let actions = 0; ;) {
       try {
         await this.ready();
-        if (step.kind === 'show') return await this.show(step.id, step.text);
+        if (step.kind === 'show') return await this.show(step);
         const used = await this.act(step, problem, allowance);
         if (used.risky) allowance = null; // Allowed once, not for ever.
         problem = null;
@@ -927,7 +941,8 @@ export class Recording {
       index: this.index++,
       action: facts ? 'click' : 'manual',
       click: facts ? point : null,
-      box: facts && hotspotFor(point, area) ? area : null,
+      // Without a click, it is what the step points out.
+      box: !facts || hotspotFor(point, area) ? area : null,
       label,
       role,
       pageTitle: '',
@@ -982,18 +997,99 @@ export class Recording {
     }
     if (copy) this.keep(draft.step.id, copy);
     this.recorded++;
-    this.lastWasShow = draft.step.action === 'manual';
+    if (draft.step.action !== 'manual') this.shown = null;
     this.options.hooks.onChange();
   }
 
-  /** `caption`: what the plan says about it. */
-  private async show(key: string, caption: string) {
+  /** The screen as it is, with the part the step is about lit up. */
+  private async show(step: PlanStep) {
     await this.ready();
-    const shot = await this.shot();
-    const draft = this.draft(shot, null, null, caption);
-    draft.copy = await this.copy(null);
-    await this.commit(key, draft);
-    this.log('shown');
+    const view = await this.look();
+    const same = this.shown && sameText(this.shown.view, view) ? this.shown : null;
+    const parts = same?.parts ?? new Map<string, string>();
+    const part = await this.findPart(step, view, parts);
+    if (!part?.place && same) {
+      // The same picture again, with nothing new to point at, teaches nobody anything.
+      this.log('same_screen', step.text);
+      return;
+    }
+    const caption = part?.caption || step.text;
+    const draft = this.draft(part?.shot ?? (await this.shot()), part?.place ?? null, null, caption);
+    draft.copy = await this.copy(part?.element ?? null);
+    await this.commit(step.id, draft);
+    if (part?.place) parts.set(part.key, caption);
+    this.shown = { view, parts };
+    this.log(part?.place ? 'pointed_out' : 'shown', caption);
+  }
+
+  /** Which part that is, where it stands, and the picture to go with it. null: nothing fits. */
+  private async findPart(step: PlanStep, view: View, already: Map<string, string>) {
+    const { ai, request, plan } = this.options;
+    let problem: string | null = null;
+    for (let tries = 0; tries < 2; tries++) {
+      try {
+        const choice = await this.paid(
+          askForPart(
+            ai,
+            {
+              about: step.text || 'the result',
+              goal: request.prompt || (plan?.title ?? ''),
+              language: request.language,
+              done: this.doneNotes,
+              already: [...already.values()],
+              problem,
+              view,
+              jpeg: (await this.shot()).jpeg,
+            },
+            this.stopper.signal,
+          ),
+        );
+        await this.gate();
+        if (!choice.ref && (choice.x === null || choice.y === null))
+          return { caption: choice.caption, place: null };
+        const key = `${choice.ref ?? `${choice.x} ${choice.y}`} ${choice.last ?? ''}`;
+        if (already.has(key)) throw new Problem('', 'That was pointed out already.');
+        const first = (await this.find(choice, view)).locator;
+        const last =
+          choice.last && choice.last !== choice.ref
+            ? (await this.find({ ref: choice.last, x: null, y: null }, view)).locator
+            : null;
+        await first.scrollIntoViewIfNeeded();
+        const { shot, place } = await this.shotOf(first);
+        const area = this.visible([place, last && (await last.boundingBox())]);
+        if (!area) throw new Problem('', "That can't be seen on the page.");
+        const { width, height } = this.page.viewportSize()!;
+        if ((area.width * area.height) / (width * height) > MAX_PART / 100)
+          throw new Problem('', 'That covers nearly the whole screen. Pick a smaller part.');
+        return {
+          key,
+          caption: choice.caption,
+          shot,
+          place: area,
+          // Between two elements there is no single one to follow.
+          element: last ? null : first,
+        };
+      } catch (error) {
+        if (
+          !this.stopper.signal.aborted &&
+          (error instanceof CostLimit || (error instanceof AiError && tries > 0))
+        )
+          return null; // The picture is worth keeping without a highlight too.
+        problem = this.asProblem(error, step).found;
+      }
+    }
+    return null;
+  }
+
+  /** The box around all of them, as far as it is on the screen. */
+  private visible(boxes: (Box | null)[]): Box | null {
+    const all = boxes.filter((b) => b !== null);
+    const { width, height } = this.page.viewportSize()!;
+    const x = Math.max(0, Math.min(...all.map((b) => b.x)));
+    const y = Math.max(0, Math.min(...all.map((b) => b.y)));
+    const right = Math.min(width, Math.max(...all.map((b) => b.x + b.width)));
+    const bottom = Math.min(height, Math.max(...all.map((b) => b.y + b.height)));
+    return right - x > 4 && bottom - y > 4 ? { x, y, width: right - x, height: bottom - y } : null;
   }
 
   private shot(): Promise<Shot> {

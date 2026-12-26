@@ -1,6 +1,6 @@
 import 'server-only';
 import { createHash, randomBytes } from 'node:crypto';
-import { hotspotFor } from '@kliki/capture';
+import { recordedHotspot } from '@kliki/capture';
 import { db, type Prisma } from '@kliki/db';
 import {
   defaultEnd,
@@ -249,7 +249,7 @@ export async function finishRecording(
     ...emptyContent(recording.title),
     steps: rows.map((row) => {
       const step = RecordedStep.parse(row.data);
-      const hotspot = hotspotFor(step.click, step.box);
+      const hotspot = recordedHotspot(step);
       return {
         ...plainStep,
         id: row.id,

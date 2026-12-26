@@ -7,7 +7,7 @@ import {
   MIN_CONTRAST,
   textColorOn,
   themeFonts,
-  hotspotStyles,
+  clickStyles,
   type Theme,
 } from '@kliki/schema';
 import { Alert, Button, Field, Input, Select, TrashIcon, UploadIcon } from '@kliki/ui';
@@ -107,7 +107,7 @@ export function ThemeForm({ workspaceId, theme }: { workspaceId: string; theme: 
               name="hotspotStyle"
               defaultValue={state.values?.['hotspotStyle'] ?? theme.hotspotStyle}
             >
-              {hotspotStyles.map((s) => (
+              {clickStyles.map((s) => (
                 <option key={s} value={s}>
                   {t(`hotspotStyles.${s}`)}
                 </option>

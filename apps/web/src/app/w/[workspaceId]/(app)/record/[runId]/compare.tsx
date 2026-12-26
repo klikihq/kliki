@@ -77,6 +77,13 @@ export function Compare({
                 {t('recordings.replace', { n: step.number })}
               </label>
             ) : null}
+            {step.highlight ? (
+              <p className="text-sm break-words text-muted">
+                {step.highlight.caption
+                  ? t('recordings.addsCaption', { caption: step.highlight.caption })
+                  : t('recordings.addsHighlight')}
+              </p>
+            ) : null}
             {step.after && step.edited ? (
               <p className="text-sm text-danger">{t('recordings.edited')}</p>
             ) : null}

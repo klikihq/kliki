@@ -320,7 +320,12 @@ export function StepList(props: Props) {
                 {step.hotspot ? (
                   <span
                     aria-hidden="true"
-                    className="absolute rounded-sm border border-white bg-[#ff5a1f]/70"
+                    className={cn(
+                      'absolute rounded-sm border border-white',
+                      step.hotspot.style === 'spotlight'
+                        ? 'shadow-[0_0_0_999px_rgb(0_0_0/0.45)]'
+                        : 'bg-[#ff5a1f]/70',
+                    )}
                     style={{
                       left: `${step.hotspot.x}%`,
                       top: `${step.hotspot.y}%`,

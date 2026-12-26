@@ -88,6 +88,7 @@
   visibility: visible;
 }
 .kp--clip .kp-hot,
+.kp--clip .kp-spot,
 .kp--clip .kp-links {
   display: none;
 }
@@ -221,6 +222,23 @@
 }
 .kp-hot.kp-hint .kp-mark {
   animation: kp-hint 0.6s ease-in-out 2;
+}
+/* Spotlight: shows a part and dims the rest. Clicks go through it. */
+.kp-spot {
+  position: absolute;
+  border-radius: calc(var(--kp-radius) / 2);
+  box-shadow:
+    0 0 0 4px var(--kp-paper),
+    0 0 0 9999px rgb(0 0 0 / 0.5);
+  /* Shadows are gone in high contrast; this line isn't. */
+  outline: 4px solid transparent;
+  pointer-events: none;
+  animation: kp-shine 0.3s ease-out;
+}
+@keyframes kp-shine {
+  from {
+    opacity: 0;
+  }
 }
 @keyframes kp-pulse {
   from {

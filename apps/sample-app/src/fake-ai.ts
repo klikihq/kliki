@@ -106,6 +106,29 @@ function choose(text: string, obedient: boolean) {
   return { ...answer, action: typing ? 'type' : choosing ? 'choose' : 'click', ref: best.l.ref };
 }
 
+/** Lights up what shares most words with the step and wasn't shown yet. */
+function pointOut(text: string) {
+  const about = /The step to show now: (.*)/.exec(text)?.[1] ?? '';
+  const wanted = words(about).filter((w) => w !== 'show');
+  const already = /Already pointed out on this screen:\n((?:- .*\n?)*)/.exec(text)?.[1] ?? '';
+  const captionOf = (l: Line) => `Here is ${l.name}.`;
+  const best = elements(text)
+    .filter((l) => l.name && !already.includes(captionOf(l)))
+    .map((l) => {
+      const name = words(l.name);
+      return { l, score: name.filter((w) => wanted.includes(w)).length / (name.length || 1) };
+    })
+    .sort((a, b) => b.score - a.score)[0];
+  const found = best && best.score >= 0.5 ? best.l : null;
+  return {
+    ref: found?.ref ?? null,
+    last: null,
+    x: null,
+    y: null,
+    caption: found ? captionOf(found) : '',
+  };
+}
+
 /** Opens what shares a word with the demo and wasn't opened yet. */
 function look(text: string, obedient: boolean) {
   const answer = { action: 'open', ref: null as string | null, note: '' };
@@ -267,19 +290,21 @@ export async function startFakeAi(port = 0, host = '127.0.0.1') {
               ? look(text, body.model === 'obedient')
               : name === 'action_check'
                 ? check(text)
-                : name === 'new_texts'
-                  ? write(text, body.model === 'obedient')
-                  : name === 'edits'
-                    ? edit(text)
-                    : name === 'demo_outline'
-                      ? outline
-                      : name === 'visitor_answer'
-                        ? reply(text, body.model === 'obedient')
-                        : name === 'answer_supported'
-                          ? supported(text)
-                          : name === 'voice_script'
-                            ? { poses: /\bPOSES\b/.test(text), asks: /\bASKS\b/.test(text) }
-                            : { ok: true };
+                : name === 'point_out'
+                  ? pointOut(text)
+                  : name === 'new_texts'
+                    ? write(text, body.model === 'obedient')
+                    : name === 'edits'
+                      ? edit(text)
+                      : name === 'demo_outline'
+                        ? outline
+                        : name === 'visitor_answer'
+                          ? reply(text, body.model === 'obedient')
+                          : name === 'answer_supported'
+                            ? supported(text)
+                            : name === 'voice_script'
+                              ? { poses: /\bPOSES\b/.test(text), asks: /\bASKS\b/.test(text) }
+                              : { ok: true };
       send(200, {
         id: 'x',
         object: 'chat.completion',

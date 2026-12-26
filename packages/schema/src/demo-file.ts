@@ -79,6 +79,8 @@ const migrations: Record<number, (file: Record<string, unknown>) => Record<strin
   4: (file) => ({ ...file, version: 5 }),
   // Version 6 added spoken text: captions with times and other languages, with defaults.
   5: (file) => ({ ...file, version: 6 }),
+  // Version 7 added the spotlight, a new hotspot style.
+  6: (file) => ({ ...file, version: 7 }),
 };
 
 /** Upgrades and validates parsed file data. */

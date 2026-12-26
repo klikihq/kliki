@@ -3,6 +3,22 @@
 Versions follow [Semantic Versioning](https://semver.org). Until 1.0, a new middle number can bring changes
 you have to act on; they are marked **Action needed**.
 
+## Unreleased
+
+### Added
+
+- **Spotlight:** a new hotspot style that shows a part of the screen and dims the rest. There is nothing to click; viewers go on
+  with Next. Add it to any step in the editor. Also in videos, GIFs and documents.
+- **"Record with AI" points at what a step is about.** Steps that only show something, and the last screen, get a spotlight
+  and a caption written for viewers. This is one more question to the AI for each such step.
+- **"Record again" repairs older demos:** steps that pointed at nothing get a highlight and a caption. Captions you
+  wrote stay.
+
+### Changed
+
+- "Record with AI" no longer records the same screen twice in a row with nothing new to see.
+- Downloaded demo files have format version 7. Earlier versions of Kliki can't import them.
+
 ## 0.4.0 (2026-12-25)
 
 **Action needed when upgrading from source:** run `pnpm install` and `pnpm db:deploy`. The Docker image does this by itself.

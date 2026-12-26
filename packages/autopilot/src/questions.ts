@@ -49,7 +49,7 @@ Kinds of step:
 - click: press one thing.
 - type: put text in one field. Give the exact text in "value". One field per step.
 - choose: pick one option from a list. Give the option in "value".
-- show: only show the screen, for example the finished result. End with one.
+- show: nothing is pressed; one part of the screen is lit up and explained. The step's text names that part as it is labelled, such as "Point out the Stage column" or "Point out the total at the top", never just "Show the page". Use it only where a viewer learns something from that part, at most three in a row on one screen and each about a different part. End with one that points out the result.
 
 "effect" says what the step does beyond the screen: send (a message, a post, a schedule), buy, pay, delete, invite, publish, settings (changes how the product is set up), unclear, or none. Stop before such a step unless the person asked for that exact action.
 
@@ -318,6 +318,73 @@ export async function askForChoice(
       found: cut(value.found, 300),
     },
   };
+}
+
+const PartAnswer = z.object({
+  ref: z.string().nullable(),
+  /** The other end, for a part that is no element of its own, such as a column. */
+  last: z.string().nullable(),
+  /** Only when nothing in the outline fits: a point in the picture, in percent. */
+  x: z.number().nullable(),
+  y: z.number().nullable(),
+  caption: z.string(),
+});
+
+const PART_SYSTEM = `You help record a product demo in a browser. In this step nothing is pressed: one part of the screen is lit up, the rest is dimmed, and a caption explains that part. You get the step, an outline of the current page and a picture of it. Say which part to light up.
+
+- Give the "ref" of the element that best shows what the step is about: a card, a chart, a table row, a group of filters, a number with its label. Pick the smallest element that holds all of it. Never the whole page, the whole table or the menu around it, unless the step is about exactly that.
+- If the part is several elements in a row or a column of a table, give the first in "ref" and the last one that can be seen in "last". Otherwise leave "last" null.
+- Only if the outline has nothing that fits, but the picture clearly shows it, leave "ref" null and give a point inside it in percent of the picture.
+- If the step is about the screen as a whole, pick the part of it that tells the viewer most, such as the result of what was done before. If nothing on the page has to do with the step, leave everything null. Never light up something unrelated.
+- Never pick what was already pointed out on this screen.
+- "caption" is one or two short sentences for the viewer of the demo, in the demo's language: what this part is and what it is good for, such as "See at a glance which leads are hot." Say only what the page shows. No personal details.
+
+Private details show as ••• and field contents as "(filled in)".
+
+${DATA_RULE}`;
+
+/** Which part of the screen a step is about. */
+export async function askForPart(
+  ai: AiProvider,
+  input: {
+    about: string;
+    goal: string;
+    language: string;
+    done: string[];
+    /** Captions of what was pointed out on this very screen. */
+    already: string[];
+    problem: string | null;
+    view: View;
+    jpeg: Buffer;
+  },
+  signal?: AbortSignal,
+) {
+  const list = (title: string, lines: string[]) =>
+    lines.length > 0 && `${title}:\n${lines.map((line) => `- ${line}`).join('\n')}`;
+  const { value, usage } = await ai.ask({
+    name: 'point_out',
+    system: PART_SYSTEM,
+    parts: [
+      { type: 'image', mime: 'image/jpeg', data: input.jpeg },
+      { type: 'text', text: pageAsData(input.view) },
+      {
+        type: 'text',
+        text: [
+          `The demo: ${input.goal}`,
+          `Language: ${input.language || 'the language of the description'}`,
+          list('Done so far', input.done.slice(-6)),
+          list('Already pointed out on this screen', input.already),
+          `The step to show now: ${input.about}`,
+          input.problem && `The last try did not work: ${input.problem}`,
+        ]
+          .filter(Boolean)
+          .join('\n\n'),
+      },
+    ],
+    schema: PartAnswer,
+    signal,
+  });
+  return { usage, value: { ...value, caption: cut(value.caption, DEMO_LIMITS.caption) } };
 }
 
 const CheckAnswer = z.object({

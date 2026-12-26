@@ -292,6 +292,9 @@ function StepPanel(props: Props & { step: DraftStep }) {
                     )}
                   </Field>
                 </div>
+                {hotspot.style === 'spotlight' ? (
+                  <p className="text-sm text-muted">{t('editor.spotlightHint')}</p>
+                ) : null}
                 <div>
                   <Button
                     variant="secondary"
@@ -307,7 +310,7 @@ function StepPanel(props: Props & { step: DraftStep }) {
             ) : (
               <>
                 <p className="text-sm text-muted">{t('editor.noHotspot')}</p>
-                <div>
+                <div className="flex flex-wrap gap-2">
                   <Button
                     variant="secondary"
                     size="sm"
@@ -323,6 +326,22 @@ function StepPanel(props: Props & { step: DraftStep }) {
                     }
                   >
                     {t('editor.addHotspot')}
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() =>
+                      setHotspot(doc, step.id, {
+                        x: 30,
+                        y: 35,
+                        w: 40,
+                        h: 30,
+                        style: 'spotlight',
+                        side: 'auto',
+                      })
+                    }
+                  >
+                    {t('editor.addSpotlight')}
                   </Button>
                 </div>
               </>

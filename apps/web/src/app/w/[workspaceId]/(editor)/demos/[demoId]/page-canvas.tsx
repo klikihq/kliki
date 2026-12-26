@@ -6,6 +6,7 @@ import { editKey, PAGE_EDIT_LIMITS, type PageEdit } from '@kliki/schema';
 import { Button } from '@kliki/ui';
 import { useMemo, useRef, useState } from 'react';
 import { useT } from '@/components/i18n';
+import { hotspotLook } from './hotspot-look';
 import { InlineText } from './inline-text';
 import type { Live } from './live';
 import { Cursors } from './people';
@@ -161,7 +162,7 @@ export function PageCanvas(props: {
                     <span
                       aria-hidden="true"
                       className="absolute rounded-md border-2"
-                      style={{ ...style(hot), borderColor: props.themeColor }}
+                      style={{ ...style(hot), ...hotspotLook(spot!, props.themeColor) }}
                     />
                   ) : null}
                   {hover !== null && hover !== chosen && places.has(hover) ? (

@@ -178,8 +178,12 @@ async function captions(
     parts.push({
       type: 'text',
       text: `Text ${asked.length} belongs to step ${demo.steps.indexOf(step) + 1}. ${
-        step.hotspot ? 'The red frame shows what is clicked.' : 'Nothing is clicked in this step.'
-      }${words ? `\n${asData('Words on what is clicked', words)}` : ''}\n${asData('Its caption now', step.caption || '(none)')}`,
+        step.hotspot?.style === 'spotlight'
+          ? 'The red frame shows what the step points out. Nothing is clicked.'
+          : step.hotspot
+            ? 'The red frame shows what is clicked.'
+            : 'Nothing is clicked in this step.'
+      }${words ? `\n${asData('Words in the red frame', words)}` : ''}\n${asData('Its caption now', step.caption || '(none)')}`,
     });
     if (picture) parts.push(picture);
   }

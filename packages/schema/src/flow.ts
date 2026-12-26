@@ -78,7 +78,7 @@ export function waysOn(step: FlowStep): { target: Target | null; choice: Choice 
   // Whoever explores goes on by the page's own links only.
   const alone = step.choices.length > 0 || (step.page && !step.page.guide && links.length > 0);
   const own =
-    !alone || (step.hotspot && step.page?.guide !== false)
+    !alone || (step.hotspot && step.hotspot.style !== 'spotlight' && step.page?.guide !== false)
       ? [{ target: step.next, choice: null }]
       : [];
   return [

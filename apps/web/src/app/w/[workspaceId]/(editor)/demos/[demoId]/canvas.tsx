@@ -15,6 +15,7 @@ import {
 import { useRef, useState } from 'react';
 import { useT } from '@/components/i18n';
 import type { Notice } from './editor';
+import { hotspotLook } from './hotspot-look';
 import type { Live } from './live';
 import { Cursors } from './people';
 import { TextLayer, type PictureText } from './picture-text';
@@ -322,8 +323,8 @@ export function Canvas({
                 top: `${hotspot.y}%`,
                 width: `${hotspot.w}%`,
                 height: `${hotspot.h}%`,
-                borderColor: themeColor,
                 boxShadow: '0 0 0 9999px rgb(0 0 0 / 0.05), 0 0 0 1px white inset',
+                ...hotspotLook(hotspot, themeColor),
               }}
             >
               {(['nw', 'ne', 'sw', 'se'] as const).map((corner) => (

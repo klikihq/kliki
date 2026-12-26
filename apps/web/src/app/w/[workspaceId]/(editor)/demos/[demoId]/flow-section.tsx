@@ -143,7 +143,7 @@ export function FlowSection({
 
   return (
     <Section title={t('flow.next')}>
-      {!choices.length || step.hotspot ? (
+      {!choices.length || (step.hotspot && step.hotspot.style !== 'spotlight') ? (
         <TargetPicker
           label={t(choices.length ? 'flow.hotspot' : 'flow.button')}
           value={step.next}

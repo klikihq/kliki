@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
+  defaultTheme,
   emptyContent,
   flowMap,
   flowProblems,
+  Hotspot,
   plainStep,
   PublishableContent,
   readDemoFile,
+  Theme,
+  waysOn,
   type Choice,
   type Step,
   type Target,
@@ -123,6 +127,21 @@ describe('the way through a demo', () => {
       from: null,
       langs: {},
     });
+  });
+});
+
+describe('spotlight', () => {
+  const light = { x: 1, y: 1, w: 9, h: 9, style: 'spotlight', side: 'auto' } as const;
+  it('is no way on beside choices, unlike a hotspot', () => {
+    const ways = (hotspot: Step['hotspot']) =>
+      waysOn(step('a', { hotspot, choices: [choice('x', to('b'))] })).length;
+    expect(ways({ ...light, style: null })).toBe(ways(light) + 1);
+    expect(ways(light)).toBe(ways(null));
+  });
+
+  it('is for single steps, never the style of a whole workspace', () => {
+    expect(Hotspot.safeParse(light).success).toBe(true);
+    expect(Theme.safeParse({ ...defaultTheme, hotspotStyle: 'spotlight' }).success).toBe(false);
   });
 });
 

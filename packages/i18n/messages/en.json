@@ -368,6 +368,8 @@
     "captionSide": "Caption position",
     "removeHotspot": "Remove hotspot",
     "addHotspot": "Add hotspot",
+    "addSpotlight": "Add spotlight",
+    "spotlightHint": "Shows this part and dims the rest. Viewers can't click it; they go on with the Next button.",
     "noHotspot": "No hotspot. Viewers move on with the Next button. Click the screenshot to add one.",
     "stepSection": "This step",
     "selectedSteps": "{count} selected steps",
@@ -452,7 +454,8 @@
   "hotspotStyles": {
     "pulse": "Pulse",
     "ring": "Ring",
-    "box": "Box"
+    "box": "Box",
+    "spotlight": "Spotlight"
   },
   "captionSides": {
     "auto": "Automatic",
@@ -1249,6 +1252,8 @@
       "typed": "Typed in",
       "chose": "Chose in",
       "shown": "Recorded the page",
+      "pointed_out": "Pointed out",
+      "same_screen": "Left out, nothing new to see",
       "by_hand": "You clicked",
       "already_done": "Already done",
       "retrying": "Trying again",
@@ -1291,12 +1296,14 @@
     "keepNone": "Nothing was recorded.",
     "newOne": "Start a new recording",
     "compareTitle": "Compare old and new",
-    "compareIntro": "Choose which pictures to replace. Captions, forms and styling stay as they are. Nothing is published.",
+    "compareIntro": "Choose which pictures to replace. Steps that pointed at nothing can also get a highlight and a caption. Captions you wrote, forms and styling stay as they are. Nothing is published.",
     "before": "Now",
     "after": "New",
     "noNew": "No new picture for this step.",
     "edited": "You changed this picture after recording it, for example to blur something. The new one doesn't have that.",
     "replace": "Replace picture {n}",
+    "addsHighlight": "Adds a highlight to this step.",
+    "addsCaption": "Adds a highlight and this caption: {caption}",
     "apply": "Replace {n} pictures",
     "applyNone": "Keep all old pictures",
     "errors": {
@@ -1352,6 +1359,8 @@
     "replacePicture": "Replace the picture",
     "uploading": "Uploading…",
     "pointHere": "Point here",
+    "lightHere": "Spotlight this",
+    "isLight": "The spotlight is here",
     "isSpot": "The hotspot is here",
     "hide": "Hide",
     "show": "Show again",
@@ -1363,7 +1372,7 @@
     "guide": "Point out where to click",
     "explore": "Viewers scroll the page and find their way by its links.",
     "exploreNoLinks": "Viewers can scroll the page. Make something a link, or they go on with the Next button.",
-    "noHotspot": "No hotspot. Choose something on the page, then Point here.",
+    "noHotspot": "No hotspot. Choose something on the page, then Point here or Spotlight this.",
     "problems": "This copy may look different from the page:",
     "problem": {
       "frames": "a page from another site inside it is missing",

@@ -108,6 +108,33 @@ describe('player', () => {
     expect(player.index).toBe(0);
   });
 
+  it('shows a spotlight that is no button, and goes on with Next', async () => {
+    const data = demo();
+    data.steps[0]!.hotspot!.style = 'spotlight';
+    const player = mount(root, data);
+    await settle();
+    expect(q('.kp-hot').hidden).toBe(true);
+    expect(q('.kp-spot').hidden).toBe(false);
+    q('.kp-zoom').click();
+    expect(player.index).toBe(0);
+    q('.kp-bubble .kp-btn:not(.kp-btn--quiet)').click();
+    expect(player.index).toBe(1);
+    await settle();
+    expect(q('.kp-spot').hidden).toBe(true);
+    expect(q('.kp-hot').hidden).toBe(false);
+  });
+
+  it('leaves the choices as the only way on beside a spotlight', async () => {
+    const data = demo();
+    data.steps[0]!.hotspot!.style = 'spotlight';
+    data.steps[0]!.choices = [{ id: 'c', text: 'This way', target: null }];
+    const player = mount(root, data);
+    await settle();
+    root.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    expect(player.index).toBe(0);
+    expect(document.activeElement?.textContent).toBe('This way');
+  });
+
   it('never parses demo text as HTML', () => {
     const data = demo();
     data.steps[0]!.caption = '<img src=x onerror="window.hacked=1">';

@@ -1,4 +1,4 @@
-import type { Hotspot, RecordedBox } from '@kliki/schema';
+import type { Hotspot, RecordedBox, RecordedStep } from '@kliki/schema';
 
 const MIN = { w: 2, h: 3 };
 /** Bigger than this and the box says nothing about where to click. */
@@ -18,7 +18,21 @@ export function hotspotFor(
     if (!click) return null;
     area = { x: click.x - FALLBACK.w / 2, y: click.y - FALLBACK.h / 2, ...FALLBACK };
   }
-  // Tiny targets grow around their centre so viewers can hit them.
+  return { ...grown(area), style: null, side: 'auto' };
+}
+
+/** The hotspot of a recorded step. With nothing clicked, a box is what the step points out. */
+export function recordedHotspot({
+  action,
+  click,
+  box,
+}: Pick<RecordedStep, 'action' | 'click' | 'box'>): Hotspot | null {
+  if (action !== 'manual') return hotspotFor(click, box);
+  return box && box.w > 0 && box.h > 0 ? { ...grown(box), style: 'spotlight', side: 'auto' } : null;
+}
+
+/** Tiny targets grow around their centre so viewers can hit them. */
+function grown(area: RecordedBox) {
   const w = clamp(area.w, MIN.w, 100);
   const h = clamp(area.h, MIN.h, 100);
   return {
@@ -26,7 +40,5 @@ export function hotspotFor(
     y: round(clamp(area.y + (area.h - h) / 2, 0, 100 - h)),
     w: round(w),
     h: round(h),
-    style: null,
-    side: 'auto',
   };
 }

@@ -7,6 +7,7 @@ import { useT } from '@/components/i18n';
 import { CANVAS_SIZES } from './canvas';
 import { ChapterCanvas } from './chapter';
 import { EndPreview, stepImages } from './editor';
+import { hotspotLook } from './hotspot-look';
 import { useLive } from './live';
 import { Cursors, People, StepPeople, useFollow, useHere } from './people';
 import { PageCanvas } from './page-canvas';
@@ -179,7 +180,7 @@ export function Watch(props: {
                       top: `${step.hotspot.y}%`,
                       width: `${step.hotspot.w}%`,
                       height: `${step.hotspot.h}%`,
-                      borderColor: props.themeColor,
+                      ...hotspotLook(step.hotspot, props.themeColor),
                     }}
                   />
                 ) : null}

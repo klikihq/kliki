@@ -14,7 +14,7 @@ import { DemoForm, FORM_LIMITS, formProblem, Variable, variablesIn } from './for
 import { StepPage } from './page';
 import { DemoLanguage, LanguageCode, TRANSLATION_LIMITS } from './translation';
 
-export const DEMO_FORMAT_VERSION = 6;
+export const DEMO_FORMAT_VERSION = 7;
 
 export const DEMO_LIMITS = {
   steps: 300,
@@ -39,7 +39,10 @@ const Percent = z.number().min(0).max(100);
 const Id = z.string().min(1).max(64);
 export const AssetId = z.uuid();
 
-export const hotspotStyles = ['pulse', 'ring', 'box'] as const;
+/** The ways to say "click here". */
+export const clickStyles = ['pulse', 'ring', 'box'] as const;
+/** A spotlight only shows something: the rest is dimmed, and the Next button leads on. */
+export const hotspotStyles = [...clickStyles, 'spotlight'] as const;
 export const HotspotStyle = z.enum(hotspotStyles);
 export type HotspotStyle = z.infer<typeof HotspotStyle>;
 

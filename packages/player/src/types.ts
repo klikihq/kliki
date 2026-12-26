@@ -6,7 +6,7 @@ import type { PageEdit } from '@kliki/schema';
  * asset ids to image addresses and the theme to concrete values first, so the
  * player never talks to the server.
  */
-export type HotspotStyle = 'pulse' | 'ring' | 'box';
+export type HotspotStyle = 'pulse' | 'ring' | 'box' | 'spotlight';
 export type CaptionSide = 'auto' | 'top' | 'bottom' | 'left' | 'right';
 
 export type PlayerImage = {
