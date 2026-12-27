@@ -27,6 +27,13 @@ const forHost = (css: string) => {
     .replace(new RegExp(`::slotted${inside}`, 'g'), ':is($1)');
 };
 
+/**
+ * A picture shows the first moment of every animation, when what comes in can't be seen yet.
+ * So those that end are at their end here. The ones that go on forever are in the middle.
+ */
+const SETTLED =
+  '*,*::before,*::after{animation-duration:1s!important;animation-delay:-1000.5s!important;animation-play-state:paused!important;transition:none!important}';
+
 const svgAddress = (svg: string) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 
 /** Returns the page as an SVG document. `file` gives data addresses: nothing else is loaded. */
@@ -117,7 +124,7 @@ export function pageSvg(page: SavedPage, file: (id: string) => string, inside = 
   set(box, 'height', '100%');
   const base = style('');
   // Before the page's own rules, which win over it.
-  base.textContent = `body{min-height:${inside ? '100vh' : `${page.height}px`}}`;
+  base.textContent = `body{min-height:${inside ? '100vh' : `${page.height}px`}}${SETTLED}`;
   const html = make(page.root);
   set(
     html,

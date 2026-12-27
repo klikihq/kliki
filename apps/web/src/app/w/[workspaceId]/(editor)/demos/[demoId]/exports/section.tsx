@@ -6,7 +6,7 @@ import { Alert, Button, buttonVariants, DownloadIcon, Field, Select } from '@kli
 import { useEffect, useRef, useState } from 'react';
 import { useT } from '@/components/i18n';
 import { FilmError } from '../film';
-import type { MadeFormat } from './make';
+import type { MadeFormat, Speed } from './make';
 
 const formats = ['html', 'mp4', 'gif', 'pdf', 'scorm12', 'scorm2004'] as const;
 type Format = (typeof formats)[number];
@@ -17,6 +17,8 @@ const serverFormats: Partial<Record<Format, string>> = {
 };
 /** Made here in the browser. The others come from the server. */
 const made = new Set<Format>(['mp4', 'gif', 'pdf']);
+const timed = new Set<Format>(['mp4', 'gif']);
+const speeds: Speed[] = ['quick', 'normal', 'slow'];
 
 type Props = {
   demoId: string;
@@ -49,6 +51,7 @@ export function DownloadSection(props: Props) {
   const t = useT();
   const [format, setFormat] = useState<Format>('html');
   const [language, setLanguage] = useState('');
+  const [speed, setSpeed] = useState<Speed>('normal');
   const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState<MessageKey | null>(null);
   const [done, setDone] = useState(false);
@@ -66,6 +69,7 @@ export function DownloadSection(props: Props) {
       const { makeExport } = await import('./make');
       const blob = await makeExport(props.demoId, kind, {
         language: language || null,
+        speed,
         signal: controller.signal,
         onProgress: (part) => setProgress(Math.round(part * 100)),
       });
@@ -103,6 +107,24 @@ export function DownloadSection(props: Props) {
           </Select>
         )}
       </Field>
+      {timed.has(format) ? (
+        <Field label={t('exports.speed')} hint={t('exports.speedHint')}>
+          {(p) => (
+            <Select
+              {...p}
+              value={speed}
+              disabled={progress !== null}
+              onChange={(e) => setSpeed(speeds[e.target.selectedIndex] ?? 'normal')}
+            >
+              {speeds.map((s) => (
+                <option key={s} value={s}>
+                  {t(`exports.speeds.${s}`)}
+                </option>
+              ))}
+            </Select>
+          )}
+        </Field>
+      ) : null}
       {!whole && props.languages.length > 1 ? (
         <Field label={t('exports.language')}>
           {(p) => (

@@ -1848,6 +1848,13 @@
       "scorm2004": "For learning systems (LMS) that ask for SCORM 2004. Reports when somebody has reached the end."
     },
     "language": "Language",
+    "speed": "Speed",
+    "speedHint": "How long each step stays. Longer captions get more time; voiceovers and clips keep their own.",
+    "speeds": {
+      "quick": "Quick",
+      "normal": "Normal",
+      "slow": "Slow"
+    },
     "download": "Download",
     "making": "Making the file: {n}%",
     "done": "Done. The file is in your downloads.",

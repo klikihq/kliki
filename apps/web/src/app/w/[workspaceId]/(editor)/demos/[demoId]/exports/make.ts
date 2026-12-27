@@ -1,6 +1,7 @@
 import type { PlayerStep } from '@kliki/player';
 import { AI_COMMENT } from '@/lib/ai-comment';
 import { FilmError, filmTools } from '../film';
+import { fileOfCanvas } from '../canvas-file';
 import { Painter } from './paint';
 import { writePdf, type PdfPage } from './pdf';
 import {
@@ -15,9 +16,13 @@ import {
 } from './source';
 
 export type MadeFormat = 'mp4' | 'gif' | 'pdf';
+export const speeds = { quick: 1.4, normal: 1, slow: 0.7 } as const;
+export type Speed = keyof typeof speeds;
 export type MakeOptions = {
   /** Code of a translation; null = as it was written. */
   language: string | null;
+  /** For videos and GIFs. */
+  speed: Speed;
   signal: AbortSignal;
   onProgress: (part: number) => void;
 };
@@ -27,12 +32,13 @@ const GIF_FPS = 8;
 /** One round of a pulse, in seconds. */
 const BEAT = 1.4;
 const FADE = 0.24;
-const END_SECONDS = 3;
+const END_SECONDS = 2.5;
 
-/** How long somebody needs to read a step. */
-export function readingSeconds(text: string, least: number): number {
-  // About 14 letters a second, for languages without spaces too.
-  return Math.min(20, Math.max(least, 1.5 + text.length / 14));
+/** How long somebody needs to find the place on the screen and read what a step says. */
+export function readingSeconds(text: string, speed: Speed, afterClip = false): number {
+  // About 20 letters a second, as in subtitles.
+  const needed = Math.max(afterClip ? 1.5 : 2.5, 1 + text.length / 20);
+  return Math.min(20, needed / speeds[speed]);
 }
 
 /** The size of the result: the shape of the first picture, which most of the others share. */
@@ -79,10 +85,7 @@ async function makePdf(demo: Demo, { signal, onProgress }: MakeOptions): Promise
   const pages: PdfPage[] = [];
   const { steps } = demo.data;
   const add = async () => {
-    const blob = await new Promise<Blob | null>((resolve) =>
-      painter.canvas.toBlob(resolve, 'image/jpeg', 0.9),
-    );
-    if (!blob) throw new FilmError('film.unsupported');
+    const blob = fileOfCanvas(painter.canvas, 'image/jpeg', 0.9);
     pages.push({
       jpeg: new Uint8Array(await blob.arrayBuffer()),
       width: painter.width,
@@ -100,11 +103,11 @@ async function makePdf(demo: Demo, { signal, onProgress }: MakeOptions): Promise
   return writePdf(pages, demo.data.title, demo.language);
 }
 
-async function makeGif(demo: Demo, { signal, onProgress }: MakeOptions): Promise<Blob> {
+async function makeGif(demo: Demo, { speed, signal, onProgress }: MakeOptions): Promise<Blob> {
   const { GIFEncoder, quantize, applyPalette } = await import('gifenc');
   const painter = await painterFor(demo, 800);
   const gif = GIFEncoder();
-  const { steps, settings } = demo.data;
+  const { steps } = demo.data;
   const add = (seconds: number) => {
     const { data } = painter.ctx.getImageData(0, 0, painter.width, painter.height);
     const palette = quantize(data, 256);
@@ -134,7 +137,7 @@ async function makeGif(demo: Demo, { signal, onProgress }: MakeOptions): Promise
     }
     signal.throwIfAborted();
     painter.step(step, picture, { pointing: true, beat: 0.4 });
-    add(readingSeconds(step.caption, clip ? 1.5 : settings.autoplaySeconds));
+    add(readingSeconds(step.caption, speed, !!clip));
     onProgress((i + 1) / steps.length);
     await breathe();
   }
@@ -144,10 +147,10 @@ async function makeGif(demo: Demo, { signal, onProgress }: MakeOptions): Promise
   return new Blob([gif.bytes() as Uint8Array<ArrayBuffer>], { type: 'image/gif' });
 }
 
-async function makeMp4(demo: Demo, { signal, onProgress }: MakeOptions): Promise<Blob> {
+async function makeMp4(demo: Demo, { speed, signal, onProgress }: MakeOptions): Promise<Blob> {
   const m = await filmTools();
   const painter = await painterFor(demo, 1600);
-  const { steps, settings } = demo.data;
+  const { steps } = demo.data;
   const speaks = steps.some((s) => s.voice || s.video?.sound);
   const target = new m.BufferTarget();
   const output = new m.Output({
@@ -235,7 +238,7 @@ async function makeMp4(demo: Demo, { signal, onProgress }: MakeOptions): Promise
       const length = clip?.seconds ?? 0;
       const rest = voice
         ? Math.max(voice.duration + 0.4 - length, 1.5)
-        : readingSeconds(step.caption, clip ? 1.5 : settings.autoplaySeconds);
+        : readingSeconds(step.caption, speed, !!clip);
       await show(
         length + rest,
         [voice, clip?.sound ?? null],

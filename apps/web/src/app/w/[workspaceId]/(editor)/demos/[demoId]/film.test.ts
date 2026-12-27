@@ -69,9 +69,12 @@ describe('making a video or document', () => {
     expect(frameSize([], false, 800)).toEqual({ width: 800, height: 450 });
   });
   it('shows a step long enough to read it', () => {
-    expect(readingSeconds('', 5)).toBe(5);
-    expect(readingSeconds('x'.repeat(140), 5)).toBeCloseTo(11.5);
-    expect(readingSeconds('x'.repeat(1000), 5)).toBe(20);
+    expect(readingSeconds('', 'normal')).toBe(2.5);
+    expect(readingSeconds('', 'normal', true)).toBe(1.5);
+    expect(readingSeconds('x'.repeat(60), 'normal')).toBeCloseTo(4);
+    expect(readingSeconds('x'.repeat(60), 'quick')).toBeLessThan(3);
+    expect(readingSeconds('x'.repeat(60), 'slow')).toBeGreaterThan(5);
+    expect(readingSeconds('x'.repeat(1000), 'normal')).toBe(20);
   });
   it('writes a document whose table points at every object', async () => {
     const page = { jpeg: new Uint8Array([0xff, 0xd8, 0xff]), width: 1600, height: 1000 };

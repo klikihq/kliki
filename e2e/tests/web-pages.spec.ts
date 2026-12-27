@@ -23,7 +23,9 @@ async function demoFile(): Promise<string> {
   });
   const page = (body: Node[]) => {
     const css =
-      'body{margin:0;font:16px sans-serif}header{display:flex;gap:16px;padding:12px;background:#eef}main{padding:24px}.far{margin-top:1500px}';
+      'body{margin:0;font:16px sans-serif}header{display:flex;gap:16px;padding:12px;background:#eef}main{padding:24px;background:#fde68a;animation:come 2s both}.far{margin-top:1500px}' +
+      // As real pages do: the content fades in, and the logo comes and goes forever.
+      'header img{animation:blink 5s infinite}@keyframes come{from{opacity:0;transform:translateY(80px)}}@keyframes blink{0%,to{opacity:0}20%,80%{opacity:1}}';
     return {
       v: 1,
       width: 1000,
@@ -219,18 +221,33 @@ test('changes a saved web page and links it', async ({ browser }) => {
     const ctx = canvas.getContext('2d')!;
     ctx.drawImage(picture, 0, 0);
     // The header of the page, and the picture that was put into it.
-    return [ctx.getImageData(1500, 20, 1, 1).data, ctx.getImageData(30, 30, 1, 1).data].map((c) => [
-      c[0]!,
-      c[1]!,
-      c[2]!,
-    ]);
+    // And its main part, which fades in when the page opens.
+    return [
+      ctx.getImageData(1500, 20, 1, 1).data,
+      ctx.getImageData(30, 30, 1, 1).data,
+      ctx.getImageData(1500, 900, 1, 1).data,
+    ].map((c) => [c[0]!, c[1]!, c[2]!]);
   }, jpeg.toString('base64'));
   const near = (is: number[], want: number[]) =>
     is.forEach((c, i) => expect(Math.abs(c - want[i]!)).toBeLessThan(8));
   near(colors[0]!, [238, 238, 255]);
   near(colors[1]!, [230, 247, 236]);
+  near(colors[2]!, [253, 230, 138]);
   await context.close();
 });
+
+/** What people see at a place, whatever is on top there. */
+async function colorAt(page: Page, x: number, y: number): Promise<number[]> {
+  const shot = await page.screenshot({ clip: { x: x - 3, y: y - 3, width: 6, height: 6 } });
+  return page.evaluate(async (data) => {
+    const picture = new Image();
+    picture.src = `data:image/png;base64,${data}`;
+    await picture.decode();
+    const ctx = new OffscreenCanvas(6, 6).getContext('2d')!;
+    ctx.drawImage(picture, 0, 0, 6, 6);
+    return [...ctx.getImageData(3, 3, 1, 1).data].slice(0, 3);
+  }, shot.toString('base64'));
+}
 
 /** Plays the demo and checks that hotspot and link are where their elements are. */
 async function play(page: Page) {
@@ -246,6 +263,9 @@ async function play(page: Page) {
   const [a, b] = [(await heading.boundingBox())!, (await hot.boundingBox())!];
   expect(Math.abs(a.x - b.x)).toBeLessThan(3);
   expect(Math.abs(a.y - b.y)).toBeLessThan(3);
+  // It can be seen too: the page doesn't cover it.
+  // The color of the workspace.
+  expect(await colorAt(page, b.x + b.width / 2, b.y + b.height / 2)).toEqual([255, 90, 31]);
   // The page's own link leads past step 2.
   await page.getByRole('button', { name: 'Reports' }).click();
   await expect(page.locator('.kp-caption')).toHaveText('The end of it');
@@ -394,5 +414,11 @@ test('a part of a saved page is lit up', async ({ browser }) => {
       return Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
     })
     .toBeLessThan(3);
+  // The page around it is dimmed (its yellow has a red of 253), so the light isn't behind the page.
+  const web = (await page.locator('.kp-web--on').boundingBox())!;
+  await expect
+    .poll(async () => (await colorAt(page, web.x + web.width - 40, web.y + 100))[0])
+    .toBeLessThan(140);
+  await page.screenshot({ path: 'test-results/page-spotlight.png' });
   await context.close();
 });

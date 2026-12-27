@@ -46,6 +46,13 @@ async function open({ page, files, script }: Extract<Request, { t: 'open' }>): P
       );
     },
   );
+  // Pages often come in with a movement. Without it, things are at once where they belong.
+  for (const animation of document.getAnimations())
+    try {
+      animation.finish();
+    } catch {
+      // One that goes on forever.
+    }
   waits.push(document.fonts.ready);
   for (const image of document.images)
     if (!image.complete)

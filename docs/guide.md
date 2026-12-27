@@ -251,7 +251,8 @@ By default any website can show your demos. To allow only your own sites, an adm
 
 - **Web page (HTML):** one file that plays offline in any browser, without this server, and can be imported again. The
   file format is described in [demo-format.md](demo-format.md).
-- **Video (MP4)** and **GIF:** all steps in their order, each long enough to read. A GIF is small and silent.
+- **Video (MP4)** and **GIF:** all steps in their order, each long enough to read. **Speed** makes them stay shorter or
+  longer. A GIF is small and silent.
 - **Document (PDF):** a page for each step, as pictures. The words in it can't be selected.
 - **Course package (SCORM 1.2 or 2004):** for learning systems (LMS). It reports "completed" when somebody reaches the
   end, and continues where they stopped. Tested with a stand-in for a learning system, not yet with a real one.

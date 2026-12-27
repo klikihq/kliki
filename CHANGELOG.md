@@ -3,6 +3,25 @@
 Versions follow [Semantic Versioning](https://semver.org). Until 1.0, a new middle number can bring changes
 you have to act on; they are marked **Action needed**.
 
+## Unreleased
+
+### Added
+
+- **Speed** for videos and GIFs: quick, normal or slow.
+
+### Changed
+
+- Videos and GIFs go on sooner. Steps stay as long as it takes to read them, no longer at least the seconds set for
+  playing the demo by itself.
+
+### Fixed
+
+- **Hotspots and spotlights couldn't be seen on saved web pages** in the preview, published demos and downloaded web
+  pages: the page covered them. Demos that are published already are right after the update.
+- **Parts of saved web pages were missing in videos, GIFs and documents** when the page moves them in as it opens.
+- Hotspots could be a little beside their element when the page moved it in.
+- Making a document took long while its tab was in the background.
+
 ## 0.5.1 (2026-12-27)
 
 This is the first published version with the spotlight. 0.5.0 was tagged, but not published.

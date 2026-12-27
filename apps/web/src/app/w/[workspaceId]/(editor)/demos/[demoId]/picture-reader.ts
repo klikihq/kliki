@@ -11,6 +11,7 @@ import {
   type Raster,
 } from '@/lib/picture-text';
 import type { Worker } from 'tesseract.js';
+import { fileOfCanvas } from './canvas-file';
 import type { SignedImage } from './use-demo-doc';
 
 /** Reads and writes text in pictures, in this browser. Nothing is sent anywhere. */
@@ -89,19 +90,6 @@ const pictures = remember(3, async (image): Promise<Picture> => {
   return { canvas, raster: context.getImageData(0, 0, canvas.width, canvas.height) };
 });
 export const pictureOf = pictures.get;
-
-/**
- * `canvas.toBlob` waits until the browser has a quiet moment between two frames. A tab that isn't
- * being drawn has none, so reading or saving a picture could take many seconds there. This doesn't
- * wait.
- */
-function savedAs(canvas: HTMLCanvasElement, type: string, quality?: number): Blob {
-  const [head, data] = canvas.toDataURL(type, quality).split(',');
-  // What a browser answers when the picture is too large for it.
-  if (!data) throw new Error('no picture');
-  const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
-  return new Blob([bytes], { type: head!.slice(5, head!.indexOf(';')) });
-}
 
 // ---------------------------------------------------------------------------
 // Reading
@@ -183,7 +171,7 @@ const texts = remember(60, async (image): Promise<FoundText[]> => {
         // Texts all over the place, not a page of a book.
         await reader.setParameters({ tessedit_pageseg_mode: '11' as never });
         const { data } = await reader.recognize(
-          savedAs(picture, 'image/png'),
+          fileOfCanvas(picture, 'image/png'),
           {},
           { blocks: true },
         );
@@ -225,7 +213,7 @@ export async function readPlace(picture: Picture, area: PixelBox): Promise<Found
       if (i % 4 !== 3) pixels.data[i] = 255 - pixels.data[i]!;
   const text = await withReaders(async ([reader]) => {
     await reader!.setParameters({ tessedit_pageseg_mode: '7' as never });
-    const { data } = await reader!.recognize(savedAs(canvasOf(pixels), 'image/png'));
+    const { data } = await reader!.recognize(fileOfCanvas(canvasOf(pixels), 'image/png'));
     return data.confidence >= 50 ? data.text.replace(/\s+/g, ' ').trim() : '';
   }).catch(() => '');
   return { text, box: look.ink };
@@ -337,9 +325,9 @@ export async function changedPicture(picture: Picture, target: Target, style: Te
   const context = canvas.getContext('2d')!;
   context.drawImage(picture.canvas, 0, 0);
   const box = drawText(context, picture, target, style);
-  let blob = savedAs(canvas, 'image/png');
+  let blob = fileOfCanvas(canvas, 'image/png');
   // Photos get very large that way.
-  if (blob.size > 12 * 1024 * 1024) blob = savedAs(canvas, 'image/jpeg', 0.95);
+  if (blob.size > 12 * 1024 * 1024) blob = fileOfCanvas(canvas, 'image/jpeg', 0.95);
   return { blob, box };
 }
 

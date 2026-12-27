@@ -216,7 +216,9 @@ function play(
   const light = el('div', 'kp-spot');
   light.setAttribute('aria-hidden', 'true');
   light.hidden = true;
-  zoom.append(hot, light);
+  /** Holds the saved pages, which come and go. Before the hotspot, so they never cover it. */
+  const pages = el('div', 'kp-pages');
+  zoom.append(pages, hot, light);
 
   const error = el('div', 'kp-error');
   error.hidden = true;
@@ -570,7 +572,7 @@ function play(
     if (existing && (existing.web || width <= existing.width * 1.3)) return existing;
     if (page) {
       const web = openWebPage(
-        zoom,
+        pages,
         page,
         data.files ?? {},
         script(),

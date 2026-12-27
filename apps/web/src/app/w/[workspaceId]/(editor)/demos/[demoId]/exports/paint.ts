@@ -126,7 +126,9 @@ export class Painter {
     ctx.fillStyle = INK;
     ctx.textAlign = 'start';
     const x = this.rtl ? box.x + w - pad : box.x + pad;
-    text.forEach((l, i) => ctx.fillText(l, x, box.y + pad * 0.9 + i * size * 1.45));
+    text.forEach((l, i) =>
+      ctx.fillText(l, x, box.y + (h - (text.length * 1.45 - 0.35) * size) / 2 + i * size * 1.45),
+    );
   }
 
   /** `beat` goes from 0 to 1 again and again and moves the ring of a pulse. */

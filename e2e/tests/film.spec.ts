@@ -296,14 +296,14 @@ test('the demo is downloaded as a video, a moving picture and a document', async
       seconds: v.duration,
       first: await at(0.5),
       // After the first step: the picture of the second.
-      second: await at(7.5),
+      second: await at(4),
       loud: Math.max(...tone),
     };
   }, video.bytes.toString('base64'));
   expect(seen.size).toEqual([1600, 1000]);
-  // One second of film and 1.5 to read; 5 for the picture; the chapter; the end.
-  expect(seen.seconds).toBeGreaterThan(12);
-  expect(seen.seconds).toBeLessThan(18);
+  // One second of film and 1.5 to read; the picture, the chapter and the end: 2.5 or more each.
+  expect(seen.seconds).toBeGreaterThan(9);
+  expect(seen.seconds).toBeLessThan(13);
   expect(seen.first[0]).toBeGreaterThan(150);
   expect(seen.first[2]).toBeLessThan(90);
   expect(seen.second[2]).toBeGreaterThan(150);
