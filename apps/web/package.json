@@ -27,6 +27,7 @@
     "@kliki/schema": "workspace:*",
     "@kliki/speech": "workspace:*",
     "@kliki/storage": "workspace:*",
+    "@kliki/studio": "workspace:*",
     "@kliki/ui": "workspace:*",
     "@mediabunny/aac-encoder": "1.66.8",
     "@modelcontextprotocol/server": "2.6.0",

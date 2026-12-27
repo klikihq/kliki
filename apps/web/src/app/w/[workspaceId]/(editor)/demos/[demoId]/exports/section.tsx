@@ -2,13 +2,15 @@
 
 import type { MessageKey } from '@kliki/i18n';
 import { languageName } from '@kliki/schema';
-import { Alert, Button, buttonVariants, DownloadIcon, Field, Select } from '@kliki/ui';
+import { Alert, Button, buttonVariants, DownloadIcon, Field, Select, VideoIcon } from '@kliki/ui';
+import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { useT } from '@/components/i18n';
 import { FilmError } from '../film';
+import { fileName, saveFile } from '../save-file';
 import type { MadeFormat, Speed } from './make';
 
-const formats = ['html', 'mp4', 'gif', 'pdf', 'scorm12', 'scorm2004'] as const;
+const formats = ['html', 'video', 'mp4', 'gif', 'pdf', 'scorm12', 'scorm2004'] as const;
 type Format = (typeof formats)[number];
 /** What the address of a file from the server ends with. */
 const serverFormats: Partial<Record<Format, string>> = {
@@ -22,6 +24,7 @@ const speeds: Speed[] = ['quick', 'normal', 'slow'];
 
 type Props = {
   demoId: string;
+  workspaceId: string;
   title: string;
   /** Saves what was typed last. */
   flush: () => Promise<unknown>;
@@ -31,24 +34,10 @@ type Props = {
   languages: string[];
 };
 
-function save(blob: Blob, name: string) {
-  const link = document.createElement('a');
-  link.href = URL.createObjectURL(blob);
-  link.download = name;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
-}
-
-const fileName = (title: string) =>
-  title
-    .replace(/[\\/:*?"<>|\p{Cc}]/gu, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, 80) || 'demo';
-
 /** Everything a demo can be downloaded as. */
 export function DownloadSection(props: Props) {
   const t = useT();
+  const router = useRouter();
   const [format, setFormat] = useState<Format>('html');
   const [language, setLanguage] = useState('');
   const [speed, setSpeed] = useState<Speed>('normal');
@@ -74,7 +63,7 @@ export function DownloadSection(props: Props) {
         onProgress: (part) => setProgress(Math.round(part * 100)),
       });
       controller.signal.throwIfAborted();
-      save(blob, `${fileName(props.title)}.${kind}`);
+      saveFile(blob, `${fileName(props.title)}.${kind}`);
       setDone(true);
     } catch (e) {
       if (!controller.signal.aborted) setError(e instanceof FilmError ? e.key : 'exports.failed');
@@ -83,7 +72,8 @@ export function DownloadSection(props: Props) {
     }
   }
 
-  const whole = !made.has(format);
+  const studio = format === 'video';
+  const whole = !studio && !made.has(format);
   return (
     <section className="flex flex-col gap-3">
       <h3 className="font-semibold">{t('share.downloadTitle')}</h3>
@@ -125,7 +115,7 @@ export function DownloadSection(props: Props) {
           )}
         </Field>
       ) : null}
-      {!whole && props.languages.length > 1 ? (
+      {made.has(format) && props.languages.length > 1 ? (
         <Field label={t('exports.language')}>
           {(p) => (
             <Select
@@ -154,7 +144,19 @@ export function DownloadSection(props: Props) {
         {progress !== null ? t('exports.making', { n: progress }) : done ? t('exports.done') : ''}
       </p>
       <div className="flex gap-2">
-        {whole ? (
+        {studio ? (
+          <Button
+            size="sm"
+            onClick={() =>
+              void props
+                .flush()
+                .then(() => router.push(`/w/${props.workspaceId}/demos/${props.demoId}/video`))
+            }
+          >
+            <VideoIcon />
+            {t('exports.openVideo')}
+          </Button>
+        ) : whole ? (
           <a
             href={`/api/demos/${props.demoId}/export${serverFormats[format] ?? ''}`}
             download

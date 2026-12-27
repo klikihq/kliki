@@ -247,6 +247,7 @@ export function ShareDialog(props: Props) {
             <TabsContent value="download">
               <DownloadSection
                 demoId={props.demoId}
+                workspaceId={props.workspaceId}
                 title={props.title}
                 flush={props.flush}
                 hasForms={props.hasForms}

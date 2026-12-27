@@ -268,7 +268,7 @@ test('the demo is downloaded as a video, a moving picture and a document', async
   await page.goto(demoUrl);
   await page.getByRole('button', { name: 'Share' }).click();
 
-  const video = await download(page, 'Video (MP4)');
+  const video = await download(page, 'Plain video (MP4)');
   expect(video.name).toBe('A film.mp4');
   const seen = await page.evaluate(async (data) => {
     const v = document.createElement('video');

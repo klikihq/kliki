@@ -639,6 +639,16 @@ export function Editor(props: EditorProps) {
                 <SoundIcon />
                 {t('narration.title')}
               </MenuItem>
+              <MenuItem
+                onSelect={() =>
+                  void demo.saver
+                    .flush()
+                    .then(() => router.push(`/w/${props.workspaceId}/demos/${props.demoId}/video`))
+                }
+              >
+                <VideoIcon />
+                {t('video.open')}
+              </MenuItem>
               <MenuItem onSelect={() => setDialog('check')}>
                 <CheckListIcon />
                 {t('check.title')}

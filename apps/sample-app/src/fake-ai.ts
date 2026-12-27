@@ -253,6 +253,23 @@ const outline = {
   chapters: [{ step: 1, heading: 'Getting started' }],
 };
 
+/** A storyboard of every step, with one number that is true and one that isn't. */
+function storyboard(text: string) {
+  const steps = [...text.matchAll(/^Step (\d+)\. Possible shots: (.*)\.$/gm)];
+  const number = /\b\d{1,3},\d{3}\b/.exec(text)?.[0] ?? '';
+  return {
+    title: { text: 'Orders without the *paperwork*', voice: 'This is how orders get easy.' },
+    scenes: steps.slice(0, 4).map(([, n, shots], i) => ({
+      step: Number(n),
+      shot: shots!.split(', ').at(-1),
+      text: i === 1 ? 'Saves 73 hours a week' : `Why screen ${n} matters`,
+      number: i === 0 ? number : i === 1 ? '98,765' : '',
+      voice: `Here is screen ${n}.`,
+    })),
+    end: { text: 'Try it today', voice: 'Try it today.' },
+  };
+}
+
 export async function startFakeAi(port = 0, host = '127.0.0.1') {
   /** Everything it was sent, so tests can look for things that should have been hidden. */
   const seen: { name: string; text: string; images: number }[] = [];
@@ -302,9 +319,11 @@ export async function startFakeAi(port = 0, host = '127.0.0.1') {
                           ? reply(text, body.model === 'obedient')
                           : name === 'answer_supported'
                             ? supported(text)
-                            : name === 'voice_script'
-                              ? { poses: /\bPOSES\b/.test(text), asks: /\bASKS\b/.test(text) }
-                              : { ok: true };
+                            : name === 'storyboard'
+                              ? storyboard(text)
+                              : name === 'voice_script'
+                                ? { poses: /\bPOSES\b/.test(text), asks: /\bASKS\b/.test(text) }
+                                : { ok: true };
       send(200, {
         id: 'x',
         object: 'chat.completion',

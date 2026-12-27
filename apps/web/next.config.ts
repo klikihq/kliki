@@ -33,6 +33,7 @@ const nextConfig: NextConfig = {
     '@kliki/player',
     '@kliki/schema',
     '@kliki/storage',
+    '@kliki/studio',
     '@kliki/ui',
   ],
   serverExternalPackages: [

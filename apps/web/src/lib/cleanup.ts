@@ -9,6 +9,7 @@ const MAX_ATTEMPTS = 20;
 
 const referenced = (alias: string) => `(
   EXISTS (SELECT 1 FROM "Demo" d WHERE ${alias}.id = ANY(d."draftAssetIds"))
+  OR EXISTS (SELECT 1 FROM "DemoVideo" m WHERE ${alias}.id = ANY(m."assetIds"))
   OR EXISTS (SELECT 1 FROM "DemoVersion" v WHERE ${alias}.id = ANY(v."assetIds"))
   OR EXISTS (SELECT 1 FROM "RecordingStep" s JOIN "Recording" r ON r.id = s."recordingId"
              WHERE s."assetId" = ${alias}.id AND r."demoId" IS NULL)

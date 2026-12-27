@@ -262,9 +262,29 @@ model Demo {
   promptRuns RecordingRun[] @relation("MadeByRun")
   updateRuns RecordingRun[] @relation("UpdatedByRun")
   comments   Comment[]
+  videos     DemoVideo[]
 
   @@index([workspaceId, updatedAt])
   @@index([deletedAt])
+}
+
+/// The storyboard of a demo's product video, one for each language ("" = the demo's own).
+/// The videos themselves are made in the browser and never stored.
+model DemoVideo {
+  id        String   @id @default(uuid())
+  demoId    String
+  demo      Demo     @relation(fields: [demoId], references: [id], onDelete: Cascade)
+  language  String   @default("")
+  /// Goes up with every save, so two people can't overwrite each other unnoticed.
+  version   Int      @default(1)
+  /// See packages/studio/src/board.ts.
+  board     Json
+  /// Its voice recordings, for file clean-up.
+  assetIds  String[] @default([])
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  @@unique([demoId, language])
 }
 
 /// Folders hold demos, not other folders.

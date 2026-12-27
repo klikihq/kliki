@@ -1833,7 +1833,8 @@
     "as": "Format",
     "formats": {
       "html": "Web page (HTML)",
-      "mp4": "Video (MP4)",
+      "video": "Product video (MP4)",
+      "mp4": "Plain video (MP4)",
       "gif": "Moving picture (GIF)",
       "pdf": "Document (PDF)",
       "scorm12": "Course package (SCORM 1.2)",
@@ -1845,7 +1846,8 @@
       "gif": "All steps in their order, small and without sound. Your browser makes it, so keep this window open.",
       "pdf": "One page for each step, as pictures. Clips show their last moment.",
       "scorm12": "For learning systems (LMS). Reports when somebody has reached the end. Most systems take this version.",
-      "scorm2004": "For learning systems (LMS) that ask for SCORM 2004. Reports when somebody has reached the end."
+      "scorm2004": "For learning systems (LMS) that ask for SCORM 2004. Reports when somebody has reached the end.",
+      "video": "Moving windows, close-ups, large words, music and voice. You see it before you make it, and can change every scene."
     },
     "language": "Language",
     "speed": "Speed",
@@ -1860,7 +1862,8 @@
     "done": "Done. The file is in your downloads.",
     "failed": "The file couldn't be made. Try again, or use another browser.",
     "empty": "There are no steps yet.",
-    "pageFailed": "This browser can't draw one of the saved web pages. Try Chrome or Edge."
+    "pageFailed": "This browser can't draw one of the saved web pages. Try Chrome or Edge.",
+    "openVideo": "Open the video studio"
   },
   "writing": {
     "title": "Write with AI",
@@ -2264,5 +2267,198 @@
   },
   "auth": {
     "picture": "Click by click, they get it."
+  },
+  "video": {
+    "title": "Video studio",
+    "of": "Video of {title}",
+    "back": "Back to the demo",
+    "open": "Make a video",
+    "loading": "Opening the demo…",
+    "loadFailed": "The demo couldn't be opened. Reload the page to try again.",
+    "noStage": "This browser can't draw these videos. Switch on hardware acceleration in its settings, or use a current Chrome, Edge, Safari or Firefox. The plain video in the Share window still works.",
+    "empty": "There are no screens in this demo yet. Add some first, then come back.",
+    "play": "Play",
+    "pause": "Pause",
+    "position": "Position in the video",
+    "preview": "Preview of the video",
+    "preparing": "Preparing the sound…",
+    "undo": "Undo",
+    "save": {
+      "saved": "Saved",
+      "saving": "Saving…",
+      "error": "Not saved"
+    },
+    "reload": "Load the latest version",
+    "language": "Language",
+    "tabs": {
+      "scenes": "Scenes",
+      "look": "Look",
+      "sound": "Sound",
+      "people": "People"
+    },
+    "tabsLabel": "What to change",
+    "start": {
+      "title": "New storyboard",
+      "walkthrough": "Whole demo",
+      "walkthroughHint": "Every step, in order. Made without AI.",
+      "launch": "Short video with AI",
+      "launchHint": "AI picks the best moments and writes the words."
+    },
+    "launch": {
+      "title": "Short video with AI",
+      "intro": "The texts of the demo and pictures of up to 8 steps are sent to {recipient}. You can change everything before you make the video.",
+      "seconds": "About how long?",
+      "secondsN": "{n} seconds",
+      "instruction": "What should it say? (optional)",
+      "instructionHint": "For example who it is for, or what matters most.",
+      "go": "Write the storyboard",
+      "working": "Writing the storyboard. This can take a minute.",
+      "replaces": "It takes the place of the storyboard you have now. Undo brings that back.",
+      "done": "Here is a first version. Change what you like.",
+      "setUp": "Set up AI"
+    },
+    "scenes": {
+      "list": "Scenes",
+      "n": "Scene {n}",
+      "add": "Add a scene",
+      "kinds": {
+        "title": "Title",
+        "screen": "Screen",
+        "end": "End"
+      },
+      "noText": "No words",
+      "text": "Words",
+      "textHint": "Put *stars* around words to color them.",
+      "note": "Small line above",
+      "number": "Large number that counts up",
+      "numberHint": "Only one that is true, for example 1,200 or 98%.",
+      "step": "Screen",
+      "noStep": "No screen",
+      "stepN": "{n}. {text}",
+      "shot": "How it is shown",
+      "shots": {
+        "whole": "The whole window",
+        "click": "Close up, with a click",
+        "lift": "One part comes forward",
+        "build": "The page builds itself"
+      },
+      "shotHint": {
+        "whole": "Good for an overview.",
+        "click": "Goes to the hotspot and clicks it.",
+        "lift": "Brings the hotspot forward and dims the rest.",
+        "build": "Its parts fly in and its numbers count up."
+      },
+      "button": "Button",
+      "seconds": "Seconds",
+      "auto": "Automatic",
+      "voice": "What the voice says",
+      "voiceHint": "Spoken in the Sound tab. Leave it empty for a silent scene.",
+      "up": "Move up",
+      "down": "Move down",
+      "remove": "Remove",
+      "length": "{n} s"
+    },
+    "look": {
+      "shape": "Shape",
+      "shapes": {
+        "wide": "Wide (16:9), for websites and YouTube",
+        "tall": "Upright (9:16), for Reels, Shorts and stories",
+        "square": "Square (1:1), for feeds"
+      },
+      "ground": "Background",
+      "grounds": {
+        "dark": "Dark",
+        "light": "Light",
+        "brand": "Your color"
+      },
+      "groundHint": "The colors come from the theme of the workspace.",
+      "pace": "Pace",
+      "paces": {
+        "calm": "Calm",
+        "normal": "Normal",
+        "quick": "Quick"
+      },
+      "wall": "Show several screens together before the end"
+    },
+    "sound": {
+      "music": "Music",
+      "tracks": {
+        "none": "No music",
+        "calm": "Calm",
+        "bright": "Bright",
+        "drive": "Driving",
+        "own": "My own file"
+      },
+      "musicHint": "The scenes change on the beat, and the music gets quieter while somebody speaks. The built-in music is free to use anywhere.",
+      "file": "Music file",
+      "fileHint": "MP3, WAV or M4A up to 40 MB. It stays in this browser and is not saved: choose it again next time. Only use music you have the rights to.",
+      "chosen": "{name} is used.",
+      "noBeat": "No clear beat was found in it, so the scenes keep their own timing.",
+      "effects": "Sounds for clicks and movements",
+      "voice": "Voice",
+      "voiceNone": "No scene has words for a voice yet. Write some in the Scenes tab.",
+      "speak": "Speak {count} scenes",
+      "speakOne": "Speak 1 scene",
+      "spoken": "Every scene with words is spoken.",
+      "working": "Speaking: {done} of {total}",
+      "count": "{count} characters will be spoken.",
+      "removed": "In {count} scenes the recording is gone. Speak them again."
+    },
+    "people": {
+      "intro": "Make the video for one person or company. Their name and logo appear at the start and the end.",
+      "name": "Name",
+      "company": "Company",
+      "logo": "Their logo",
+      "logoHint": "PNG, JPEG, WebP or SVG. It stays in this browser.",
+      "removeLogo": "Remove the logo",
+      "use": "Write {{name}} or {{company}} in the words of any scene to put them there.",
+      "noteDefault": "For {{name}} at {{company}}",
+      "addNote": "Add a line for them to the title",
+      "many": "For many people",
+      "manyHint": "One person per line: name, company. For their logos, choose picture files named after the company, such as acme.png.",
+      "list": "People",
+      "logos": "Logos",
+      "logosFound": "Logos found: {found} of {total}",
+      "makeMany": "Make {count} videos",
+      "tooMany": "Up to {max} at a time.",
+      "zipName": "videos"
+    },
+    "make": {
+      "title": "Make the video",
+      "button": "Make video",
+      "kind": "What to make",
+      "kinds": {
+        "video": "Video with sound (MP4)",
+        "loop": "Silent loop for a website (MP4)",
+        "picture": "Picture of this moment (JPEG)"
+      },
+      "kindHint": {
+        "video": "For websites, mail and social media.",
+        "loop": "Only the screens, without sound, title or end. It starts again without a jump.",
+        "picture": "For the preview of a video. It shows the moment where the player stands."
+      },
+      "quality": "Quality",
+      "qualities": {
+        "smooth": "Best: 1080p, very smooth",
+        "standard": "Good: 1080p, smaller file",
+        "small": "Quick: 720p, smallest file"
+      },
+      "hint": "Your browser makes it, so keep this window open. A computer with a graphics card is much faster.",
+      "unspoken": "{count} scenes have words that nobody has spoken yet. They will be silent.",
+      "go": "Make it",
+      "making": "Making the video: {n}%",
+      "makingN": "Video {i} of {total}: {n}%",
+      "done": "Done. The file is in your downloads.",
+      "sound": "Putting the sound together…"
+    },
+    "errors": {
+      "changed": "Somebody else has changed this video in the meantime, so your last changes aren't saved.",
+      "logo": "This picture can't be read. Try a PNG file.",
+      "voice": "One of the voice recordings couldn't be loaded. Speak that scene again.",
+      "music": "This music file can't be read. Try an MP3 or WAV file.",
+      "musicSize": "This music file is too large. Up to 40 MB is possible.",
+      "failed": "The video couldn't be made. Try again, choose a lower quality, or use another browser.",
+      "offline": "No connection. Your changes are saved as soon as it is back."
+    }
   }
 }

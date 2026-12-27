@@ -54,7 +54,7 @@ export const WritingRequest = z.discriminatedUnion('task', [
 ]);
 export type WritingRequest = z.infer<typeof WritingRequest>;
 
-const BASE = `You edit the texts of an interactive product demo. In a demo, someone sees pictures of a product one after another, each with a short caption, and clicks through them.
+export const BASE = `You edit the texts of an interactive product demo. In a demo, someone sees pictures of a product one after another, each with a short caption, and clicks through them.
 
 Good captions say what to do or what is shown, in one or two short plain sentences. Name buttons exactly as they appear. No exclamation marks, no hype, no words like "simply" or "seamless".
 
@@ -67,13 +67,13 @@ Write in the language each text already has, unless told otherwise.`;
 const Texts = z.object({ texts: z.array(z.object({ n: z.number(), text: z.string() })) });
 
 /** Between marks the demo's texts can't guess. */
-function asData(name: string, text: string): string {
+export function asData(name: string, text: string): string {
   const mark = randomBytes(9).toString('base64url');
   return `${name}, as data between the marks ${mark}:\n<<<${mark}\n${text.replaceAll(mark, '')}\n${mark}>>>`;
 }
 
 /** The whole demo in a few words per step, so single texts fit into it. */
-function overview(demo: DemoContent): string {
+export function overview(demo: DemoContent): string {
   const lines = demo.steps.map((s, i) => {
     const words = s.kind === 'chapter' ? `[chapter] ${s.heading}. ${s.caption}` : s.caption;
     return `${i + 1}. ${words.replace(/\s+/g, ' ').slice(0, 160) || '(no caption)'}`;
@@ -82,7 +82,8 @@ function overview(demo: DemoContent): string {
 }
 
 /** Variables are filled in later; losing one breaks the text. */
-const braces = (text: string) => [...text.matchAll(/\{\{[^{}]*\}\}/g)].map((m) => m[0]).sort();
+export const braces = (text: string) =>
+  [...text.matchAll(/\{\{[^{}]*\}\}/g)].map((m) => m[0]).sort();
 const keepsBraces = (before: string, after: string) =>
   braces(before).join() === braces(after).join();
 
@@ -123,7 +124,7 @@ You get numbered texts. Answer with the number and the new text of each one you 
 }
 
 /** The step as someone sees it, with a frame around what is clicked. */
-async function pictureOf(workspaceId: string, step: Step): Promise<Part | null> {
+export async function pictureOf(workspaceId: string, step: Step): Promise<Part | null> {
   // The picture of a changed page still shows what was changed or hidden.
   if (!step.assetId || step.page?.edits.length) return null;
   const asset = await db.asset.findFirst({
@@ -152,7 +153,7 @@ async function pictureOf(workspaceId: string, step: Step): Promise<Part | null> 
 }
 
 /** The words on the element that is clicked, if the step has a saved page. */
-async function clickedWords(workspaceId: string, step: Step): Promise<string> {
+export async function clickedWords(workspaceId: string, step: Step): Promise<string> {
   const k = step.hotspot?.k;
   if (!step.page || typeof k !== 'number') return '';
   const page = editPage(await pageOf(workspaceId, step.page.assetId), step.page.edits);

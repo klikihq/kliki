@@ -1,0 +1,248 @@
+/**
+ * The storyboard: what a video shows, in order. People edit it, AI proposes it, and the film
+ * is made from it. Nothing here needs a browser, so the server uses it too.
+ */
+import { z } from 'zod';
+
+export const BOARD_LIMITS = {
+  scenes: 130,
+  text: 300,
+  note: 120,
+  number: 14,
+  button: 40,
+  voiceText: 500,
+  seconds: 60,
+} as const;
+
+/**
+ * How a screen is shown.
+ * - whole: the window, seen from the side
+ * - click: up close, with a cursor that clicks
+ * - lift: one part comes out of the window
+ * - build: the page puts itself together and its numbers count up
+ */
+export const shots = ['whole', 'click', 'lift', 'build'] as const;
+export type Shot = (typeof shots)[number];
+export const shapes = ['wide', 'tall', 'square'] as const;
+export type Shape = (typeof shapes)[number];
+export const grounds = ['dark', 'light', 'brand'] as const;
+export type Ground = (typeof grounds)[number];
+export const paces = ['calm', 'normal', 'quick'] as const;
+export type Pace = (typeof paces)[number];
+export const tracks = ['none', 'calm', 'bright', 'drive'] as const;
+export type Track = (typeof tracks)[number];
+
+const Id = z.string().regex(/^[\w-]{1,64}$/);
+export const BoardVoice = z.object({
+  text: z.string().max(BOARD_LIMITS.voiceText),
+  /** null = the words are there, but nobody has spoken them yet. */
+  assetId: z.uuid().nullable(),
+  seconds: z.number().min(0).max(300),
+  /** Fingerprint of the words that were spoken, to notice later changes. */
+  from: z.string().max(100),
+});
+export type BoardVoice = z.infer<typeof BoardVoice>;
+
+export const Scene = z.object({
+  id: Id,
+  kind: z.enum(['title', 'screen', 'end']),
+  /** The screen it shows. A title can stand over one. */
+  step: Id.nullable(),
+  /** Words between *stars* are in the accent color. */
+  text: z.string().max(BOARD_LIMITS.text),
+  /** A small line above. */
+  note: z.string().max(BOARD_LIMITS.note),
+  /** Counts up, very large. */
+  number: z.string().max(BOARD_LIMITS.number),
+  shot: z.enum(shots),
+  /** At the end. */
+  button: z.string().max(BOARD_LIMITS.button),
+  /** null = as long as it takes to read or say. */
+  seconds: z.number().min(1).max(BOARD_LIMITS.seconds).nullable(),
+  voice: BoardVoice.nullable(),
+});
+export type Scene = z.infer<typeof Scene>;
+
+export const Look = z.object({
+  shape: z.enum(shapes),
+  ground: z.enum(grounds),
+  pace: z.enum(paces),
+  track: z.enum(tracks),
+  effects: z.boolean(),
+  /** All screens at once, before the end. */
+  wall: z.boolean(),
+});
+export type Look = z.infer<typeof Look>;
+
+export const Board = z
+  .object({
+    v: z.literal(1),
+    style: z.enum(['walkthrough', 'launch']),
+    look: Look,
+    scenes: z.array(Scene).min(1).max(BOARD_LIMITS.scenes),
+  })
+  .refine((b) => new Set(b.scenes.map((s) => s.id)).size === b.scenes.length, 'duplicate scene');
+export type Board = z.infer<typeof Board>;
+
+export const defaultLook: Look = {
+  shape: 'wide',
+  ground: 'dark',
+  pace: 'normal',
+  track: 'bright',
+  effects: true,
+  wall: true,
+};
+
+let made = 0;
+export const sceneId = () => `s${Date.now().toString(36)}${(made++).toString(36)}`;
+export const newScene = (kind: Scene['kind'], more: Partial<Scene> = {}): Scene => ({
+  id: sceneId(),
+  kind,
+  step: null,
+  text: '',
+  note: '',
+  number: '',
+  shot: 'whole',
+  button: '',
+  seconds: null,
+  voice: null,
+  ...more,
+});
+
+/** What a storyboard may know about a step of the demo. */
+export type StepAbout = {
+  id: string;
+  /** Without a picture: a title screen. */
+  screen: boolean;
+  chapter: boolean;
+  heading: string;
+  caption: string;
+  /** Something is pointed out. */
+  spot: boolean;
+  /** It is clicked, rather than only shown. */
+  clicked: boolean;
+  /** A saved page, which can be taken apart. */
+  page: boolean;
+  /** A voiceover it already has. */
+  voice?: BoardVoice | null;
+};
+
+export const possibleShots = (step: StepAbout | undefined): Shot[] =>
+  !step?.screen
+    ? ['whole']
+    : [
+        'whole',
+        ...(step.spot ? (['click', 'lift'] as const) : []),
+        ...(step.page ? (['build'] as const) : []),
+      ];
+
+/** The storyboard of a whole demo, without AI. */
+export function walkthrough(
+  demo: { title: string; end: string; button: string; steps: StepAbout[] },
+  look: Look = defaultLook,
+): Board {
+  const { steps } = demo;
+  const first = steps.find((s) => s.screen && !s.chapter);
+  const opening = steps[0]?.chapter ? steps[0] : null;
+  const scenes: Scene[] = [
+    newScene('title', {
+      text: cut(opening?.heading || demo.title, BOARD_LIMITS.text),
+      note: cut(
+        opening?.caption && opening.caption.length <= BOARD_LIMITS.note ? opening.caption : '',
+      ),
+      step: first?.id ?? null,
+    }),
+  ];
+  for (const step of steps) {
+    if (step === opening) continue;
+    if (step.chapter)
+      scenes.push(
+        newScene('title', {
+          text: cut(step.heading || step.caption, BOARD_LIMITS.text),
+          note: cut(step.heading && step.caption.length <= BOARD_LIMITS.note ? step.caption : ''),
+        }),
+      );
+    else if (step.screen)
+      scenes.push(
+        newScene('screen', {
+          step: step.id,
+          text: cut(step.caption, BOARD_LIMITS.text),
+          shot: !step.spot ? 'whole' : step.clicked ? 'click' : 'lift',
+          voice: step.voice ?? null,
+        }),
+      );
+  }
+  scenes.length = Math.min(scenes.length, BOARD_LIMITS.scenes - 1);
+  scenes.push(
+    newScene('end', {
+      text: cut(demo.end || demo.title, 120),
+      button: cut(demo.button, BOARD_LIMITS.button),
+    }),
+  );
+  return { v: 1, style: 'walkthrough', look, scenes };
+}
+
+function cut(text: string, most: number = BOARD_LIMITS.note): string {
+  const tidy = text.replace(/\s+/g, ' ').trim();
+  return tidy.length <= most ? tidy : `${tidy.slice(0, most - 1).trimEnd()}…`;
+}
+
+/** Makes a saved storyboard fit the demo as it is now: steps can be gone or changed. */
+export function fitBoard(board: Board, steps: StepAbout[]): Board {
+  const known = new Map(steps.map((s) => [s.id, s]));
+  const scenes = board.scenes.flatMap((scene): Scene[] => {
+    const step = scene.step ? known.get(scene.step) : undefined;
+    if (scene.kind === 'screen' && !step?.screen) return [];
+    const shot = possibleShots(step).includes(scene.shot) ? scene.shot : 'whole';
+    return [{ ...scene, shot, step: step?.screen ? scene.step : null }];
+  });
+  return { ...board, scenes: scenes.length ? scenes : [newScene('title')] };
+}
+
+/** Every sound a storyboard refers to. */
+export const boardAssets = (board: Board): string[] => [
+  ...new Set(board.scenes.flatMap((s) => s.voice?.assetId ?? [])),
+];
+
+const NAMED = /\{\{\s*([a-z][a-z0-9_]{0,39})\s*\}\}/g;
+export const namesIn = (text: string) => [...text.matchAll(NAMED)].map((m) => m[1]!);
+
+/**
+ * Puts values into {{name}}. A name nobody gave a value for is left out with the space or comma
+ * before it, so "Hi {{name}}, look" becomes "Hi, look".
+ */
+export function fillText(text: string, values: Record<string, string>): string {
+  const value = (name: string) => (Object.hasOwn(values, name) ? values[name]!.trim() : '');
+  return text
+    .replace(
+      /([ \t]|, )?\{\{\s*([a-z][a-z0-9_]{0,39})\s*\}\}/g,
+      (_, before: string, name: string) => (value(name) ? `${before ?? ''}${value(name)}` : ''),
+    )
+    .replace(/\s{2,}/g, ' ')
+    .replace(/^[\s,]+/, '')
+    .trim();
+}
+
+/** The same storyboard for one person. A small line that needs a missing value goes. */
+export function personal(board: Board, values: Record<string, string>): Board {
+  const has = (text: string) => namesIn(text).every((n) => values[n]?.trim());
+  return {
+    ...board,
+    scenes: board.scenes.map((s) => ({
+      ...s,
+      text: fillText(s.text, values),
+      note: has(s.note) ? fillText(s.note, values) : '',
+      number: has(s.number) ? fillText(s.number, values) : '',
+      button: fillText(s.button, values),
+    })),
+  };
+}
+
+/** Some of many, evenly spread, with the first and the last. */
+export function spread<T>(list: T[], most: number): T[] {
+  if (list.length <= most) return list;
+  return Array.from(
+    { length: most },
+    (_, i) => list[Math.round((i * (list.length - 1)) / (most - 1))]!,
+  );
+}

@@ -50,6 +50,8 @@ your settings and data. To put it on the internet for others, or to run it from 
   asks a few questions and shows the demos that fit.
 - **Share** a link, with a password, end date or approved email addresses if you like. Embed it on your
   site.
+- **Make a product video** of it: moving windows, close-ups, large words, music and a voice. By hand, or with a first
+  storyboard by AI. For one person or for many, with their name and logo.
 - **Download** it as one HTML file that works offline, a video (MP4), a GIF, a PDF, or a course package for
   learning systems (SCORM 1.2 and 2004).
 - **See** [who watched and where they stopped](docs/analytics.md), collect leads, and send them on to

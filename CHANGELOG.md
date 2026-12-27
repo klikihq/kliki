@@ -3,6 +3,25 @@
 Versions follow [Semantic Versioning](https://semver.org). Until 1.0, a new middle number can bring changes
 you have to act on; they are marked **Action needed**.
 
+## Unreleased
+
+### Added
+
+- **Video studio:** product videos made from a demo, instead of a recording of it. Tilted windows, close-ups with a
+  cursor, parts of a page that come forward, large words, your colors and your logo. Every demo has one at once, made
+  without AI. Open it with **More → Make a video**, or under **Share → Download**.
+- **Short video with AI:** AI picks the best moments of a demo and writes the words and what a voice says. You see the
+  storyboard first and can change every scene. Numbers that aren't in the demo are left out.
+- On saved web pages, a page can put itself together, numbers count up, and typed words appear letter by letter.
+- **Music and sounds,** made by the app itself, so they are free to use anywhere. Scenes change on the beat, and the
+  music gets quieter while a voice speaks. Or choose your own music file.
+- **Upright and square videos,** a silent loop for a website, and a picture for the preview.
+- **Videos for people:** put a name, a company and their logo into the video, for one person or for up to 50 at once.
+
+### Changed
+
+- **Video (MP4)** in the downloads is now called **Plain video (MP4)**.
+
 ## 0.5.2 (2026-12-27)
 
 ### Added

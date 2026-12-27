@@ -251,7 +251,8 @@ By default any website can show your demos. To allow only your own sites, an adm
 
 - **Web page (HTML):** one file that plays offline in any browser, without this server, and can be imported again. The
   file format is described in [demo-format.md](demo-format.md).
-- **Video (MP4)** and **GIF:** all steps in their order, each long enough to read. **Speed** makes them stay shorter or
+- **Product video (MP4):** see [Make a product video](#make-a-product-video).
+- **Plain video (MP4)** and **GIF:** all steps in their order, each long enough to read. **Speed** makes them stay shorter or
   longer. A GIF is small and silent.
 - **Document (PDF):** a page for each step, as pictures. The words in it can't be selected.
 - **Course package (SCORM 1.2 or 2004):** for learning systems (LMS). It reports "completed" when somebody reaches the
@@ -263,6 +264,31 @@ for them. Most look right; those built from web components may not, so have a lo
 
 In the HTML file and course packages, forms are left out and visits aren't counted. Buttons that lead to another demo go
 to the end screen, because the file can't reach this server. Recordings make a file bigger, by about 4 MB per minute.
+
+## Make a product video
+
+**More → Make a video** opens the video studio. A video is there at once: every step of the demo, as moving windows with
+large words. Press **Play** to see it, change what you like, and choose **Make video**.
+
+- **Scenes** lists what is shown, in order. Open one to change its words, its screen and how it is shown: the whole
+  window, a close-up with a click, one part that comes forward, or a page that builds itself (saved web pages only). A
+  scene stays as long as it takes to read or say; **Seconds** changes that. Put `*stars*` around words to color them.
+- **New storyboard → Short video with AI** picks the best moments and writes the words, for about 15, 25 or 40 seconds.
+  Say what matters under **What should it say?** The texts of the demo and pictures of up to 8 steps are sent to your AI
+  provider. Numbers that aren't in the demo are left out, but read everything before you publish it.
+- **Look:** wide, upright or square; dark, light or your color; the pace. The colors, the font and the logo come from
+  **Settings → Look**.
+- **Sound:** three pieces of music and the sounds of clicks and movements are made by the app and free to use anywhere.
+  You can choose your own music file instead. It stays in your browser, so choose it again next time. Write what a voice
+  should say in the scenes, then let your speech provider speak it here.
+- **People** puts a name, a company and their logo into the video. Write `{{name}}` or `{{company}}` in any words. For
+  many people, paste a list, one person per line, and choose logo files named after the companies. You get one ZIP file
+  with a video for each. Voices say the same for everybody.
+
+**Make video** offers a video with sound, a silent loop for a website and a picture. Your browser makes them, so keep
+the window open. It needs a browser that can draw with WebGL 2, and a computer with a graphics card is much faster. The
+storyboard is saved with the demo, one for each language. When the demo changes, the video shows its new screens, but
+your words stay as they are.
 
 ## Keep many demos in order
 

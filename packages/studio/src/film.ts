@@ -1,0 +1,1239 @@
+/** Draws a video from its storyboard, any moment of it. */
+import type { SavedPage } from '@kliki/page';
+import type { Look, Scene } from './board';
+import { colorsFrom, contrast, css, rgbOf, type Colors, type Rgb } from './colors';
+import { between, both, camera, clamp, even, into, mix, pop, REST, span, type Key } from './ease';
+import { countAt, countOf, pageWithout, partsOf, type NumberOnPage } from './layout';
+import { Stage, type Camera, type Quad, type Tex } from './stage';
+import { partAt, TURN, type Box, type Part, type Plan, type ScreenFacts } from './timing';
+import { Words, type Fitted } from './words';
+
+export type Still = {
+  source: CanvasImageSource;
+  width: number;
+  height: number;
+  /** Drawn from shapes, so it can be made larger. */ sharp: boolean;
+};
+export type Moving = {
+  at: (seconds: number) => Promise<CanvasImageSource | null>;
+  close: () => void;
+};
+
+/** What the film is made of. The app gives it; nothing here knows where it is kept. */
+export type Material = {
+  color: string;
+  font: string;
+  rtl: boolean;
+  phone: boolean;
+  /** Under a scene that an AI voice speaks in. */
+  aiNote: string;
+  logos: Still[];
+  screen: (step: string) => ScreenFacts | undefined;
+  picture: (step: string) => Promise<Still | null>;
+  page: (step: string) => { page: SavedPage; file: (id: string) => string } | null;
+  clip: (step: string) => Promise<Moving | null>;
+  /** Whether AI made this sound. */
+  ai: (assetId: string) => boolean;
+};
+
+const SIZES = { wide: [1920, 1080], tall: [1080, 1920], square: [1080, 1080] } as const;
+export const sizeOf = (shape: Look['shape']) => {
+  const [width, height] = SIZES[shape];
+  return { width, height };
+};
+/** The bar above a window, in the units of the room. */
+const BAR = 38;
+const ROUND = 16;
+
+type Loaded = {
+  /** The page in the room, without its bar. */
+  w: number;
+  h: number;
+  phone: boolean;
+  full: Tex;
+  spot: Box | null;
+  /** The color of what is clicked. */
+  spotColor: Rgb | null;
+  build: {
+    plate: Tex;
+    blocks: Box[];
+    numbers: (NumberOnPage & { room: Box; tex?: Tex })[];
+    canvas: () => HTMLCanvasElement;
+  } | null;
+  clip: { moving: Moving; tex?: Tex; at: number } | null;
+  /** The opened page, for its fonts. */
+  layout: { close: () => void } | null;
+  /** Everything to give back when it isn't needed any more. */
+  textures: Tex[];
+};
+type Block = {
+  note: Fitted | null;
+  number: Fitted | null;
+  text: Fitted | null;
+  height: number;
+};
+
+function sketch(
+  w: number,
+  h: number,
+  paint: (ctx: CanvasRenderingContext2D) => void,
+  canvas = document.createElement('canvas'),
+) {
+  canvas.width = Math.ceil(w);
+  canvas.height = Math.ceil(h);
+  paint(canvas.getContext('2d')!);
+  return canvas;
+}
+
+const shut = (l: Loaded | null) => {
+  l?.clip?.moving.close();
+  l?.layout?.close();
+};
+
+export class Film {
+  readonly stage: Stage;
+  readonly colors: Colors;
+  private readonly words: Words;
+  private readonly W: number;
+  private readonly H: number;
+  private readonly loaded = new Map<string, Promise<Loaded | null>>();
+  private readonly ready = new Map<string, Loaded | null>();
+  private readonly small = new Map<string, Tex>();
+  private readonly cams = new Map<number, Camera>();
+  private readonly blocks = new Map<number, Block>();
+  private ground!: Tex;
+  private bar!: Tex;
+  private arrow!: Tex;
+  private ring!: Tex;
+  private logos: Tex[] = [];
+  private closed = false;
+
+  private constructor(
+    private plan: Plan,
+    private readonly look: Look,
+    private readonly material: Material,
+    pixels: number,
+    canvas?: HTMLCanvasElement,
+  ) {
+    const { width, height } = sizeOf(look.shape);
+    [this.W, this.H] = [width, height];
+    this.stage = new Stage(width, height, pixels, canvas);
+    this.colors = colorsFrom(material.color, look.ground);
+    this.words = new Words(this.stage, material.font, material.rtl);
+  }
+
+  /** `pixels`: 1 for 1080 lines. Throws NoStage where nothing can be drawn. */
+  static open(
+    plan: Plan,
+    look: Look,
+    material: Material,
+    options: { pixels?: number; canvas?: HTMLCanvasElement } = {},
+  ): Film {
+    const film = new Film(plan, look, material, options.pixels ?? 1, options.canvas);
+    film.paint();
+    return film;
+  }
+
+  /** Changes what happens, but not how it looks. What is loaded stays. */
+  replan(plan: Plan) {
+    const builds = (p: Plan) =>
+      new Set(p.parts.flatMap((x) => (x.shot === 'build' && x.scene.step ? [x.scene.step] : [])));
+    const [had, has] = [builds(this.plan), builds(plan)];
+    for (const step of [...this.loaded.keys()])
+      if (had.has(step) !== has.has(step)) this.forget(step);
+    this.plan = plan;
+    this.blocks.clear();
+    this.cams.clear();
+  }
+
+  get canvas() {
+    return this.stage.canvas;
+  }
+
+  close() {
+    this.closed = true;
+    for (const waiting of this.loaded.values()) void waiting.then(shut).catch(() => undefined);
+    this.stage.close();
+  }
+
+  // -------------------------------------------------------------------------
+  // What stays the same
+  // -------------------------------------------------------------------------
+
+  private paint() {
+    const { stage, colors } = this;
+    const [w, h] = [this.W / 2, this.H / 2];
+    this.ground = stage.texture(
+      sketch(w, h, (ctx) => {
+        ctx.fillStyle = css(colors.ground);
+        ctx.fillRect(0, 0, w, h);
+        const large = Math.max(w, h);
+        for (const [x, y, r, a] of [
+          [0.74, 0.1, 0.66, 0.85],
+          [0.1, 0.98, 0.5, 0.7],
+        ] as const) {
+          const g = ctx.createRadialGradient(x * w, y * h, 0, x * w, y * h, r * large);
+          g.addColorStop(0, css(colors.glow, a));
+          g.addColorStop(1, css(colors.glow, 0));
+          ctx.fillStyle = g;
+          ctx.fillRect(0, 0, w, h);
+        }
+        // A little grain, so the soft colors don't show steps.
+        const all = ctx.getImageData(0, 0, w, h);
+        let seed = 7;
+        for (let i = 0; i < all.data.length; i += 4) {
+          seed = (seed * 16807) % 2147483647;
+          const n = (seed % 5) - 2;
+          for (let c = 0; c < 3; c++) all.data[i + c]! += n;
+        }
+        ctx.putImageData(all, 0, 0);
+      }),
+    );
+    this.bar = stage.texture(
+      sketch(2560, BAR * 2, (ctx) => {
+        ctx.fillStyle = '#e8e8ea';
+        ctx.fillRect(0, 0, 2560, BAR * 2);
+        ctx.fillStyle = '#fafafa';
+        ctx.beginPath();
+        ctx.roundRect(880, 14, 800, BAR * 2 - 28, 16);
+        ctx.fill();
+        ctx.fillStyle = '#c6c6cc';
+        for (const i of [0, 1, 2]) {
+          ctx.beginPath();
+          ctx.arc(48 + i * 40, BAR, 12, 0, 7);
+          ctx.fill();
+        }
+      }),
+    );
+    this.arrow = stage.texture(
+      sketch(160, 200, (ctx) => {
+        ctx.shadowColor = 'rgb(0 0 0 / .4)';
+        ctx.shadowBlur = 14;
+        ctx.shadowOffsetY = 6;
+        const path = new Path2D('M20 16 L20 144 L52 114 L74 164 L98 153 L76 105 L120 102 Z');
+        ctx.lineJoin = 'round';
+        ctx.lineWidth = 12;
+        ctx.strokeStyle = '#fff';
+        ctx.stroke(path);
+        ctx.shadowColor = 'transparent';
+        ctx.fillStyle = '#111';
+        ctx.fill(path);
+      }),
+    );
+    this.ring = stage.texture(
+      sketch(256, 256, (ctx) => {
+        ctx.strokeStyle = this.material.color;
+        ctx.lineWidth = 12;
+        ctx.arc(128, 128, 118, 0, 7);
+        ctx.stroke();
+      }),
+    );
+    this.logos = this.material.logos.map((logo) => stage.texture(this.logoCard(logo)));
+  }
+
+  /** Dark logos stand on a white card, so they can be seen on dark. */
+  private logoCard(logo: Still) {
+    const h = 240;
+    const w = Math.min(960, (logo.width / logo.height) * h);
+    const scale = Math.min(w / logo.width, h / logo.height);
+    const [lw, lh] = [logo.width * scale, logo.height * scale];
+    const plain = sketch(lw, lh, (ctx) => {
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(logo.source, 0, 0, lw, lh);
+    });
+    const { data } = plain.getContext('2d')!.getImageData(0, 0, plain.width, plain.height);
+    let [sum, weight, empty] = [0, 0, 0];
+    for (let i = 0; i < data.length; i += 16) {
+      const a = data[i + 3]! / 255;
+      const c: Rgb = [data[i]! / 255, data[i + 1]! / 255, data[i + 2]! / 255];
+      sum += Math.min(3, contrast(c, this.colors.ground)) * a;
+      weight += a;
+      empty += 1 - a;
+    }
+    const readable = !weight || sum / weight > 2.2;
+    // A logo with a ground of its own only gets round corners.
+    const filled = empty < 1;
+    const pad = readable || filled ? 0 : 44;
+    return sketch(lw + pad * 2, lh + pad * 2, (ctx) => {
+      ctx.beginPath();
+      ctx.roundRect(0, 0, lw + pad * 2, lh + pad * 2, filled || pad ? 36 : 0);
+      if (pad) {
+        ctx.fillStyle = '#fff';
+        ctx.fill();
+      }
+      ctx.clip();
+      ctx.drawImage(plain, pad, pad);
+    });
+  }
+
+  // -------------------------------------------------------------------------
+  // Loading
+  // -------------------------------------------------------------------------
+
+  private load1(step: string): Promise<Loaded | null> {
+    const have = this.loaded.get(step);
+    if (have) return have;
+    const loading = this.make(step).then((l) => {
+      this.ready.set(step, l);
+      return l;
+    });
+    loading.catch(() => this.loaded.delete(step));
+    this.loaded.set(step, loading);
+    return loading;
+  }
+
+  private async make(step: string): Promise<Loaded | null> {
+    const { stage, material } = this;
+    const facts = material.screen(step);
+    const still = await material.picture(step);
+    if (!still || !facts || this.closed) return null;
+    const [W, H] = [still.width, still.height];
+    const phone = H > W * (material.phone ? 1.2 : 1.7);
+    // A window of the usual shape is 1280 by 800 in the room.
+    const scale = Math.min(1280 / W, (H > W ? 1000 : 800) / H);
+    const [w, h] = [W * scale, H * scale];
+    const sharpness = still.sharp
+      ? Math.min(2, 3200 / Math.max(W, H))
+      : Math.min(1, 3600 / Math.max(W, H));
+    const flat = (source: CanvasImageSource) =>
+      sketch(W * sharpness, H * sharpness, (ctx) => {
+        ctx.imageSmoothingQuality = 'high';
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0, 0, W * sharpness, H * sharpness);
+        ctx.drawImage(source, 0, 0, W * sharpness, H * sharpness);
+      });
+    const picture = flat(still.source);
+    const room = (b: Box): Box => ({
+      x: (b.x + b.w / 2) * scale - w / 2,
+      y: (b.y + b.h / 2) * scale - h / 2,
+      w: b.w * scale,
+      h: b.h * scale,
+    });
+    const s = facts.spot;
+    const spot =
+      s && room({ x: s.x * W, y: s.y * H, w: Math.max(8, s.w * W), h: Math.max(8, s.h * H) });
+    const full = stage.texture(picture);
+    const loaded: Loaded = {
+      w,
+      h,
+      phone,
+      full,
+      spot,
+      spotColor: s ? this.colorIn(picture, s) : null,
+      build: null,
+      clip: null,
+      layout: null,
+      textures: [full],
+    };
+
+    const uses = this.plan.parts.filter((p) => p.scene.step === step);
+    if (uses.some((p) => p.shot === 'build')) {
+      const source = material.page(step);
+      if (source)
+        try {
+          const layout = await partsOf(source.page, source.file);
+          loaded.layout = layout;
+          const { blocks, numbers, canvas } = layout;
+          if (blocks.length > 1) {
+            const counted = numbers.filter((n) => countOf(n.text));
+            const plate = stage.texture(
+              flat(await pageWithout(source.page, source.file, new Set(blocks.map((b) => b.k)))),
+            );
+            // The blocks are cut out of a page whose numbers are missing: they are drawn on top.
+            const without = counted.length
+              ? stage.texture(
+                  flat(
+                    await pageWithout(source.page, source.file, new Set(counted.map((n) => n.k))),
+                  ),
+                )
+              : full;
+            loaded.textures.push(plate);
+            if (without !== full) loaded.textures.push(without);
+            loaded.build = {
+              plate,
+              blocks: blocks.map((b) => room(b.box)),
+              numbers: counted.map((n) => ({ ...n, room: room(n.box) })),
+              canvas,
+            };
+            this.numberless.set(loaded, without);
+          }
+        } catch {
+          // Then the page comes as a whole.
+        }
+    }
+    if (uses.some((p) => p.clip)) {
+      const moving = await material.clip(step);
+      if (moving) loaded.clip = { moving, at: -1 };
+    }
+    return loaded;
+  }
+  private readonly numberless = new WeakMap<Loaded, Tex>();
+
+  /** The color most of a place has, such as that of a button. */
+  private colorIn(picture: HTMLCanvasElement, s: Box): Rgb {
+    const tiny = sketch(12, 6, (ctx) => {
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(
+        picture,
+        s.x * picture.width,
+        s.y * picture.height,
+        Math.max(1, s.w * picture.width),
+        Math.max(1, s.h * picture.height),
+        0,
+        0,
+        12,
+        6,
+      );
+    });
+    const { data } = tiny.getContext('2d')!.getImageData(0, 0, 12, 6);
+    const middle = (c: number) => {
+      const all = Array.from({ length: 72 }, (_, i) => data[i * 4 + c]!).sort((a, b) => a - b);
+      return all[36]! / 255;
+    };
+    return [middle(0), middle(1), middle(2)];
+  }
+
+  private forget(step: string) {
+    const waiting = this.loaded.get(step);
+    this.loaded.delete(step);
+    const l = this.ready.get(step);
+    this.ready.delete(step);
+    if (l) {
+      for (const tex of l.textures) this.stage.free(tex);
+      if (l.clip?.tex) this.stage.free(l.clip.tex);
+      shut(l);
+    } else void waiting?.then(shut).catch(() => undefined);
+  }
+
+  /** Gets everything ready that shows at `t`. Must be waited for before drawing it. */
+  async load(t: number): Promise<void> {
+    const part = partAt(this.plan, t);
+    const { parts } = this.plan;
+    const near = [part.index - 1, part.index, part.index + 1];
+    const wanted = near.flatMap((i) => parts[i] ?? []);
+    const steps = new Set(wanted.flatMap((p) => p.scene.step ?? []));
+    for (const step of [...this.loaded.keys()]) if (!steps.has(step)) this.forget(step);
+    const now = wanted.filter((p) => p.index <= part.index || part.typing);
+    await Promise.all(now.flatMap((p) => (p.scene.step ? [this.load1(p.scene.step)] : [])));
+    // The one after can come while this one shows.
+    for (const step of steps) void this.load1(step).catch(() => undefined);
+    for (const step of part.wall) if (!this.small.has(step)) await this.loadSmall(step);
+    for (const p of now) if (p.clip && p.scene.step) await this.frame(p, t - p.from);
+  }
+
+  private async loadSmall(step: string) {
+    const still = await this.material.picture(step);
+    if (!still || this.closed) return;
+    const w = 900;
+    const h = (still.height / still.width) * w;
+    const canvas = sketch(w, Math.min(h, w * 0.625), (ctx) => {
+      ctx.imageSmoothingQuality = 'high';
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, w, h);
+      ctx.drawImage(still.source, 0, 0, w, h);
+    });
+    this.small.set(step, this.stage.texture(canvas));
+  }
+
+  /** The picture of the clip at this moment. */
+  private async frame(part: Part, local: number) {
+    const l = this.ready.get(part.scene.step!);
+    if (!l?.clip || !part.clip || local > part.clip[1]) return;
+    const at = clamp(local - part.clip[0], 0, part.clip[1] - part.clip[0]);
+    if (l.clip.at === at) return;
+    if (at < l.clip.at) {
+      // Films only run forwards: going back means starting again.
+      l.clip.moving.close();
+      const again = await this.material.clip(part.scene.step!);
+      if (!again) return;
+      l.clip.moving = again;
+    }
+    const source = await l.clip.moving.at(at);
+    l.clip.at = at;
+    if (source) l.clip.tex = this.stage.texture(source as HTMLCanvasElement, l.clip.tex);
+  }
+
+  // -------------------------------------------------------------------------
+  // Where the camera is
+  // -------------------------------------------------------------------------
+
+  /** Seen from the side, with the words next to it. */
+  private beside(part: Part, l: Loaded, drift: number): Camera {
+    const { W, H } = this;
+    const bare = !part.scene.text && !part.scene.number && !part.scene.note;
+    const { side } = part;
+    const high = l.h + (l.phone ? 0 : BAR);
+    if (this.look.shape === 'wide') {
+      const place = bare ? { w: 1420, h: 880 } : { w: 1190, h: 800 };
+      const zoom = Math.min(place.w / l.w, place.h / high);
+      const yaw = (bare ? 0.12 : 0.28) * side * (1 - drift * 0.4);
+      return {
+        ...REST,
+        zoom: zoom * (1 + drift * 0.02),
+        yaw,
+        pitch: 0.07 - drift * 0.03,
+        ox: bare ? 0 : 390 * side,
+        oy: 20,
+      };
+    }
+    const tall = this.look.shape === 'tall';
+    const place = bare
+      ? { w: W * 0.94, h: H * 0.8 }
+      : tall
+        ? { w: 1000, h: 1120 }
+        : { w: 920, h: 640 };
+    const zoom = Math.min(place.w / l.w, place.h / high);
+    return {
+      ...REST,
+      zoom: zoom * (1 + drift * 0.03),
+      yaw: 0.16 * side * (1 - drift * 0.4),
+      pitch: 0.12 - drift * 0.05,
+      oy: bare ? 10 : tall ? 260 : 180,
+    };
+  }
+
+  private close1(l: Loaded, card: boolean): Camera {
+    const { W, H } = this;
+    const b = l.spot!;
+    const least = Math.min(W / l.w, H / (l.h + BAR)) * 1.12;
+    const zoom = clamp(Math.min((W * 0.42) / b.w, (H * 0.3) / b.h), least, Math.max(least, 2.3));
+    /** Keeps the window filling the picture where it can. */
+    const hold = (at: number, half: number, view: number) =>
+      half > view * 0.92 ? clamp(at, -half + view * 0.92, half - view * 0.92) : at * 0.4;
+    return {
+      ...REST,
+      x: hold(b.x, l.w / 2, W / 2 / zoom),
+      y: hold(b.y, l.h / 2 + BAR / 2, H / 2 / zoom),
+      zoom,
+      yaw: 0.03,
+      pitch: 0.03,
+      oy: card ? -H * 0.03 : 0,
+    };
+  }
+
+  private under(l: Loaded, drift: number): Camera {
+    const { W, H } = this;
+    const wide = this.look.shape === 'wide';
+    return {
+      ...REST,
+      zoom: ((wide ? 1240 : W * 0.95) / l.w) * (1 + drift * 0.05),
+      yaw: -0.22 + drift * 0.14,
+      pitch: 0.5 - drift * 0.1,
+      roll: 0.03,
+      y: -l.h * 0.1,
+      oy: wide ? H * 0.42 : H * 0.3,
+    };
+  }
+
+  private cam(part: Part, local: number): Camera {
+    const l = part.scene.step ? this.ready.get(part.scene.step) : null;
+    if (!l) return REST;
+    const before = this.plan.parts[part.index - 1];
+    const keys: Key[] = [];
+    const goesOn = (part.turn === 'stay' || part.turn === 'grow') && !!before;
+    const start = goesOn ? this.endCam(before) : null;
+    if (part.scene.kind === 'title') {
+      keys.push(
+        { t: 0, cam: this.under(l, 0) },
+        { t: part.length, cam: this.under(l, 1), ease: even },
+      );
+      return camera(keys, local);
+    }
+    if (part.card && l.spot) {
+      const close = this.close1(l, true);
+      const nearer = { ...close, zoom: close.zoom * 1.035 };
+      keys.push(
+        { t: 0, cam: start ?? close },
+        { t: 1.05, cam: close },
+        { t: part.length, cam: nearer, ease: even },
+      );
+      return camera(keys, local);
+    }
+    const [a, b] = [this.beside(part, l, 0), this.beside(part, l, 1)];
+    keys.push({ t: 0, cam: start ?? a }, { t: start ? TURN + 0.05 : 0.01, cam: a });
+    if (part.move !== null && l.spot) {
+      const close = this.close1(l, false);
+      keys.push(
+        { t: Math.max(TURN + 0.1, part.move), cam: b, ease: even },
+        { t: part.move + 1, cam: close },
+        { t: part.length + 0.01, cam: { ...close, zoom: close.zoom * 1.02 }, ease: even },
+      );
+    } else keys.push({ t: part.length, cam: b, ease: even });
+    return camera(keys, local);
+  }
+  private endCam(part: Part): Camera {
+    const have = this.cams.get(part.index);
+    if (have) return have;
+    const cam = this.cam(part, part.length);
+    // Only once everything it depends on is there.
+    if (part.scene.step && this.ready.get(part.scene.step)) this.cams.set(part.index, cam);
+    return cam;
+  }
+
+  // -------------------------------------------------------------------------
+  // Drawing
+  // -------------------------------------------------------------------------
+
+  private shadow(q: Quad, soft: number, alpha: number, down = soft * 0.4) {
+    const { tex: _, dim: __, ...rest } = q;
+    this.stage.draw({ ...rest, color: this.colors.shadow, blur: soft, alpha, y: q.y + down });
+  }
+
+  private window(
+    l: Loaded,
+    tex: Tex,
+    more: { x?: number; y?: number; dim?: number; shade?: number } = {},
+  ) {
+    const { stage } = this;
+    const [x, y, dim] = [more.x ?? 0, more.y ?? 0, more.dim ?? 0];
+    const light = this.look.ground === 'light' ? 0.55 : 1;
+    if (l.phone) {
+      const whole = { x, y, w: l.w + 26, h: l.h + 26, radius: 52 };
+      this.shadow(whole, 80, 0.5 * light * (more.shade ?? 1), 44);
+      stage.draw({ ...whole, color: [0.06, 0.06, 0.07] });
+      stage.draw({ x, y, w: l.w, h: l.h, tex, radius: 40, dim });
+      return;
+    }
+    const whole = { x, y: y - BAR / 2, w: l.w, h: l.h + BAR, radius: ROUND };
+    this.shadow(whole, 90, 0.5 * light * (more.shade ?? 1), 50);
+    stage.draw({ ...whole, color: [0.91, 0.91, 0.918], dim });
+    const lines = { x, y: y - l.h / 2 - BAR / 2, w: l.w, h: BAR, radius: ROUND };
+    // The dots keep their shape in a narrow window: only the left end of the bar is shown.
+    if (l.w >= 1000) stage.draw({ ...lines, tex: this.bar, dim });
+    else
+      stage.draw({
+        ...lines,
+        w: 170,
+        x: x - l.w / 2 + 85,
+        tex: this.bar,
+        uv: [0, 0, 170 / 1280, 1],
+        dim,
+      });
+    // Only the lower corners of the page are round; the upper ones lie under the bar.
+    stage.draw({ x, y, w: l.w, h: l.h, tex, radius: ROUND, dim });
+    stage.draw({
+      x,
+      y: y - l.h / 2 + ROUND / 2,
+      w: l.w,
+      h: ROUND,
+      tex,
+      uv: [0, 0, 1, ROUND / l.h],
+      dim,
+    });
+  }
+
+  /** A part of the picture, on its own. */
+  private cutout(l: Loaded, tex: Tex, b: Box, more: Partial<Quad> = {}): Quad {
+    return {
+      ...b,
+      tex,
+      uv: [
+        (b.x - b.w / 2 + l.w / 2) / l.w,
+        (b.y - b.h / 2 + l.h / 2) / l.h,
+        (b.x + b.w / 2 + l.w / 2) / l.w,
+        (b.y + b.h / 2 + l.h / 2) / l.h,
+      ],
+      ...more,
+    };
+  }
+
+  private cursor(part: Part, l: Loaded, local: number) {
+    if (part.click === null || !l.spot) return;
+    const { stage } = this;
+    const [tx, ty] = [l.spot.x, l.spot.y + Math.min(l.spot.h * 0.12, 6)];
+    const before = this.plan.parts[part.index - 1];
+    const old = part.card && before?.click ? this.ready.get(before.scene.step!)?.spot : null;
+    const begin = part.move !== null ? part.move + 0.1 : 0.15;
+    const arrive = part.click - 0.12;
+    if (local < (old ? 0 : begin)) return;
+    const [sx, sy] = old
+      ? [old.x, old.y]
+      : [tx + (tx > l.w * 0.2 ? -260 : 260), ty + (ty > l.h * 0.25 ? -190 : 210)];
+    const k = span(local, begin, Math.min(arrive, begin + 1.05), both);
+    const x = mix(sx, tx, k);
+    // People's hands move in a slight bow.
+    const y = mix(sy, ty, k) - Math.sin(k * Math.PI) * 26;
+    // Always the same size on the screen, however close the camera is.
+    const size = 1 / stage.cam.zoom;
+    const c = part.click;
+    const wave = span(local, c, c + 0.55);
+    if (local > c && wave < 1)
+      stage.draw({
+        x: tx,
+        y: ty,
+        w: 190 * wave * size,
+        h: 190 * wave * size,
+        tex: this.ring,
+        alpha: 1 - wave,
+      });
+    const press = Math.max(0, 1 - Math.abs(local - c) / 0.13);
+    const s = size * (1 - 0.18 * press) * 0.5;
+    const alpha = old ? 1 : span(local, begin, begin + 0.25);
+    stage.draw({ x: x + 60 * s, y: y + 84 * s, w: 160 * s, h: 200 * s, tex: this.arrow, alpha });
+  }
+
+  /** One scene with a window. `tx`, `ty` move it on the screen, while it comes or goes. */
+  private screen(part: Part, local: number, cam: Camera) {
+    const l = part.scene.step ? this.ready.get(part.scene.step) : null;
+    if (!l) return;
+    const { stage } = this;
+    stage.cam = cam;
+    const filmed = part.clip && local < part.clip[1] && l.clip?.tex ? l.clip.tex : null;
+    const tex = filmed ?? l.full;
+    const inside = this.plan.parts[part.index + 1]?.turn;
+
+    if (part.shot === 'build' && l.build) {
+      this.building(l, local);
+      return;
+    }
+    if (part.lift && l.spot) {
+      const back = inside === 'stay' ? 1 - span(local, part.length - 0.4, part.length, both) : 1;
+      const k = span(local, part.lift[0], part.lift[0] + 0.75, both) * back;
+      this.window(l, tex, { dim: 0.42 * k });
+      if (k > 0) this.lifted(l, tex, k);
+      return;
+    }
+    this.window(l, tex);
+    if (part.click !== null && l.spot) {
+      const lit =
+        span(local, part.click - 0.45, part.click - 0.15) *
+        (1 - span(local, part.length + 0.05, part.length + 0.3));
+      if (lit > 0) this.outline(l, tex, lit);
+      this.typing(part, l, local);
+      this.cursor(part, l, local);
+    }
+  }
+
+  /** A line around what is clicked. */
+  private outline(l: Loaded, tex: Tex, k: number) {
+    const b = l.spot!;
+    const line = 5 / this.stage.cam.zoom + 1;
+    const radius = Math.min(14, b.h / 3);
+    this.stage.draw({
+      ...b,
+      w: b.w + line * 2 * k,
+      h: b.h + line * 2 * k,
+      radius: radius + line,
+      color: rgbOf(this.material.color),
+      alpha: k,
+    });
+    this.stage.draw(this.cutout(l, tex, b, { radius }));
+  }
+
+  private lifted(l: Loaded, tex: Tex, k: number) {
+    const b = l.spot!;
+    const grow = clamp(Math.min((l.w * 0.6) / b.w, (l.h * 0.5) / b.h), 1.08, 2.4);
+    const m = mix(1, grow, k);
+    // It comes a little to the middle, but never so far that its old place shows.
+    const shift = (at: number, size: number) =>
+      clamp(-at * 0.35, -((m - 1) * size) / 2, ((m - 1) * size) / 2) * 0.8;
+    const q = this.cutout(l, tex, b);
+    const moved = {
+      ...q,
+      x: b.x + shift(b.x, b.w) * k,
+      y: b.y + shift(b.y, b.h) * k,
+      w: b.w * m,
+      h: b.h * m,
+      radius: Math.min(16, b.h / 4) * m,
+    };
+    this.shadow(moved, mix(4, 60, k), 0.55 * Math.min(1, k * 2));
+    this.stage.draw(moved);
+  }
+
+  private building(l: Loaded, local: number) {
+    const { stage } = this;
+    const { plate, blocks, numbers, canvas } = l.build!;
+    const start = 0.45;
+    const each = Math.min(0.09, 0.9 / blocks.length);
+    const end = start + blocks.length * each + 0.7;
+    const counted = end + 0.9;
+    if (local >= counted) {
+      this.window(l, l.full);
+      return;
+    }
+    const without = this.numberless.get(l)!;
+    if (local < end) {
+      this.window(l, plate);
+      blocks.forEach((b, i) => {
+        const k = span(local, start + i * each, start + i * each + 0.7);
+        if (k <= 0) return;
+        const q = this.cutout(l, without, b);
+        if (k < 1)
+          this.shadow(
+            { ...q, y: q.y + 70 * (1 - k), z: 170 * (1 - k) },
+            30,
+            0.25 * k * (1 - k) * 4,
+          );
+        stage.draw({ ...q, y: q.y + 70 * (1 - k), z: 170 * (1 - k), alpha: clamp(k * 3) });
+      });
+    } else this.window(l, without);
+    for (const n of numbers) {
+      const i = Math.max(
+        0,
+        blocks.findIndex(
+          (b) => Math.abs(n.room.x - b.x) < b.w / 2 && Math.abs(n.room.y - b.y) < b.h / 2,
+        ),
+      );
+      const from = start + i * each;
+      const k = span(local, from, from + 0.7);
+      if (k <= 0) continue;
+      const text = countAt(countOf(n.text)!, span(local, from + 0.15, counted));
+      n.tex = stage.texture(this.numeral(n, text, canvas()), n.tex);
+      if (!l.textures.includes(n.tex)) l.textures.push(n.tex);
+      const at = { ...n.room, w: n.room.w * 1.3, x: n.room.x + n.room.w * 0.15 };
+      stage.draw({
+        ...at,
+        y: at.y + 70 * (1 - k),
+        z: 170 * (1 - k),
+        tex: n.tex,
+        alpha: clamp(k * 3),
+      });
+    }
+  }
+  private numeral(n: NumberOnPage, text: string, canvas: HTMLCanvasElement) {
+    return sketch(
+      n.box.w * 1.3 * 2,
+      n.box.h * 2,
+      (ctx) => {
+        ctx.scale(2, 2);
+        ctx.font = n.font;
+        ctx.letterSpacing = n.spacing;
+        ctx.fillStyle = n.color;
+        const m = ctx.measureText('0');
+        const high = m.fontBoundingBoxAscent + m.fontBoundingBoxDescent;
+        ctx.fillText(text, 0, (n.box.h - high) / 2 + m.fontBoundingBoxAscent);
+      },
+      canvas,
+    );
+  }
+
+  /** What was typed appears letter by letter: it is uncovered from the picture that follows. */
+  private typing(part: Part, l: Loaded, local: number) {
+    if (!part.typing || local < part.typing[0]) return;
+    const step = this.plan.parts[part.index + 1]?.scene.step;
+    const next = step ? this.ready.get(step) : null;
+    if (!next || Math.abs(next.w - l.w) > 1) return;
+    const k = span(local, part.typing[0], part.typing[1], even);
+    const b = l.spot!;
+    const edge = 5;
+    const wide = Math.max(1, (b.w - edge * 2) * k);
+    const rtl = this.material.rtl;
+    const shown: Box = {
+      x: rtl ? b.x + b.w / 2 - edge - wide / 2 : b.x - b.w / 2 + edge + wide / 2,
+      y: b.y,
+      w: wide,
+      h: b.h - 4,
+    };
+    this.stage.draw(this.cutout(next, next.full, shown));
+  }
+
+  // -------------------------------------------------------------------------
+  // Words
+  // -------------------------------------------------------------------------
+
+  private block(part: Part): Block {
+    const have = this.blocks.get(part.index);
+    if (have) return have;
+    const { scene } = part;
+    const { shape } = this.look;
+    const title = scene.kind !== 'screen';
+    const over = title && !!scene.step;
+    const wide = shape === 'wide';
+    const w = title ? this.W * (wide ? 0.8 : 0.86) : wide ? 600 : 930;
+    const h = title
+      ? over || this.logos.length
+        ? wide
+          ? 330
+          : 620
+        : this.H * 0.55
+      : wide
+        ? scene.number
+          ? 420
+          : 760
+        : shape === 'tall'
+          ? scene.number
+            ? 260
+            : 440
+          : scene.number
+            ? 110
+            : 250;
+    const most = title ? (wide ? 150 : 132) : wide ? 98 : shape === 'tall' ? 96 : 66;
+    const block: Block = {
+      note: scene.note
+        ? this.words.fit(
+            scene.note,
+            { w, h: 90 },
+            { most: title ? 40 : 34, least: 24, weight: 600 },
+          )
+        : null,
+      number: scene.number
+        ? this.words.fit(
+            scene.number,
+            { w, h: shape === 'square' ? 150 : 330 },
+            { most: wide ? 280 : shape === 'tall' ? 260 : 130, least: 60, weight: 800 },
+          )
+        : null,
+      text: scene.text
+        ? this.words.fit(
+            scene.text,
+            { w, h },
+            { most, least: title ? 46 : 36, weight: title ? 800 : 700 },
+          )
+        : null,
+      height: 0,
+    };
+    const parts = [block.note, block.number, block.text].filter((x) => x !== null);
+    block.height = parts.reduce((n, x) => n + x.height, 0) + Math.max(0, parts.length - 1) * 22;
+    this.blocks.set(part.index, block);
+    return block;
+  }
+
+  private say(part: Part, local: number) {
+    if (part.card) {
+      this.card(part, local);
+      return;
+    }
+    const { scene } = part;
+    const { W, H, colors, words } = this;
+    const block = this.block(part);
+    const { shape } = this.look;
+    const title = scene.kind !== 'screen';
+    const [from, to] = part.words;
+    const row =
+      title && this.logos.length && (scene.kind === 'end' || part.index === 0)
+        ? scene.kind === 'end'
+          ? 130
+          : 84
+        : 0;
+    const pill = scene.kind === 'end' && scene.button ? 130 : 0;
+    const tall = block.height + (row ? row + 54 : 0) + pill;
+    let y =
+      title && scene.step
+        ? H * (shape === 'wide' ? 0.33 : 0.27) - tall / 2
+        : title
+          ? H / 2 - tall / 2
+          : shape === 'wide'
+            ? H / 2 - block.height / 2
+            : (shape === 'tall' ? 400 : 190) - block.height / 2;
+    y = Math.max(shape === 'wide' ? 60 : 50, y);
+    if (row) {
+      this.logoRow(local, from - 0.15, to, y + row / 2, row);
+      y += row + 54;
+    }
+    const center = title || shape !== 'wide';
+    // Words stand on the side the window leaves free.
+    const left = part.side === 1 ? 95 : W - 85 - 600;
+    const x = center ? W / 2 : words.rtl ? left + 600 : left;
+    const text = css(colors.text);
+    const accent = css(colors.accent);
+    if (block.note) {
+      words.say(
+        block.note,
+        local,
+        { x, y, from: from - 0.1, to, center },
+        { text: accent, accent },
+      );
+      y += block.note.height + 22;
+    }
+    if (block.number) {
+      const counted = countOf(scene.number);
+      const k = span(local, from, from + 1.4);
+      const now = counted && k < 1 ? countAt(counted, k) : scene.number;
+      const fitted = {
+        ...block.number,
+        lines: [[{ text: now, accent: true, glue: false, w: block.number.width }]],
+      };
+      if (now !== scene.number) fitted.lines[0]![0]!.w = words.measure(now, block.number);
+      words.say(fitted, local, { x, y, from, to, center }, { text: accent, accent });
+      y += block.number.height + 22;
+    }
+    if (block.text) {
+      words.say(
+        block.text,
+        local,
+        { x, y, from: from + (block.number ? 0.35 : 0), to, center, gap: 0.07 },
+        { text, accent },
+      );
+      y += block.text.height;
+    }
+    if (pill) this.pill(scene, local, from + 0.6, y + 40);
+  }
+
+  private pill(scene: Scene, local: number, from: number, y: number) {
+    const label = this.words.fit(
+      scene.button,
+      { w: this.W * 0.7, h: 60 },
+      { most: 42, least: 26, weight: 700 },
+    );
+    const k = span(local, from, from + 0.55, pop);
+    if (local < from) return;
+    this.stage.draw({
+      flat: true,
+      x: this.W / 2,
+      y: y + 42,
+      w: (label.width + 104) * k,
+      h: 84 * k,
+      radius: 42,
+      color: this.colors.main,
+    });
+    const color = css(this.colors.onMain);
+    this.words.say(
+      label,
+      local,
+      { x: this.W / 2, y: y + 42 - label.height / 2, from: from + 0.15, to: 1e6, center: true },
+      { text: color, accent: color },
+    );
+  }
+
+  private logoRow(local: number, from: number, to: number, y: number, high: number) {
+    const gap = high * 0.55;
+    const sizes = this.logos.map((tex) => {
+      const s = Math.min(high / tex.h, (this.W * 0.36) / tex.w);
+      return { tex, w: tex.w * s, h: tex.h * s };
+    });
+    const whole = sizes.reduce((n, s) => n + s.w, 0) + gap * (sizes.length - 1);
+    let x = this.W / 2 - whole / 2;
+    sizes.forEach((s, i) => {
+      const k =
+        span(local, from + i * 0.14, from + i * 0.14 + 0.6, pop) *
+        (1 - span(local, to, to + 0.25, into));
+      if (local > from + i * 0.14 && k > 0.001) {
+        this.stage.draw({ flat: true, x: x + s.w / 2, y, w: s.w * k, h: s.h * k, tex: s.tex });
+        if (i)
+          for (const turn of [Math.PI / 4, -Math.PI / 4])
+            this.stage.draw({
+              flat: true,
+              x: x - gap / 2,
+              y,
+              w: high * 0.24 * k,
+              h: 3,
+              rz: turn,
+              color: this.colors.text,
+              alpha: 0.7,
+            });
+      }
+      x += s.w + gap;
+    });
+  }
+
+  /** Words over a picture need a ground of their own. */
+  private card(part: Part, local: number) {
+    const { text, note, number } = part.scene;
+    const whole = [note, number, text].filter(Boolean).join(' ');
+    if (!whole) return;
+    const wide = this.look.shape === 'wide';
+    const fitted = this.words.fit(
+      whole,
+      { w: wide ? 1180 : 860, h: wide ? 210 : 330 },
+      { most: 52, least: 32, weight: 650 },
+    );
+    const [from, to] = [part.words[0] - 0.1, part.words[1]];
+    const k = span(local, from, from + 0.55) * (1 - span(local, to, to + 0.3, into));
+    if (k <= 0.001) return;
+    const h = fitted.height + 56;
+    const l = this.ready.get(part.scene.step!);
+    const cam = this.cam(part, 1.05);
+    const target = l?.spot ? this.H / 2 + cam.oy + (l.spot.y - cam.y) * cam.zoom : 0;
+    const top = target > this.H * 0.6;
+    const y = top ? 64 + h / 2 - (1 - k) * (h + 90) : this.H - 64 - h / 2 + (1 - k) * (h + 90);
+    const box = { flat: true, x: this.W / 2, y, w: fitted.width + 96, h, radius: 26 };
+    this.shadow(box, 50, 0.4 * k);
+    this.stage.draw({ ...box, color: this.colors.ground });
+    this.words.say(
+      fitted,
+      local,
+      {
+        x: this.words.rtl ? this.W / 2 + fitted.width / 2 : this.W / 2 - fitted.width / 2,
+        y: y - fitted.height / 2,
+        from: from + 0.12,
+        to: 1e6,
+        gap: 0.04,
+      },
+      { text: css(this.colors.text), accent: css(this.colors.accent) },
+    );
+  }
+
+  private aiNote(part: Part) {
+    const id = part.scene.voice?.assetId;
+    if (!id || !this.material.ai(id) || !this.material.aiNote) return;
+    const label = this.words.fit(
+      this.material.aiNote,
+      { w: 600, h: 40 },
+      { most: 22, least: 22, weight: 500 },
+    );
+    const [x, y] = [28, this.H - 28 - 42];
+    this.stage.draw({
+      flat: true,
+      x: x + label.width / 2 + 16,
+      y: y + 21,
+      w: label.width + 32,
+      h: 42,
+      radius: 10,
+      color: this.colors.ground,
+      alpha: 0.85,
+    });
+    const color = css(this.colors.text, 0.85);
+    this.words.say(
+      label,
+      1e5,
+      {
+        x: this.words.rtl ? x + 16 + label.width : x + 16,
+        y: y + 21 - label.height / 2,
+        from: 0,
+        to: 1e6,
+      },
+      { text: color, accent: color },
+    );
+  }
+
+  // -------------------------------------------------------------------------
+
+  private end(part: Part, local: number) {
+    const { stage, W, H } = this;
+    if (part.wall.length) {
+      const wide = this.look.shape === 'wide';
+      const [cw, ch] = [1400, 940];
+      const fall = span(local, part.logo - 0.6, part.logo + 0.2, both);
+      const zoom = (wide ? W * 1.0 : W * 1.5) / (cw * 2);
+      const k = span(local, 0, part.logo, both);
+      stage.cam = {
+        ...REST,
+        x: cw / 2,
+        y: ch / 2,
+        zoom:
+          mix(zoom * 1.3, zoom * 0.98, k) * (1 - 0.02 * span(local, part.logo, part.length, even)),
+        yaw: mix(-0.1, -0.34, k),
+        pitch: mix(0.12, 0.5, k),
+        roll: mix(0.02, 0.13, k),
+      };
+      part.wall.forEach((step, i) => {
+        const tex = this.small.get(step);
+        if (!tex) return;
+        const high = (tex.h / tex.w) * 1280;
+        const l = { w: 1280, h: high, phone: false } as Loaded;
+        const x = (i % 2) * cw;
+        const y = Math.floor(i / 2) * ch + (1 - span(local, i * 0.09, i * 0.09 + 0.9)) * 1900;
+        this.window(l, tex, { x, y });
+      });
+      stage.draw({
+        flat: true,
+        x: W / 2,
+        y: H / 2,
+        w: W,
+        h: H,
+        color: this.colors.ground,
+        alpha: 0.94 * fall,
+      });
+    }
+  }
+
+  private scene(part: Part, local: number, cam?: Camera) {
+    if (part.scene.kind === 'end') this.end(part, local);
+    else if (part.scene.step) this.screen(part, local, cam ?? this.cam(part, local));
+  }
+
+  /** Draws the moment `t`. Everything it needs must be loaded. */
+  draw(t: number) {
+    const { stage, W, H, plan } = this;
+    const part = partAt(plan, t);
+    const local = t - part.from;
+    const before = plan.parts[part.index - 1];
+    // The ground moves too, and in a loop it ends where it began.
+    const round = ((2 * Math.PI) / plan.seconds) * Math.max(1, Math.round(plan.seconds / 21));
+    stage.draw({
+      flat: true,
+      x: W / 2 + Math.sin(t * round) * W * 0.026,
+      y: H / 2 + Math.cos(t * round) * H * 0.026,
+      w: W * 1.08,
+      h: H * 1.08,
+      tex: this.ground,
+    });
+    const turning = local < TURN && !!before;
+    const wide = this.look.shape === 'wide';
+
+    if (turning && part.turn === 'grow') this.grow(before, part, local);
+    else {
+      if (turning && part.turn === 'slide') {
+        const k = span(local, 0, 0.5, into);
+        if (k < 1) {
+          const cam = this.cam(before, before.length);
+          const off =
+            wide && before.scene.kind === 'screen'
+              ? { ox: cam.ox + before.side * W * 1.2 * k }
+              : { oy: cam.oy + H * 1.25 * k };
+          // What stood in the middle leaves downwards.
+          this.scene(before, before.length + local, {
+            ...cam,
+            ...off,
+            yaw: cam.yaw + before.side * 0.3 * k,
+          });
+        }
+      }
+      // Old words go under what comes.
+      if (turning && part.turn === 'slide') this.say(before, before.length + local);
+      let cam = part.scene.step ? this.cam(part, local) : undefined;
+      if (cam && (part.turn === 'slide' || part.turn === 'start') && local < TURN + 0.2) {
+        const k = 1 - span(local, before ? 0.12 : 0, TURN + 0.15);
+        cam =
+          wide && part.scene.kind === 'screen'
+            ? { ...cam, ox: cam.ox + part.side * W * 0.95 * k, yaw: cam.yaw + part.side * 0.5 * k }
+            : { ...cam, oy: cam.oy + H * 0.95 * k, pitch: cam.pitch + 0.25 * k };
+      }
+      this.scene(part, local, cam);
+      if (turning && part.turn === 'stay') this.fadeOld(before, part, local);
+    }
+    if (turning && part.turn !== 'slide') this.say(before, before.length + local);
+    this.say(part, local);
+    this.aiNote(part);
+  }
+
+  /** The same window with another picture in it: the old one fades over the new. */
+  private fadeOld(before: Part, part: Part, local: number) {
+    const k = 1 - span(local, 0, 0.22, even);
+    const [a, b] = [this.ready.get(before.scene.step!), this.ready.get(part.scene.step!)];
+    if (k <= 0 || !a || !b || before.scene.step === part.scene.step) return;
+    this.stage.draw({ x: 0, y: 0, w: a.w, h: a.h, tex: a.full, radius: ROUND, alpha: k });
+    if (part.card) this.cursor(part, b, local);
+  }
+
+  /** What was clicked grows until it is the next screen. */
+  private grow(before: Part, part: Part, local: number) {
+    const [a, b] = [this.ready.get(before.scene.step!), this.ready.get(part.scene.step!)];
+    if (!a || !b || !a.spot) {
+      this.scene(part, local);
+      return;
+    }
+    const { stage } = this;
+    const k = span(local, 0, 0.62, both);
+    const pale = a.spotColor && Math.min(...a.spotColor) > 0.86;
+    const color = !a.spotColor || pale ? rgbOf(this.material.color) : a.spotColor;
+    stage.cam = between(
+      this.endCam(before),
+      this.beside(part, b, 0),
+      span(local, 0, TURN + 0.05, both),
+    );
+    if (k < 1) {
+      this.window(a, a.full);
+      stage.draw({
+        x: mix(a.spot.x, 0, k),
+        y: mix(a.spot.y, 0, k),
+        w: mix(a.spot.w, a.w, k),
+        h: mix(a.spot.h, a.h, k),
+        radius: mix(Math.min(12, a.spot.h / 3), ROUND, k),
+        color,
+        alpha: span(local, 0, 0.08, even),
+      });
+      return;
+    }
+    this.scene(part, local, stage.cam);
+    stage.draw({
+      x: 0,
+      y: 0,
+      w: b.w,
+      h: b.h,
+      radius: ROUND,
+      color,
+      alpha: 1 - span(local, 0.62, TURN),
+    });
+  }
+}

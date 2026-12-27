@@ -128,7 +128,7 @@ test('viewers read each sentence as it is said, and that AI says it', async () =
   await page.getByRole('button', { name: 'Share' }).click();
   const share = page.getByRole('dialog', { name: 'Share' });
   await openTab(page, 'Download');
-  await share.getByLabel('Format').selectOption({ label: 'Video (MP4)' });
+  await share.getByLabel('Format').selectOption({ label: 'Plain video (MP4)' });
   const waiting = page.waitForEvent('download', { timeout: 80_000 });
   await share.getByRole('tabpanel').getByRole('button', { name: 'Download', exact: true }).click();
   const file = await waiting;

@@ -59,24 +59,31 @@ void main(){
   o=vec4(c.rgb*(1.-dim),c.a)*alpha*m;
 }`;
 
+/** This browser or computer can't draw it. */
+export class NoStage extends Error {}
+
 export class Stage {
   readonly canvas: HTMLCanvasElement;
   private readonly gl: WebGL2RenderingContext;
   private readonly at: (name: string) => WebGLUniformLocation | null;
   cam: Camera = { x: 0, y: 0, zoom: 1, yaw: 0, pitch: 0, roll: 0, ox: 0, oy: 0 };
 
+  /** `pixels`: how many real pixels one of ours has. */
   constructor(
     readonly width: number,
     readonly height: number,
+    pixels = 1,
+    canvas = document.createElement('canvas'),
   ) {
-    this.canvas = document.createElement('canvas');
-    this.canvas.width = width;
-    this.canvas.height = height;
+    this.canvas = canvas;
+    this.canvas.width = Math.round((width * pixels) / 2) * 2;
+    this.canvas.height = Math.round((height * pixels) / 2) * 2;
     const gl = this.canvas.getContext('webgl2', {
       preserveDrawingBuffer: true,
       alpha: false,
       antialias: false,
-    })!;
+    });
+    if (!gl) throw new NoStage();
     this.gl = gl;
     const program = gl.createProgram();
     for (const [kind, text] of [
@@ -110,7 +117,7 @@ export class Stage {
   }
 
   /** `into` replaces an earlier one, for drawings that change with every still. */
-  texture(source: HTMLCanvasElement, into?: Tex): Tex {
+  texture(source: HTMLCanvasElement | OffscreenCanvas | ImageBitmap, into?: Tex): Tex {
     const { gl } = this;
     const tex = into ?? { gl: gl.createTexture(), w: 0, h: 0 };
     tex.w = source.width;
@@ -124,6 +131,19 @@ export class Stage {
     const sharp = gl.getExtension('EXT_texture_filter_anisotropic');
     if (sharp) gl.texParameterf(gl.TEXTURE_2D, sharp.TEXTURE_MAX_ANISOTROPY_EXT, 8);
     return tex;
+  }
+
+  free(tex: Tex) {
+    this.gl.deleteTexture(tex.gl);
+  }
+
+  /** Whether the graphics card gave up on us, for example after the computer slept. */
+  get lost(): boolean {
+    return this.gl.isContextLost();
+  }
+
+  close() {
+    this.gl.getExtension('WEBGL_lose_context')?.loseContext();
   }
 
   draw(q: Quad) {

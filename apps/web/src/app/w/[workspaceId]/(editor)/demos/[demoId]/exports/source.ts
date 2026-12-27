@@ -18,6 +18,7 @@ import { FilmError, walk } from '../film';
 type Files = Record<string, { type: string; data: string }>;
 type FileData = {
   demo: { language: string };
+  theme?: { logo?: { type: string; data: string } | null };
   images: Files;
   audio: Files;
   videos: Files;
@@ -34,8 +35,10 @@ export type Clip = {
   close: () => void;
 };
 
-const address = (file: { type: string; data: string }) => `data:${file.type};base64,${file.data}`;
-const bytes = (file: { data: string }) => Uint8Array.from(atob(file.data), (c) => c.charCodeAt(0));
+export const address = (file: { type: string; data: string }) =>
+  `data:${file.type};base64,${file.data}`;
+export const bytes = (file: { data: string }) =>
+  Uint8Array.from(atob(file.data), (c) => c.charCodeAt(0));
 
 export async function loadDemo(demoId: string, signal: AbortSignal) {
   let response: Response;
@@ -57,12 +60,19 @@ export async function loadDemo(demoId: string, signal: AbortSignal) {
 
 export type Demo = Awaited<ReturnType<typeof loadDemo>>;
 
-/** The demo in one language, with the fallbacks of its variables in the texts. */
-export function inLanguage(demo: Demo, code: string | null): Demo {
-  const data = localise(
+/** The demo in one language, as it was written: {{names}} are still in the texts. */
+export const translated = (demo: Demo, code: string | null): Demo => ({
+  ...demo,
+  language: code || demo.language,
+  data: localise(
     demo.data,
     demo.data.languages?.find((l) => l.code === code),
-  );
+  ),
+});
+
+/** The demo in one language, with the fallbacks of its variables in the texts. */
+export function inLanguage(demo: Demo, code: string | null): Demo {
+  const { data } = translated(demo, code);
   const text = (s: string) => withVariables(s, data.variables ?? {});
   return {
     ...demo,
@@ -80,7 +90,7 @@ export function inLanguage(demo: Demo, code: string | null): Demo {
   };
 }
 
-const idOf = (src: string) => src.replace(/^ref:/, '');
+export const idOf = (src: string) => src.replace(/^ref:/, '');
 
 export async function pictureOf(demo: Demo, step: PlayerStep): Promise<Picture | null> {
   if (step.page) {
@@ -101,7 +111,7 @@ export async function pictureOf(demo: Demo, step: PlayerStep): Promise<Picture |
 }
 
 /** Any sound this app stores, at the rate a video needs. */
-async function soundOf(data: Uint8Array<ArrayBuffer>): Promise<AudioBuffer> {
+export async function soundOf(data: Uint8Array<ArrayBuffer>): Promise<AudioBuffer> {
   return new OfflineAudioContext(2, 1, SAMPLE_RATE).decodeAudioData(data.buffer);
 }
 export const SAMPLE_RATE = 48_000;
