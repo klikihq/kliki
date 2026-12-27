@@ -3,7 +3,9 @@
 Versions follow [Semantic Versioning](https://semver.org). Until 1.0, a new middle number can bring changes
 you have to act on; they are marked **Action needed**.
 
-## 0.5.0 (2026-12-27)
+## 0.5.1 (2026-12-27)
+
+This is the first published version with the spotlight. 0.5.0 was tagged, but not published.
 
 ### Added
 
@@ -18,6 +20,10 @@ you have to act on; they are marked **Action needed**.
 
 - "Record with AI" no longer records the same screen twice in a row with nothing new to see.
 - Downloaded demo files have format version 7. Earlier versions of Kliki can't import them.
+
+### Fixed
+
+- Changing words in a screenshot could take many seconds when the browser wasn't drawing the page.
 
 ## 0.4.0 (2026-12-25)
 
