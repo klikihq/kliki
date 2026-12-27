@@ -90,6 +90,19 @@ const pictures = remember(3, async (image): Promise<Picture> => {
 });
 export const pictureOf = pictures.get;
 
+/**
+ * `canvas.toBlob` waits until the browser has a quiet moment between two frames. A tab that isn't
+ * being drawn has none, so reading or saving a picture could take many seconds there. This doesn't
+ * wait.
+ */
+function savedAs(canvas: HTMLCanvasElement, type: string, quality?: number): Blob {
+  const [head, data] = canvas.toDataURL(type, quality).split(',');
+  // What a browser answers when the picture is too large for it.
+  if (!data) throw new Error('no picture');
+  const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+  return new Blob([bytes], { type: head!.slice(5, head!.indexOf(';')) });
+}
+
 // ---------------------------------------------------------------------------
 // Reading
 // ---------------------------------------------------------------------------
@@ -169,7 +182,11 @@ const texts = remember(60, async (image): Promise<FoundText[]> => {
         const reader = all[i]!;
         // Texts all over the place, not a page of a book.
         await reader.setParameters({ tessedit_pageseg_mode: '11' as never });
-        const { data } = await reader.recognize(picture, {}, { blocks: true });
+        const { data } = await reader.recognize(
+          savedAs(picture, 'image/png'),
+          {},
+          { blocks: true },
+        );
         const lines = (data.blocks ?? []).flatMap((b) => b.paragraphs.flatMap((p) => p.lines));
         return lines.flatMap((line) => {
           const words = line.words.map(({ text, confidence, bbox }) => ({
@@ -208,7 +225,7 @@ export async function readPlace(picture: Picture, area: PixelBox): Promise<Found
       if (i % 4 !== 3) pixels.data[i] = 255 - pixels.data[i]!;
   const text = await withReaders(async ([reader]) => {
     await reader!.setParameters({ tessedit_pageseg_mode: '7' as never });
-    const { data } = await reader!.recognize(canvasOf(pixels));
+    const { data } = await reader!.recognize(savedAs(canvasOf(pixels), 'image/png'));
     return data.confidence >= 50 ? data.text.replace(/\s+/g, ' ').trim() : '';
   }).catch(() => '');
   return { text, box: look.ink };
@@ -320,17 +337,9 @@ export async function changedPicture(picture: Picture, target: Target, style: Te
   const context = canvas.getContext('2d')!;
   context.drawImage(picture.canvas, 0, 0);
   const box = drawText(context, picture, target, style);
-  const save = (type: string, quality?: number) =>
-    new Promise<Blob>((resolve, reject) =>
-      canvas.toBlob(
-        (blob) => (blob ? resolve(blob) : reject(new Error('no picture'))),
-        type,
-        quality,
-      ),
-    );
-  let blob = await save('image/png');
+  let blob = savedAs(canvas, 'image/png');
   // Photos get very large that way.
-  if (blob.size > 12 * 1024 * 1024) blob = await save('image/jpeg', 0.95);
+  if (blob.size > 12 * 1024 * 1024) blob = savedAs(canvas, 'image/jpeg', 0.95);
   return { blob, box };
 }
 

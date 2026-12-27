@@ -40,6 +40,10 @@ test('words in a picture are changed, also in other steps, without asking anyone
   const context = await browser.newContext(
     asVisitor({ storageState: adminState, viewport: { width: 1400, height: 900 } }),
   );
+  // In a tab that isn't being drawn, this answers after many seconds. Nothing here may depend on it.
+  await context.addInitScript(() => {
+    HTMLCanvasElement.prototype.toBlob = () => {};
+  });
   const page = await context.newPage();
   await page.goto(`/w/${workspaceId}`);
   const elsewhere: string[] = [];
