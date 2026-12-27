@@ -1,29 +1,16 @@
 /** Finds out where things are on a saved page, so it can be taken apart. */
-import { pageSvg } from '@kliki/page/picture';
-import type { PageElement, PageNode, SavedPage } from '@kliki/page';
+import { changed, openPicture, pageSvg, settledPage } from '@kliki/page/picture';
+import type { PageElement, SavedPage } from '@kliki/page';
 import type { Box } from './timing';
 
 type File = (id: string) => string;
-
-/** Copies a page, changing the attributes of its elements. */
-function marked(page: SavedPage, attrs: (node: PageElement) => Record<string, string>): SavedPage {
-  const change = (node: PageNode): PageNode =>
-    typeof node === 'string'
-      ? node
-      : {
-          ...node,
-          attrs: { ...node.attrs, ...attrs(node) },
-          ...(node.children ? { children: node.children.map(change) } : {}),
-        };
-  return { ...page, root: change(page.root) as PageElement };
-}
 
 const address = (svg: string) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 
 /** The page as a picture, without some of its elements. */
 export async function pageWithout(page: SavedPage, file: File, hidden: Set<number>) {
   const image = new Image();
-  const cut = marked(page, (n) =>
+  const cut = changed(await settledPage(page, file), (n) =>
     hidden.has(n.k) ? ({ 'data-cut': '' } as Record<string, string>) : {},
   );
   const style: PageElement = {
@@ -56,43 +43,10 @@ export type Parts = {
 const MOST_BLOCKS = 16;
 const NUMBER = /^[^\d\n]{0,4}\d[\d.,\u00a0\u202f ]*[^\d\n]{0,4}$/;
 
-/** Opens the page unseen and lets nothing in it run. */
-async function open(page: SavedPage, file: File) {
-  const frame = document.createElement('iframe');
-  frame.sandbox.add('allow-same-origin');
-  frame.setAttribute('aria-hidden', 'true');
-  frame.tabIndex = -1;
-  frame.style.cssText = `position:fixed;left:-99999px;top:0;width:${page.width}px;height:${page.height}px;border:0;visibility:hidden`;
-  const svg = pageSvg(
-    marked(page, (n) => ({ 'data-k': String(n.k) })),
-    file,
-  );
-  const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
-  const close = () => {
-    frame.remove();
-    URL.revokeObjectURL(url);
-  };
-  try {
-    await new Promise<void>((resolve, reject) => {
-      frame.onload = () => resolve();
-      frame.onerror = () => reject(new Error('page'));
-      frame.src = url;
-      document.body.append(frame);
-    });
-    const doc = frame.contentDocument;
-    if (!doc) throw new Error('page');
-    await Promise.race([doc.fonts.ready, new Promise((r) => setTimeout(r, 1500))]);
-    return { doc, close };
-  } catch (error) {
-    close();
-    throw error;
-  }
-}
-
 /** Must be closed again. */
 export async function partsOf(page: SavedPage, file: File): Promise<Parts> {
   const [W, H] = [page.width, page.height];
-  const { doc, close } = await open(page, file);
+  const { doc, close } = await openPicture(await settledPage(page, file), file);
   const view = doc.defaultView!;
   const boxOf = (el: Element): Box => {
     const r = el.getBoundingClientRect();

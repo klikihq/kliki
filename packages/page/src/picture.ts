@@ -70,6 +70,11 @@ export function pageSvg(page: SavedPage, file: (id: string) => string, inside = 
     }
   }
 
+  // How far the page is scrolled was also noted at the element that does it.
+  const [left, top] = page.scroll;
+  const scrolls = (node: PageElement) =>
+    !inside && (node === page.root || (page.quirks && node.tag === 'body'));
+
   function make(node: PageElement, scope?: string, slotted: PageNode[] = []): Element {
     const drawn = node.tag === 'canvas' || node.tag === 'video' || !!node.frame;
     const el = doc.createElementNS(node.svg ? SVG : XHTML, drawn ? 'img' : node.tag);
@@ -99,7 +104,7 @@ export function pageSvg(page: SavedPage, file: (id: string) => string, inside = 
         'style',
         `${css};display:block;position:fixed;inset:0;margin:auto;z-index:2147483647`,
       );
-    if (node.scroll?.some(Boolean)) {
+    if (node.scroll?.some(Boolean) && !scrolls(node)) {
       const [left, top] = node.scroll;
       for (const child of el.children)
         set(child, 'style', `${child.getAttribute('style') ?? ''};translate:${-left}px ${-top}px`);
@@ -107,7 +112,6 @@ export function pageSvg(page: SavedPage, file: (id: string) => string, inside = 
     return el;
   }
 
-  const [left, top] = page.scroll;
   const root = doc.documentElement;
   for (const [name, value] of Object.entries(page.root.attrs ?? {}))
     set(root, name, addressInAttribute(name, value, file));
@@ -125,6 +129,8 @@ export function pageSvg(page: SavedPage, file: (id: string) => string, inside = 
   const base = style('');
   // Before the page's own rules, which win over it.
   base.textContent = `body{min-height:${inside ? '100vh' : `${page.height}px`}}${SETTLED}`;
+  // The window scrolled, whatever these say. Here they would cut off what is further down.
+  if (!inside && (left || top)) base.textContent += 'html,body{overflow:visible!important}';
   const html = make(page.root);
   set(
     html,
@@ -137,6 +143,163 @@ export function pageSvg(page: SavedPage, file: (id: string) => string, inside = 
   return new XMLSerializer().serializeToString(doc);
 }
 
+/** Opens the picture of a page unseen, to measure in it. Nothing in it runs. */
+export async function openPicture(page: SavedPage, file: (id: string) => string) {
+  const frame = document.createElement('iframe');
+  frame.sandbox.add('allow-same-origin');
+  frame.setAttribute('aria-hidden', 'true');
+  frame.tabIndex = -1;
+  frame.style.cssText = `position:fixed;left:-99999px;top:0;width:${page.width}px;height:${page.height}px;border:0;visibility:hidden`;
+  const svg = pageSvg(
+    changed(page, (n) => ({ 'data-k': String(n.k) })),
+    file,
+  );
+  const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+  const close = () => {
+    frame.remove();
+    URL.revokeObjectURL(url);
+  };
+  try {
+    await new Promise<void>((resolve, reject) => {
+      frame.onload = () => resolve();
+      frame.onerror = () => reject(new Error('page'));
+      frame.src = url;
+      document.body.append(frame);
+    });
+    const doc = frame.contentDocument;
+    if (!doc) throw new Error('page');
+    await Promise.race([doc.fonts.ready, new Promise((r) => setTimeout(r, 1500))]);
+    return { doc, close };
+  } catch (error) {
+    close();
+    throw error;
+  }
+}
+
+/** Copies a page, changing the attributes of its elements. Pages inside it stay as they are. */
+export function changed(
+  page: SavedPage,
+  attrs: (node: PageElement) => Record<string, string>,
+): SavedPage {
+  const change = (node: PageNode): PageNode =>
+    typeof node === 'string'
+      ? node
+      : {
+          ...node,
+          attrs: { ...node.attrs, ...attrs(node) },
+          ...(node.children ? { children: node.children.map(change) } : {}),
+          ...(node.shadow ? { shadow: node.shadow.map(change) } : {}),
+        };
+  return { ...page, root: change(page.root) as PageElement };
+}
+
+const KEEPS_ITS_PLACE = /\b(sticky|fixed)\b/;
+/** Whether something was scrolled, and something may stay where it is while that happens. */
+function mayKeepPlace(page: SavedPage): boolean {
+  let scrolled = page.scroll.some(Boolean);
+  let keeps = false;
+  const look = (node: PageNode) => {
+    if (typeof node === 'string') return;
+    scrolled ||= !!node.scroll?.some(Boolean);
+    keeps ||=
+      KEEPS_ITS_PLACE.test(node.attrs?.style ?? '') ||
+      (node.tag === 'style' && KEEPS_ITS_PLACE.test(String(node.children?.[0] ?? '')));
+    node.children?.forEach(look);
+    node.shadow?.forEach(look);
+  };
+  look(page.root);
+  return scrolled && keeps;
+}
+
+const settled = new WeakMap<SavedPage, Promise<SavedPage>>();
+/**
+ * In a picture nothing scrolls: what was scrolled is moved instead. Headers that stay in place
+ * would move with it. So the page is scrolled once for real, unseen, to see where they end up.
+ */
+export function settledPage(page: SavedPage, file: (id: string) => string): Promise<SavedPage> {
+  let made = settled.get(page);
+  if (!made) {
+    made = mayKeepPlace(page) ? putInPlace(page, file).catch(() => page) : Promise.resolve(page);
+    settled.set(page, made);
+  }
+  return made;
+}
+
+async function putInPlace(page: SavedPage, file: (id: string) => string): Promise<SavedPage> {
+  const { doc, close } = await openPicture(page, file);
+  try {
+    const view = doc.defaultView!;
+    const all = [...doc.querySelectorAll<HTMLElement>('body [data-k]')];
+    const still = all.filter((el) =>
+      ['sticky', 'fixed'].includes(view.getComputedStyle(el).position),
+    );
+    if (!still.length) return page;
+    const corner = (el: Element) => {
+      const { left, top } = el.getBoundingClientRect();
+      return [left, top] as const;
+    };
+    const inPicture = new Map(still.map((el) => [el, corner(el)]));
+    const looks = new Map(
+      still.map((el) => {
+        const { transform, zIndex } = view.getComputedStyle(el);
+        return [el, { transform, zIndex }];
+      }),
+    );
+
+    // Now as it was in the browser.
+    const byNumber = new Map(all.map((el) => [Number(el.dataset.k), el]));
+    const scrolled: [HTMLElement, [number, number]][] = [];
+    const look = (node: PageNode) => {
+      if (typeof node === 'string') return;
+      const el = byNumber.get(node.k);
+      if (el && node.scroll?.some(Boolean) && !(page.quirks && node.tag === 'body')) {
+        for (const child of el.children) (child as HTMLElement).style.translate = '';
+        scrolled.push([el, node.scroll]);
+      }
+      node.children?.forEach(look);
+      node.shadow?.forEach(look);
+    };
+    look(page.root);
+    const html = doc.querySelector<HTMLElement>('foreignObject > *')!;
+    const screen = doc.createElementNS(XHTML, 'div') as HTMLElement;
+    screen.style.cssText = `width:${page.width}px;height:${page.height}px;overflow:auto;scrollbar-width:none`;
+    html.replaceWith(screen);
+    screen.append(html);
+    html.style.left = html.style.top = '0';
+    html.style.minHeight = `${page.height}px`;
+    for (const [el, [left, top]] of scrolled)
+      el.scrollTo({ left, top, behavior: 'instant' as ScrollBehavior });
+    screen.scrollTo(...page.scroll);
+
+    const moved = new Map<number, string>();
+    const by = new Map<Element, readonly [number, number]>();
+    for (const el of still) {
+      const [x, y] = corner(el);
+      const [px, py] = inPicture.get(el)!;
+      by.set(el, [x - px, y - py]);
+      // What it is in may have been moved already, and takes it along.
+      const around = still.findLast((other) => other !== el && other.contains(el));
+      const [ax, ay] = (around && by.get(around)) ?? [0, 0];
+      const [dx, dy] = [Math.round(x - px - ax), Math.round(y - py - ay)];
+      if (!dx && !dy) continue;
+      const { transform: own, zIndex } = looks.get(el)!;
+      moved.set(
+        Number(el.dataset.k),
+        `transform:translate(${dx}px,${dy}px)${own === 'none' ? '' : ` ${own}`}!important${
+          // What is moved for scrolling would cover it.
+          zIndex === 'auto' || zIndex === '0' ? ';z-index:1!important' : ''
+        }`,
+      );
+    }
+    return changed(page, (node): Record<string, string> => {
+      const css = moved.get(node.k);
+      return css ? { style: `${node.attrs?.style ?? ''};${css}` } : {};
+    });
+  } finally {
+    close();
+  }
+}
+
 /** The page as an image that can be drawn on a canvas and read again. */
 export async function pagePicture(
   page: SavedPage,
@@ -146,7 +309,7 @@ export async function pagePicture(
   image.width = page.width;
   image.height = page.height;
   // A data address: with any other, browsers don't let the canvas be read.
-  image.src = svgAddress(pageSvg(page, file));
+  image.src = svgAddress(pageSvg(await settledPage(page, file), file));
   await image.decode();
   return image;
 }

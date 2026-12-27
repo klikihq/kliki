@@ -3,6 +3,14 @@
 Versions follow [Semantic Versioning](https://semver.org). Until 1.0, a new middle number can bring changes
 you have to act on; they are marked **Action needed**.
 
+## Unreleased
+
+### Fixed
+
+- **Saved web pages that were scrolled were empty in videos, GIFs and documents,** both in the video studio and in the
+  plain downloads. Demos you already recorded are right after the update; there is nothing to record again.
+- Headers and other parts that stay in place while a page scrolls are where they belong in videos, GIFs and documents.
+
 ## 0.6.0 (2026-12-27)
 
 ### Added
