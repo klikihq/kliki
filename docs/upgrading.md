@@ -15,7 +15,7 @@
 
    ```sh
    git fetch --tags
-   git checkout v0.6.1        # the version you want
+   git checkout v0.6.2        # the version you want
    docker compose up -d --build
    ```
 
