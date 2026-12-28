@@ -169,7 +169,7 @@ export class Film {
   private readonly images = new Map<string, Tex | null>();
   private readonly feel: Feeling;
   private said: Subtitle[];
-  private camera: { moving: Moving; tex?: Tex; at: number } | null | undefined;
+  private camera: { moving: Moving; tex?: Tex; at: number; here?: boolean } | null | undefined;
   private readonly cams = new Map<number, Camera>();
   private readonly blocks = new Map<number, Block>();
   private ground!: Tex;
@@ -620,11 +620,12 @@ export class Film {
     }
     const source = await camera.moving.at(t);
     camera.at = t;
+    camera.here = !!source;
     if (source) camera.tex = this.stage.texture(source as HTMLCanvasElement, camera.tex);
   }
   private corner() {
     const tex = this.camera?.tex;
-    if (!tex) return;
+    if (!tex || !this.camera?.here) return;
     const { W, H, colors, stage } = this;
     const size = this.look.shape === 'wide' ? 250 : 270;
     const [x, y] = [this.words.rtl ? size / 2 + 48 : W - size / 2 - 48, H - size / 2 - 48];
@@ -1010,7 +1011,7 @@ export class Film {
   /** What a click opened grows out of the place that was clicked. */
   private opening(part: Part, l: Loaded, local: number): boolean {
     const before = this.plan.parts[part.index - 1];
-    if (part.turn !== 'stay' || local >= 0.55 || before?.click == null || before.typing)
+    if (part.turn !== 'stay' || local >= 0.55 || !before || before.click === null || before.typing)
       return false;
     const old = this.ready.get(before.scene.step!);
     const spot = old && this.spot(before, old);

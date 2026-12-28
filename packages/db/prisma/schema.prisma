@@ -152,6 +152,8 @@ model Workspace {
   speech    SpeechSettings?
   speechUse SpeechUse[]
   questions AssistantQuestion[]
+  videoTemplates VideoTemplate[]
+  videoLinks VideoLink[]
 }
 
 model Member {
@@ -263,13 +265,14 @@ model Demo {
   updateRuns RecordingRun[] @relation("UpdatedByRun")
   comments   Comment[]
   videos     DemoVideo[]
+  videoLinks VideoLink[]
 
   @@index([workspaceId, updatedAt])
   @@index([deletedAt])
 }
 
 /// The storyboard of a demo's product video, one for each language ("" = the demo's own).
-/// The videos themselves are made in the browser and never stored.
+/// The videos themselves are made in the browser. Only those somebody shares are stored: see VideoLink.
 model DemoVideo {
   id        String   @id @default(uuid())
   demoId    String
@@ -285,6 +288,55 @@ model DemoVideo {
   updatedAt DateTime @updatedAt @db.Timestamptz(3)
 
   @@unique([demoId, language])
+}
+
+/// A style, the order of the scenes and the music, to use for other videos of the workspace.
+model VideoTemplate {
+  id          String    @id @default(uuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  name        String
+  /// A storyboard without the screens and words of a demo. See packages/studio/src/template.ts.
+  board       Json
+  /// Its logos and photos, for file clean-up.
+  assetIds    String[]  @default([])
+  createdById String?
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+
+  @@index([workspaceId, createdAt])
+}
+
+/// A finished video on a page of its own, for people without an account.
+model VideoLink {
+  id          String    @id @default(uuid())
+  /// Random part of the address.
+  code        String    @unique
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  demoId      String
+  demo        Demo      @relation(fields: [demoId], references: [id], onDelete: Cascade)
+  title       String
+  /// The film, and a picture of it. Files nothing refers to are deleted by the clean-up.
+  filmId      String
+  posterId    String
+  seconds     Float
+  width       Int
+  height      Int
+  /// What is said, as WebVTT.
+  subtitles   String    @default("")
+  /// AI-made voices speak in it, which viewers are told.
+  aiVoice     Boolean   @default(false)
+  /// The recordings in it. If a person takes their voice back, the film goes too.
+  soundIds    String[]  @default([])
+  /// How often the page was opened, and the film started and seen to its end.
+  opened      Int       @default(0)
+  played      Int       @default(0)
+  finished    Int       @default(0)
+  createdById String?
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+
+  @@index([demoId, createdAt])
+  @@index([workspaceId])
 }
 
 /// Folders hold demos, not other folders.

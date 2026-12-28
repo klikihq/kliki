@@ -2303,21 +2303,23 @@
       "title": "New storyboard",
       "walkthrough": "Whole demo",
       "walkthroughHint": "Every step, in order. Made without AI.",
-      "launch": "Short video with AI",
+      "launch": "Video with AI",
       "launchHint": "AI picks the best moments and writes the words."
     },
     "launch": {
-      "title": "Short video with AI",
+      "title": "Video with AI",
       "intro": "The texts of the demo and pictures of up to 8 steps are sent to {recipient}. You can change everything before you make the video.",
       "seconds": "About how long?",
       "secondsN": "{n} seconds",
-      "instruction": "What should it say? (optional)",
-      "instructionHint": "For example who it is for, or what matters most.",
+      "instruction": "What should the video be like? (optional)",
+      "instructionHint": "For example “For busy sales teams, playful, start with the dashboard”.",
       "go": "Write the storyboard",
       "working": "Writing the storyboard. This can take a minute.",
       "replaces": "It takes the place of the storyboard you have now. Undo brings that back.",
       "done": "Here is a first version. Change what you like.",
-      "setUp": "Set up AI"
+      "setUp": "Set up AI",
+      "openings": "Choose an opening:",
+      "missing": "Not found on any screen: {names}. Record a screen that shows it, or ask for something else."
     },
     "scenes": {
       "list": "Scenes",
@@ -2326,7 +2328,12 @@
       "kinds": {
         "title": "Title",
         "screen": "Screen",
-        "end": "End"
+        "end": "End",
+        "compare": "Before and after",
+        "devices": "Computer and phone",
+        "features": "Features",
+        "quote": "Customer quote",
+        "logos": "Logos of customers"
       },
       "noText": "No words",
       "text": "Words",
@@ -2360,7 +2367,24 @@
       "up": "Move up",
       "down": "Move down",
       "remove": "Remove",
-      "length": "{n} s"
+      "length": "{n} s",
+      "before": "Before",
+      "after": "After",
+      "names": "Names of the two screens",
+      "nameBefore": "Name of the first screen",
+      "nameAfter": "Name of the second screen",
+      "compareFirst": "First screen",
+      "compareSecond": "Second screen",
+      "devicesFirst": "On the computer",
+      "devicesSecond": "On the phone",
+      "features": "Features",
+      "feature": "Feature {n}",
+      "featureText": "A line about feature {n}",
+      "addFeature": "Add a feature",
+      "removeFeature": "Remove feature {n}",
+      "quote": "What they said",
+      "quoteHint": "Only what a customer really said, and only if they agree to be shown.",
+      "who": "Who said it"
     },
     "look": {
       "shape": "Shape",
@@ -2382,7 +2406,21 @@
         "normal": "Normal",
         "quick": "Quick"
       },
-      "wall": "Show several screens together before the end"
+      "wall": "Show several screens together before the end",
+      "feel": "Style",
+      "feels": {
+        "cinematic": "Cinematic",
+        "minimal": "Minimal",
+        "bold": "Bold",
+        "playful": "Playful"
+      },
+      "feelHint": {
+        "cinematic": "Seen from the side, with soft light.",
+        "minimal": "Flat and calm. The words fade in.",
+        "bold": "Large words, hard cuts and blocks of color.",
+        "playful": "Windows bounce, words pop, shapes float by."
+      },
+      "subtitles": "Show what the voice says as subtitles"
     },
     "sound": {
       "music": "Music",
@@ -2434,12 +2472,20 @@
       "kinds": {
         "video": "Video with sound (MP4)",
         "loop": "Silent loop for a website (MP4)",
-        "picture": "Picture of this moment (JPEG)"
+        "picture": "Picture of this moment (JPEG)",
+        "pack": "Everything for social media (ZIP)",
+        "link": "Page with the video and a link",
+        "languages": "All languages (ZIP)",
+        "subtitles": "Subtitles (SRT)"
       },
       "kindHint": {
         "video": "For websites, mail and social media.",
         "loop": "Only the screens, without sound, title or end. It starts again without a jump.",
-        "picture": "For the preview of a video. It shows the moment where the player stands."
+        "picture": "For the preview of a video. It shows the moment where the player stands.",
+        "pack": "The video wide, upright and square, a picture for each, a text to post, and subtitles.",
+        "link": "Anyone with the link can watch it. The page has a button to the live demo and counts views.",
+        "languages": "One video for each language of the demo. A language without a storyboard of its own shows the whole demo.",
+        "subtitles": "A file with what the voice says, for YouTube, LinkedIn and others. Speak the scenes first."
       },
       "quality": "Quality",
       "qualities": {
@@ -2453,7 +2499,10 @@
       "making": "Making the video: {n}%",
       "makingN": "Video {i} of {total}: {n}%",
       "done": "Done. The file is in your downloads.",
-      "sound": "Putting the sound together…"
+      "sound": "Putting the sound together…",
+      "packName": "social media",
+      "languagesName": "languages",
+      "postName": "post"
     },
     "errors": {
       "changed": "Somebody else has changed this video in the meantime, so your last changes aren't saved.",
@@ -2462,7 +2511,13 @@
       "music": "This music file can't be read. Try an MP3 or WAV file.",
       "musicSize": "This music file is too large. Up to 40 MB is possible.",
       "failed": "The video couldn't be made. Try again, choose a lower quality, or use another browser.",
-      "offline": "No connection. Your changes are saved as soon as it is back."
+      "offline": "No connection. Your changes are saved as soon as it is back.",
+      "sceneGone": "This scene is not there any more.",
+      "noPage": "Only screens recorded as web pages can be filled.",
+      "noSamples": "AI found nothing to fill on this screen. Say what should be there.",
+      "templateName": "Give the template a name.",
+      "templatesFull": "There are 50 templates already. Delete one first.",
+      "linksFull": "This demo has 100 video pages already. Delete one first."
     },
     "pick": {
       "open": "Choose on the screen",
@@ -2505,6 +2560,105 @@
       "noEnd": "There is no end scene, so nobody hears what to do next.",
       "noButton": "The end has no button that says what to do next.",
       "long": "It is longer than 90 seconds. Most people stop watching before."
+    },
+    "pictures": {
+      "logos": "Add logos",
+      "logosHint": "PNG, JPEG or WebP. Up to 8. Only of companies that agree.",
+      "photo": "Photo of the person",
+      "photoHint": "PNG, JPEG or WebP. Leave it out if you have none.",
+      "n": "Picture {n}",
+      "remove": "Remove picture {n}",
+      "working": "Uploading…"
+    },
+    "ask": {
+      "whole": "Tell AI what to change",
+      "wholeHint": "For example “Make it shorter and more playful”. Texts and pictures of the demo go to {recipient}.",
+      "scene": "Tell AI what to change in this scene",
+      "sceneHint": "For example “Bring out Revenue and Leads, not Pipeline”. It goes to {recipient}.",
+      "go": "Change it",
+      "working": "Working on it. This can take a minute.",
+      "changed": "You changed the video in the meantime, so the answer was not used. Ask again."
+    },
+    "samples": {
+      "title": "Fill an empty screen",
+      "intro": "AI invents names, numbers and rows for this screen. Its texts and its picture go to {recipient}. Only this video shows the data; the demo stays as it is.",
+      "open": "Fill with sample data",
+      "change": "Change the sample data",
+      "instruction": "What should be there? (optional)",
+      "instructionHint": "For example “A small bakery with 20 orders a day”.",
+      "go": "Suggest data",
+      "again": "Suggest other data",
+      "use": "Use it in the video",
+      "remove": "Remove the sample data",
+      "working": "Thinking of data. This can take a minute.",
+      "check": "All of this is invented. Look it over before you use it.",
+      "filled": "The screen with sample data",
+      "empty": "The screen as it was recorded"
+    },
+    "templates": {
+      "title": "Templates",
+      "intro": "Keep the style, the order of the scenes and the music for other demos.",
+      "choose": "Template",
+      "none": "Choose a template",
+      "use": "Use it",
+      "remove": "Delete it",
+      "name": "Name for a new template",
+      "save": "Save this video as a template",
+      "saved": "Saved. It is there for every demo of the workspace.",
+      "used": "The template is used. Undo brings back what you had.",
+      "failed": "The templates couldn't be loaded. Reload the page to try again."
+    },
+    "timeline": {
+      "open": "Show the timeline",
+      "close": "Hide the timeline",
+      "scenes": "Scenes on the timeline",
+      "voices": "Voices on the timeline",
+      "length": "Length of scene {n}",
+      "voice": "Start of the voice in scene {n}",
+      "seconds": "{n} seconds",
+      "hint": "Drag the end of a scene to change its length, or a voice to move it. The arrow keys work too. With music, scenes end on the beat."
+    },
+    "corner": {
+      "title": "You in the corner",
+      "intro": "A small round film of somebody talking, during the whole video. It stays in this browser and is not saved: choose it again next time.",
+      "file": "Film",
+      "fileHint": "MP4, MOV or WebM up to 300 MB.",
+      "record": "Record with the camera",
+      "recording": "Recording. Talk as long as the video lasts.",
+      "stop": "Stop recording",
+      "recorded": "Your recording",
+      "chosen": "{name}, {n} seconds",
+      "remove": "Remove it",
+      "reading": "Reading the film…",
+      "tooBig": "This film is too large. Up to 300 MB is possible."
+    },
+    "updated": {
+      "one": "One scene shows a screen that was recorded again since your last video.",
+      "many": "{count} scenes show screens that were recorded again since your last video.",
+      "show": "Show",
+      "make": "Make it again"
+    },
+    "translate": {
+      "intro": "There is no {language} storyboard yet, so this is the whole demo. AI can translate yours. It goes to {recipient}.",
+      "go": "Translate mine",
+      "working": "Translating…"
+    },
+    "links": {
+      "title": "Pages with a video",
+      "go": "Make it and get a link",
+      "uploading": "Uploading the video…",
+      "done": "Done. The page is online.",
+      "counts": "Opened {opened}, played {played}, watched to the end {finished}",
+      "remove": "Delete the page of {title}",
+      "removeHint": "Delete the page. The link stops working.",
+      "failed": "The links couldn't be loaded. Reload the page to try again."
     }
+  },
+  "publicVideo": {
+    "missingTitle": "This video is not here",
+    "missingBody": "The link may be wrong, or the video was taken down.",
+    "tryIt": "Try it yourself",
+    "aiVoice": "The voice was made with AI.",
+    "subtitles": "Subtitles"
   }
 }

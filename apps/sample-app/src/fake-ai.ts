@@ -253,20 +253,89 @@ const outline = {
   chapters: [{ step: 1, heading: 'Getting started' }],
 };
 
+const sameLook = { shape: 'same', ground: 'same', pace: 'same', track: 'same', feel: 'same' };
 /** A storyboard of every step, with one number that is true and one that isn't. */
 function storyboard(text: string) {
   const steps = [...text.matchAll(/^Step (\d+)\. Possible shots: (.*)\.$/gm)];
   const number = /\b\d{1,3},\d{3}\b/.exec(text)?.[0] ?? '';
   return {
-    title: { text: 'Orders without the *paperwork*', voice: 'This is how orders get easy.' },
+    look: sameLook,
+    openings: [
+      { text: 'Orders without the *paperwork*', voice: 'This is how orders get easy.' },
+      { text: 'Still typing orders?', voice: 'You could stop that today.' },
+      { text: 'Every order in one place', voice: 'Nothing gets lost.' },
+    ],
     scenes: steps.slice(0, 4).map(([, n, shots], i) => ({
+      kind: 'screen',
       step: Number(n),
+      other: 0,
       shot: shots!.split(', ').at(-1),
+      parts: [],
       text: i === 1 ? 'Saves 73 hours a week' : `Why screen ${n} matters`,
       number: i === 0 ? number : i === 1 ? '98,765' : '',
+      items: [],
       voice: `Here is screen ${n}.`,
     })),
     end: { text: 'Try it today', voice: 'Try it today.' },
+    missing: [],
+  };
+}
+/** Understands "Remove the second scene" and "Bring out A and B". */
+function storyboardChange(text: string) {
+  type Known = { id: string; step: number; text: string; voice: string };
+  const now = JSON.parse(/\{"look":.*\}/.exec(text)![0]) as { scenes: Known[] };
+  const wish = text.split('What the owner of the demo wants:').at(-1)!;
+  const only = /Change only the scene with the id (\S+)\./.exec(text)?.[1];
+  const names = /Bring out (.*)/.exec(wish)?.[1]?.split(/, | and /) ?? [];
+  const blank = {
+    kind: 'screen',
+    other: 0,
+    note: '',
+    number: '',
+    items: [],
+    button: '',
+    seconds: 0,
+  };
+  return {
+    look: sameLook,
+    scenes: now.scenes
+      .filter((s, i) => (only ? s.id === only : !(/second scene/.test(wish) && i === 1)))
+      .map((s) => ({
+        ...blank,
+        id: s.id,
+        keep: !only,
+        step: s.step,
+        shot: 'cards',
+        parts: names,
+        text: names.map((n) => `${n}.`).join(' '),
+        voice: s.voice,
+      })),
+    missing: [],
+  };
+}
+
+/** Changes a number, and puts a list where the page says that there is nothing. */
+function sampleData(text: string) {
+  const lines = [...text.matchAll(/^(\d+)\. (.*)$/gm)].map((m) => ({
+    i: Number(m[1]),
+    text: m[2]!,
+  }));
+  const empty = lines.find((l) => /nothing|no orders/i.test(l.text));
+  return {
+    texts: lines.flatMap((l) => (/^\d[\d,]*$/.test(l.text) ? [{ i: l.i, text: '2,046' }] : [])),
+    tables: empty
+      ? [
+          {
+            i: empty.i,
+            columns: ['Customer', 'City'],
+            rows: [
+              ['Maya R.', 'Hamburg'],
+              ['Tom B.', 'Lyon'],
+            ],
+            bars: [],
+          },
+        ]
+      : [],
   };
 }
 
@@ -321,9 +390,13 @@ export async function startFakeAi(port = 0, host = '127.0.0.1') {
                             ? supported(text)
                             : name === 'storyboard'
                               ? storyboard(text)
-                              : name === 'voice_script'
-                                ? { poses: /\bPOSES\b/.test(text), asks: /\bASKS\b/.test(text) }
-                                : { ok: true };
+                              : name === 'storyboard_change'
+                                ? storyboardChange(text)
+                                : name === 'sample_data'
+                                  ? sampleData(text)
+                                  : name === 'voice_script'
+                                    ? { poses: /\bPOSES\b/.test(text), asks: /\bASKS\b/.test(text) }
+                                    : { ok: true };
       send(200, {
         id: 'x',
         object: 'chat.completion',

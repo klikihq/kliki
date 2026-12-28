@@ -18,6 +18,11 @@ embed do count.
 Numbers are worked out from the stored visits each time you open the page. A page left open for more
 than a day stops reporting.
 
+## Pages with a video
+
+The page of a [product video](guide.md#make-a-product-video) counts how often it was opened, played and watched to the end.
+Only these three numbers are kept, and nothing about the people.
+
 ## What is stored
 
 For each visit: the time, the demo and version, steps seen, choices, clicks, time on screen, kind of device,

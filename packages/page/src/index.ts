@@ -9,6 +9,7 @@ export {
   type FoundElement,
   type PageText,
 } from './edit';
+export { addSamples, type Sample } from './samples';
 export { sameEdits, sameElement } from './same';
 export { FILE, filesOf } from './files';
 export * from './types';

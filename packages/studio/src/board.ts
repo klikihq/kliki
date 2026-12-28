@@ -150,12 +150,37 @@ export const Look = z.object({
 });
 export type Look = z.infer<typeof Look>;
 
+const Element = z.number().int().min(0).max(1_000_000);
+const Cell = z.string().max(80);
+/** Invented data for one screen: other words for some texts, and tables or bars where it is empty. */
+export const Samples = z.object({
+  /** What the screen looked like when they were made: they fit only that one. */
+  mark: z.string().max(40).default(''),
+  texts: z
+    .array(z.object({ k: Element, n: z.number().int().min(0).max(100_000), text: Cell }))
+    .max(200),
+  tables: z
+    .array(
+      z.object({
+        k: Element,
+        columns: z.array(Cell).max(6),
+        rows: z.array(z.array(Cell).max(6)).max(8),
+        /** Instead of a table. */
+        bars: z.array(z.object({ name: Cell, value: z.number().min(0).max(1e12) })).max(8),
+      }),
+    )
+    .max(4),
+});
+export type Samples = z.infer<typeof Samples>;
+
 export const Board = z
   .object({
     v: z.literal(1),
     style: z.enum(['walkthrough', 'launch']),
     look: Look,
     scenes: z.array(Scene).min(1).max(BOARD_LIMITS.scenes),
+    /** Invented data for empty screens, by step. Only this video shows it. */
+    samples: z.record(Id, Samples).optional(),
     /** What each step looked like when a video was last made, to notice later changes. */
     filmed: z.record(Id, z.string().max(40)).optional(),
   })

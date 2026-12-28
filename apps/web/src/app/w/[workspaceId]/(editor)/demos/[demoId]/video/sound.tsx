@@ -10,6 +10,7 @@ import { useT } from '@/components/i18n';
 import { apiErrorMessage } from '@/lib/api-errors';
 import type { SpeechOptions } from '@/lib/speech';
 import { FilmError } from '../film';
+import { Corner, type OwnCamera } from './corner';
 import type { OwnMusic } from './make';
 import { musicFrom } from './material';
 
@@ -22,6 +23,8 @@ type Props = {
   /** Values of names in the texts, for speaking. */
   fallbacks: Record<string, string>;
   own: OwnMusic | null;
+  camera: OwnCamera | null;
+  onCamera: (camera: OwnCamera | null) => void;
   /** Which recordings are still there. */
   sounds: Record<string, boolean>;
   canManageSpeech: boolean;
@@ -122,6 +125,7 @@ export function SoundTab(props: Props) {
         <h3 className="text-sm font-semibold">{t('video.sound.voice')}</h3>
         <Voices {...props} />
       </section>
+      <Corner camera={props.camera} onCamera={props.onCamera} />
     </div>
   );
 }

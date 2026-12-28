@@ -1,14 +1,5 @@
 /** When everything in a video happens. Worked out from the storyboard before anything is drawn. */
-import {
-  isPair,
-  spread,
-  VOICE_AT,
-  type Board,
-  type Card,
-  type Pace,
-  type Scene,
-  type Shot,
-} from './board';
+import { isPair, spread, type Board, type Card, type Pace, type Scene, type Shot } from './board';
 
 export type Box = { x: number; y: number; w: number; h: number };
 export type ScreenFacts = {

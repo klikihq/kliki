@@ -27,6 +27,8 @@ export type Sounds = {
   voice: (assetId: string) => Promise<Stereo | null>;
   clip: (step: string) => Promise<Stereo | null>;
   own: OwnMusic | null;
+  /** What the person in the corner says. */
+  camera?: Stereo | null;
 };
 
 /** Everything one hears, or null where the video is silent. */
@@ -36,6 +38,7 @@ export async function soundFor(plan: Plan, look: Look, from: Sounds): Promise<St
     const sound = await from.voice(v.assetId);
     if (sound) voices.push({ at: v.at, sound });
   }
+  if (from.camera) voices.push({ at: 0, sound: from.camera });
   const clips = [];
   for (const c of plan.clips) {
     // As in the demo: a voice replaces the sound of the clip.

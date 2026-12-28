@@ -1,12 +1,13 @@
-import { sameElement, textsOf, type SavedPage } from '@kliki/page';
+import { addSamples, editPage, sameElement, textsOf, type SavedPage } from '@kliki/page';
 import { direction, type PlayerStep } from '@kliki/player';
 import { fingerprint } from '@kliki/schema';
-import { BOARD_LIMITS } from '@kliki/studio/board';
+import { BOARD_LIMITS, type Board } from '@kliki/studio/board';
 import {
   lookAt,
   type Facts,
   type Found,
   type Material,
+  type Moving,
   type ScreenFacts,
   type StepAbout,
   type Still,
@@ -49,6 +50,38 @@ export const demoSounds = (demo: Demo): Record<string, boolean> =>
 
 const pageOf = (demo: Demo, step: PlayerStep | undefined): SavedPage | null =>
   (step?.page && demo.file.pages[idOf(step.page.src)]) || null;
+
+/** What each screen looks like, in short, to notice when it was recorded again. */
+export const marksOf = (demo: Demo): Record<string, string> =>
+  Object.fromEntries(
+    demo.data.steps.flatMap((s) => {
+      const page = pageOf(demo, s);
+      if (page) {
+        const words = textsOf(page).map((t) => `${t.k} ${t.text}`);
+        return [[s.id, fingerprint(`${page.width} ${page.height}\n${words.join('\n')}`)]];
+      }
+      return s.image ? [[s.id, idOf(s.image.src)]] : [];
+    }),
+  );
+
+/** The demo with invented data on the screens it was made for. */
+export function withSamples(demo: Demo, samples: Board['samples']): Demo {
+  if (!samples || !Object.keys(samples).length) return demo;
+  const marks = marksOf(demo);
+  const pages = { ...demo.file.pages };
+  let some = false;
+  const steps = demo.data.steps.map((s) => {
+    const mine = samples[s.id];
+    const page = pageOf(demo, s);
+    if (!mine || !page || !s.page || mine.mark !== marks[s.id]) return s;
+    some = true;
+    const id = `${idOf(s.page.src)}-${s.id}`;
+    const said = mine.texts.map((t) => ({ type: 'text' as const, ...t }));
+    pages[id] = addSamples(editPage(page, said), mine.tables, demo.data.theme.color);
+    return { ...s, page: { ...s.page, src: `ref:${id}` } };
+  });
+  return some ? { ...demo, data: { ...demo.data, steps }, file: { ...demo.file, pages } } : demo;
+}
 
 /** A picture in a few gray dots, to see whether two show the same. */
 async function dots(demo: Demo, step: PlayerStep): Promise<number[] | null> {
@@ -227,7 +260,11 @@ const KEPT = 6;
 export async function materialOf(
   demo: Demo,
   facts: Facts,
-  more: { logos: Still[]; ai: (assetId: string) => boolean },
+  more: {
+    logos: Still[];
+    ai: (assetId: string) => boolean;
+    camera?: (() => Promise<Moving>) | undefined;
+  },
 ): Promise<Material> {
   const steps = new Map(demo.data.steps.map((s) => [s.id, s]));
   const { theme, labels, settings } = demo.data;
@@ -238,7 +275,19 @@ export async function materialOf(
   const files = demo.file.pageFiles;
   const file = (id: string) => (files[id] ? address(files[id]) : 'data:,');
   const pictures = new Map<string, Promise<Still | null>>();
+  const images = new Map<string, Promise<Still | null>>();
   return {
+    ...(more.camera ? { camera: more.camera } : {}),
+    image: (id) => {
+      const have = images.get(id);
+      if (have) return have;
+      // A logo that can't be read is left out.
+      const got = fetch(`/api/assets/${id}/picture`)
+        .then(async (r) => (r.ok ? stillOf(await r.blob()) : null))
+        .catch(() => null);
+      images.set(id, got);
+      return got;
+    },
     color: theme.color,
     font,
     rtl: direction(demo.language) === 'rtl',

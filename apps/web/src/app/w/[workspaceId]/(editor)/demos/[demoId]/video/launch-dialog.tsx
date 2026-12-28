@@ -1,7 +1,7 @@
 'use client';
 
 import type { MessageKey } from '@kliki/i18n';
-import type { Board, Look } from '@kliki/studio/board';
+import type { Look } from '@kliki/studio/board';
 import {
   Alert,
   Button,
@@ -16,9 +16,9 @@ import {
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { useT } from '@/components/i18n';
-import { apiErrorMessage } from '@/lib/api-errors';
+import { direct, type Directing } from './ask';
 
-const lengths = [15, 25, 40] as const;
+const lengths = [15, 25, 40, 60] as const;
 type Props = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -28,7 +28,9 @@ type Props = {
   look: Look;
   recipient: string | null;
   canManageAi: boolean;
-  onBoard: (board: Board) => void;
+  /** What was found on the screens. */
+  found: () => object[];
+  onMade: (made: Directing) => void;
 };
 
 /** AI chooses the moments and writes the words. A person looks it over before a video is made. */
@@ -70,25 +72,12 @@ function Launch(props: Props & { recipient: string }) {
     running.current = stop;
     setBusy(true);
     setError(null);
-    try {
-      const response = await fetch(`/api/demos/${props.demoId}/storyboard`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ language: props.language, seconds, instruction, look: props.look }),
-        signal: stop.signal,
-      });
-      const answer = (await response.json()) as {
-        board: Board;
-        error?: string;
-        message?: MessageKey;
-      };
-      if (!response.ok) setError(answer.message ?? apiErrorMessage(answer.error));
-      else props.onBoard(answer.board);
-    } catch {
-      if (!stop.signal.aborted) setError('common.errorOffline');
-    } finally {
-      setBusy(false);
-    }
+    const { demoId, language, look } = props;
+    const body = { language, seconds, instruction, look, found: props.found() };
+    const made = await direct(demoId, 'new', body, stop.signal);
+    setBusy(false);
+    if (made && 'problem' in made) setError(made.problem);
+    else if (made) props.onMade(made);
   }
 
   return (

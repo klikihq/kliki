@@ -2,10 +2,13 @@
 
 import {
   BOARD_LIMITS,
+  isPair,
+  kinds,
   newScene,
   shots,
   type Board,
   type Plan,
+  type Samples,
   type Scene,
   type StepAbout,
 } from '@kliki/studio';
@@ -22,28 +25,47 @@ import {
   MenuTrigger,
   PlusIcon,
   Select,
+  SparkIcon,
   Textarea,
   TrashIcon,
 } from '@kliki/ui';
 import { useState } from 'react';
 import { useT } from '@/components/i18n';
+import type { Demo } from '../exports/source';
+import { AskBox, type Ask } from './ask';
 import type { DemoFacts } from './material';
 import { PickDialog, type Picture } from './pick';
+import { Pictures } from './pictures';
+import { SamplesDialog } from './samples-dialog';
 
-type Props = {
-  board: Board;
-  plan: Plan | null;
+/** What the scene forms need to know about the demo, whatever the scene. */
+type About = {
   steps: StepAbout[];
-  chosen: string | null;
   facts: DemoFacts;
   picture: Picture | null;
+  /** The demo as it was recorded, without invented data. */
+  demo: Demo;
+  demoId: string;
+  language: string;
+  marks: Record<string, string>;
+  samples: Board['samples'];
+  onSamples: (step: string, samples: Samples | null) => void;
+  /** Who AI requests go to; null = there is no AI. */
+  recipient: string | null;
+  onAsk: Ask;
+};
+type Props = About & {
+  board: Board;
+  plan: Plan | null;
+  chosen: string | null;
   onChoose: (id: string | null) => void;
   /** `of` names what is changed, so typing is undone as one. */
   onChange: (board: Board, of: string) => void;
 };
 
-export function Scenes({ board, plan, steps, chosen, facts, picture, onChoose, onChange }: Props) {
+export function Scenes({ board, plan, chosen, onChoose, onChange, ...about }: Props) {
   const t = useT();
+  const { steps, recipient, onAsk } = about;
   const { scenes } = board;
   const screens = steps.filter((s) => s.screen);
   const nameOf = (scene: Scene) => {
@@ -72,7 +94,21 @@ export function Scenes({ board, plan, steps, chosen, facts, picture, onChoose, o
             text: step!.caption.slice(0, BOARD_LIMITS.text),
             shot: step!.clicked ? 'click' : step!.cards?.length ? 'cards' : 'whole',
           })
-        : newScene(kind);
+        : isPair(kind)
+          ? newScene(kind, {
+              step: screens[0]!.id,
+              other: screens.at(-1)!.id,
+              items:
+                kind === 'compare'
+                  ? [
+                      { name: t('video.scenes.before'), text: '' },
+                      { name: t('video.scenes.after'), text: '' },
+                    ]
+                  : [],
+            })
+          : kind === 'features'
+            ? newScene(kind, { items: Array.from({ length: 3 }, () => ({ name: '', text: '' })) })
+            : newScene(kind);
     const before =
       scenes.at(-1)?.kind === 'end' && kind !== 'end' ? scenes.length - 1 : scenes.length;
     const place = at < 0 ? before : Math.min(at + 1, before);
@@ -83,6 +119,7 @@ export function Scenes({ board, plan, steps, chosen, facts, picture, onChoose, o
 
   return (
     <div className="flex flex-col gap-3">
+      {recipient ? <AskBox recipient={recipient} onAsk={onAsk} /> : null}
       <ol aria-label={t('video.scenes.list')} className="flex flex-col gap-1.5">
         {scenes.map((scene, i) => {
           const open = scene.id === chosen;
@@ -116,9 +153,7 @@ export function Scenes({ board, plan, steps, chosen, facts, picture, onChoose, o
               {open ? (
                 <SceneForm
                   scene={scene}
-                  steps={steps}
-                  facts={facts}
-                  picture={picture}
+                  {...about}
                   onEdit={(more, of) => edit(scene.id, more, of)}
                   onUp={i ? () => move(i, -1) : null}
                   onDown={i < scenes.length - 1 ? () => move(i, 1) : null}
@@ -144,10 +179,12 @@ export function Scenes({ board, plan, steps, chosen, facts, picture, onChoose, o
           </Button>
         </MenuTrigger>
         <MenuContent align="start">
-          {(['screen', 'title', 'end'] as const).map((kind) => (
+          {kinds.map((kind) => (
             <MenuItem
               key={kind}
-              disabled={kind === 'screen' && !screens.length}
+              disabled={
+                (kind === 'screen' && !screens.length) || (isPair(kind) && screens.length < 2)
+              }
               onSelect={() => add(kind)}
             >
               {t(`video.scenes.kinds.${kind}`)}
@@ -159,40 +196,137 @@ export function Scenes({ board, plan, steps, chosen, facts, picture, onChoose, o
   );
 }
 
+/** Features with a line each, or the names of the two screens of a comparison. */
+function Items({
+  scene,
+  onEdit,
+}: {
+  scene: Scene;
+  onEdit: (more: Partial<Scene>, of: string) => void;
+}) {
+  const t = useT();
+  const pair = scene.kind === 'compare';
+  const items = pair ? [0, 1].map((i) => scene.items[i] ?? { name: '', text: '' }) : scene.items;
+  const set = (i: number, more: Partial<Scene['items'][number]>) =>
+    onEdit({ items: items.map((x, n) => (n === i ? { ...x, ...more } : x)) }, `item ${i}`);
+  return (
+    <fieldset className="flex flex-col gap-3">
+      <legend className="sr-only">
+        {t(pair ? 'video.scenes.names' : 'video.scenes.features')}
+      </legend>
+      {items.map((item, i) => (
+        <div key={i} className="flex flex-col gap-2">
+          <div className="flex items-end gap-2">
+            <Field
+              className="flex-1"
+              label={t(
+                pair
+                  ? i
+                    ? 'video.scenes.nameAfter'
+                    : 'video.scenes.nameBefore'
+                  : 'video.scenes.feature',
+                { n: i + 1 },
+              )}
+            >
+              {(p) => (
+                <Input
+                  {...p}
+                  maxLength={BOARD_LIMITS.name}
+                  value={item.name}
+                  onChange={(e) => set(i, { name: e.target.value })}
+                />
+              )}
+            </Field>
+            {pair ? null : (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="px-2"
+                aria-label={t('video.scenes.removeFeature', { n: i + 1 })}
+                onClick={() => onEdit({ items: items.filter((_, n) => n !== i) }, '')}
+              >
+                <TrashIcon />
+              </Button>
+            )}
+          </div>
+          {pair ? null : (
+            <Input
+              aria-label={t('video.scenes.featureText', { n: i + 1 })}
+              placeholder={t('video.scenes.featureText', { n: i + 1 })}
+              maxLength={BOARD_LIMITS.itemText}
+              value={item.text}
+              onChange={(e) => set(i, { text: e.target.value })}
+            />
+          )}
+        </div>
+      ))}
+      {!pair && items.length < BOARD_LIMITS.items ? (
+        <Button
+          variant="secondary"
+          size="sm"
+          className="self-start"
+          onClick={() => onEdit({ items: [...items, { name: '', text: '' }] }, '')}
+        >
+          <PlusIcon />
+          {t('video.scenes.addFeature')}
+        </Button>
+      ) : null}
+    </fieldset>
+  );
+}
+
 function SceneForm({
   scene,
   steps,
   facts,
   picture,
+  demo,
+  demoId,
+  language,
+  marks,
+  samples,
+  onSamples,
+  recipient,
+  onAsk,
   onEdit,
   onUp,
   onDown,
   onRemove,
 }: {
   scene: Scene;
-  steps: StepAbout[];
-  facts: DemoFacts;
-  picture: Picture | null;
   onEdit: (more: Partial<Scene>, of: string) => void;
   onUp: (() => void) | null;
   onDown: (() => void) | null;
   onRemove: (() => void) | null;
-}) {
+} & About) {
   const t = useT();
   const step = steps.find((s) => s.id === scene.step);
   const possible = shots.filter((s) => s !== 'build' || step?.page);
   const [picking, setPicking] = useState(false);
+  const [filling, setFilling] = useState(false);
+  const pair = scene.kind === 'compare' || scene.kind === 'devices' ? scene.kind : null;
+  const shows = scene.kind === 'screen' || scene.kind === 'title' || !!pair;
   const found = scene.step ? facts.found(scene.step) : undefined;
   /** What steps out when nobody chose. */
   const best = found?.groups[0] ?? [];
   const cards = scene.cards.length ? scene.cards : best;
   const pickable = scene.shot !== 'whole' && scene.shot !== 'build';
   const missing = scene.shot === 'cards' ? cards.length < 2 : !scene.focus && !step?.spot;
-  // Typed freely; only a usable number changes the video.
-  const [seconds, setSeconds] = useState(scene.seconds === null ? '' : String(scene.seconds));
+  // Typed freely; only a usable number changes the video. The timeline can change it as well.
+  const [typed, setTyped] = useState<{ text: string; of: number | null } | null>(null);
+  const seconds =
+    typed && typed.of === scene.seconds
+      ? typed.text
+      : scene.seconds === null
+        ? ''
+        : String(scene.seconds);
   return (
     <div className="flex flex-col gap-4 border-t border-line p-3">
-      <Field label={t('video.scenes.text')} hint={t('video.scenes.textHint')}>
+      {recipient ? <AskBox scene={scene.id} recipient={recipient} onAsk={onAsk} /> : null}
+      <Field
+        label={t(scene.kind === 'quote' ? 'video.scenes.quote' : 'video.scenes.text')}
+        hint={t(scene.kind === 'quote' ? 'video.scenes.quoteHint' : 'video.scenes.textHint')}
+      >
         {(p) => (
           <Textarea
             {...p}
@@ -203,8 +337,8 @@ function SceneForm({
           />
         )}
       </Field>
-      {scene.kind !== 'end' ? (
-        <Field label={t('video.scenes.step')}>
+      {shows ? (
+        <Field label={t(pair ? `video.scenes.${pair}First` : 'video.scenes.step')}>
           {(p) => (
             <Select
               {...p}
@@ -227,6 +361,57 @@ function SceneForm({
             </Select>
           )}
         </Field>
+      ) : null}
+      {pair ? (
+        <Field label={t(`video.scenes.${pair}Second`)}>
+          {(p) => (
+            <Select
+              {...p}
+              value={scene.other ?? ''}
+              onChange={(e) => onEdit({ other: e.target.value }, 'other')}
+            >
+              {scene.other ? null : <option value="">{t('video.pick.choose')}</option>}
+              {steps.map((s, i) =>
+                s.screen ? (
+                  <option key={s.id} value={s.id}>
+                    {t('video.scenes.stepN', { n: i + 1, text: s.caption.slice(0, 60) })}
+                  </option>
+                ) : null,
+              )}
+            </Select>
+          )}
+        </Field>
+      ) : null}
+      {scene.kind === 'compare' || scene.kind === 'features' ? (
+        <Items scene={scene} onEdit={onEdit} />
+      ) : null}
+      {scene.kind === 'logos' || scene.kind === 'quote' ? (
+        <Pictures
+          demoId={demoId}
+          kind={scene.kind === 'quote' ? 'photo' : 'logos'}
+          images={scene.images}
+          onChange={(images) => onEdit({ images }, '')}
+        />
+      ) : null}
+      {scene.kind === 'screen' && scene.step && step?.page && recipient ? (
+        <div className="flex flex-col items-start gap-2 text-sm">
+          <Button variant="secondary" size="sm" onClick={() => setFilling(true)}>
+            <SparkIcon />
+            {t(samples?.[scene.step] ? 'video.samples.change' : 'video.samples.open')}
+          </Button>
+          <SamplesDialog
+            open={filling}
+            onOpenChange={setFilling}
+            demo={demo}
+            demoId={demoId}
+            language={language}
+            step={scene.step}
+            mark={marks[scene.step] ?? ''}
+            now={samples?.[scene.step]}
+            recipient={recipient}
+            onUse={(next) => onSamples(scene.step!, next)}
+          />
+        </div>
       ) : null}
       {scene.kind === 'screen' ? (
         <Field label={t('video.scenes.shot')} hint={t(`video.scenes.shotHint.${scene.shot}`)}>
@@ -332,7 +517,7 @@ function SceneForm({
         )}
       </Field>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label={t('video.scenes.note')}>
+        <Field label={t(scene.kind === 'quote' ? 'video.scenes.who' : 'video.scenes.note')}>
           {(p) => (
             <Input
               {...p}
@@ -353,25 +538,28 @@ function SceneForm({
               placeholder={t('video.scenes.auto')}
               value={seconds}
               onChange={(e) => {
-                setSeconds(e.target.value);
                 const n = e.target.valueAsNumber;
-                if (Number.isNaN(n)) onEdit({ seconds: null }, 'seconds');
-                else if (n >= 1 && n <= BOARD_LIMITS.seconds) onEdit({ seconds: n }, 'seconds');
+                const usable = n >= 1 && n <= BOARD_LIMITS.seconds;
+                const next = Number.isNaN(n) ? null : usable ? n : scene.seconds;
+                setTyped({ text: e.target.value, of: next });
+                if (next !== scene.seconds) onEdit({ seconds: next }, 'seconds');
               }}
             />
           )}
         </Field>
       </div>
-      <Field label={t('video.scenes.number')} hint={t('video.scenes.numberHint')}>
-        {(p) => (
-          <Input
-            {...p}
-            maxLength={BOARD_LIMITS.number}
-            value={scene.number}
-            onChange={(e) => onEdit({ number: e.target.value }, 'number')}
-          />
-        )}
-      </Field>
+      {scene.kind === 'screen' || scene.kind === 'title' ? (
+        <Field label={t('video.scenes.number')} hint={t('video.scenes.numberHint')}>
+          {(p) => (
+            <Input
+              {...p}
+              maxLength={BOARD_LIMITS.number}
+              value={scene.number}
+              onChange={(e) => onEdit({ number: e.target.value }, 'number')}
+            />
+          )}
+        </Field>
+      ) : null}
       <div className="flex flex-wrap gap-2">
         <Button variant="secondary" size="sm" disabled={!onUp} onClick={() => onUp?.()}>
           {t('video.scenes.up')}

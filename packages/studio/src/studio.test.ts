@@ -12,7 +12,9 @@ import {
   type StepAbout,
 } from './board';
 import { check } from './check';
-import { changeOf, type Row } from './places';
+import { changeOf, settle, type Found, type Row } from './places';
+import { pieces, srt, subtitles, vtt } from './subtitles';
+import { fromTemplate, templateOf } from './template';
 import { colorsFrom, contrast, fromLch, rgbOf, toLch } from './colors';
 import { countAt, countOf } from './layout';
 import { beatOfTrack, effect, findBeat, mixdown, music, RATE, type Stereo } from './sound';
@@ -395,5 +397,140 @@ describe('the check before a video is made', () => {
     const board = boardOf({ step: 'a', text: 'Fine', shot: 'click' });
     board.scenes.push(newScene('end', { text: 'Try it', button: 'Start' }));
     expect(look(board, 'Write to eva@example.com')).toEqual([]);
+  });
+});
+
+const voice = (text: string, seconds: number) => ({
+  text,
+  assetId: '00000000-0000-4000-8000-000000000001',
+  seconds,
+  from: 'x',
+});
+
+describe('subtitles', () => {
+  it('are cut at sentences, and never in a word', () => {
+    expect(pieces('All orders in one place. Nothing gets lost, ever again.', 30)).toEqual([
+      'All orders in one place.',
+      'Nothing gets lost, ever again.',
+    ]);
+    for (const p of pieces('word '.repeat(60), 40)) expect(p.length).toBeLessThanOrEqual(40);
+  });
+  it('last as long as the voice, and never overlap', () => {
+    const board = {
+      ...walkthrough(demo([step('a')])),
+      scenes: [
+        newScene('title', { text: 'A', voice: voice('First this. Then that happens.', 4) }),
+        newScene('end', { text: 'B', voice: voice('Bye.', 1) }),
+      ],
+    };
+    const film = plan(board, facts());
+    const list = subtitles(film, 20);
+    expect(list.map((s) => s.text)).toEqual(['First this.', 'Then that happens.', 'Bye.']);
+    expect(list[0]!.from).toBeCloseTo(film.voices[0]!.at);
+    expect(list[1]!.to).toBeCloseTo(film.voices[0]!.at + 4);
+    expect(list[2]!.from).toBeGreaterThanOrEqual(list[1]!.to);
+    expect(srt(list)).toMatch(/^1\n00:00:00,250 --> 00:00:\d\d,\d{3}\nFirst this\.\n/);
+    expect(vtt([{ from: 61.5, to: 62, text: 'a --> b' }])).toBe(
+      'WEBVTT\n\n00:01:01.500 --> 00:01:02.000\na → b\n',
+    );
+  });
+});
+
+describe('templates', () => {
+  it('carry the style and the order, but nothing of the demo', () => {
+    const mine = walkthrough(demo([step('a'), step('b')]));
+    const logos = newScene('logos', {
+      text: 'They use it',
+      images: ['00000000-0000-4000-8000-000000000002'],
+    });
+    const kept = templateOf({
+      ...mine,
+      look: { ...mine.look, feel: 'bold' },
+      samples: {},
+      filmed: { a: 'x' },
+      scenes: [
+        mine.scenes[0]!,
+        { ...mine.scenes[1]!, shot: 'build', seconds: 4, voice: voice('Hi', 1) },
+        logos,
+        mine.scenes.at(-1)!,
+      ],
+    });
+    expect(Board.parse(kept)).toEqual(kept);
+    expect(JSON.stringify(kept)).not.toMatch(/Caption of|"a"|filmed|Hi/);
+    expect(kept.scenes[2]!.images).toHaveLength(1);
+
+    const other = walkthrough(demo([step('x'), step('y'), step('z')]));
+    const made = fromTemplate(kept, other);
+    expect(made.look.feel).toBe('bold');
+    // Its own words and screens, in the order of the template; what is left comes before the end.
+    expect(made.scenes.map((s) => [s.kind, s.step])).toEqual([
+      ['title', 'x'],
+      ['screen', 'x'],
+      ['logos', null],
+      ['screen', 'y'],
+      ['screen', 'z'],
+      ['end', null],
+    ]);
+    expect(made.scenes[1]).toMatchObject({ text: 'Caption of x', shot: 'build', seconds: 4 });
+    expect(new Set(made.scenes.map((s) => s.id)).size).toBe(6);
+  });
+});
+
+describe('after a screen was recorded again', () => {
+  const card = (k: number | null, name: string, x: number) => ({
+    k,
+    name,
+    x,
+    y: 0,
+    w: 0.2,
+    h: 0.2,
+  });
+  const board = (cards: ReturnType<typeof card>[]) => ({
+    ...walkthrough(demo([step('a')])),
+    scenes: [newScene('screen', { step: 'a', shot: 'cards', cards, focus: card(5, '', 0.5) })],
+  });
+  const now = (groups: ReturnType<typeof card>[][]): Found => ({ groups, places: [] });
+  it('cards are found again by their name', () => {
+    const before = board([card(1, 'Code', 0), card(2, 'SQL', 0.3)]);
+    const [scene] = settle(before, () =>
+      now([[card(11, 'SQL', 0.1), card(12, 'API', 0.4)]]),
+    ).scenes;
+    // One that is gone is shown as the place where it was.
+    expect(scene!.cards.map((c) => [c.k, c.x])).toEqual([
+      [null, 0],
+      [11, 0.1],
+    ]);
+    expect(scene!.focus!.k).toBeNull();
+  });
+  it('nothing changes where nothing changed', () => {
+    const before = { ...board([card(1, 'Code', 0)]) };
+    before.scenes[0]!.focus = null;
+    expect(settle(before, () => now([[card(1, 'Code', 0.001)]]))).toBe(before);
+    expect(settle(before, () => undefined)).toBe(before);
+  });
+});
+
+describe('scenes without a window', () => {
+  it('wait until both screens are chosen, and give every feature time', () => {
+    const base = walkthrough(demo([step('a'), step('b')]));
+    const features = newScene('features', {
+      text: 'Why',
+      items: ['One', 'Two', 'Three'].map((name) => ({ name, text: 'Some words about it' })),
+    });
+    const film = plan(
+      {
+        ...base,
+        scenes: [
+          newScene('compare', { step: 'a', other: null }),
+          newScene('compare', { step: 'a', other: 'b' }),
+          features,
+        ],
+      },
+      facts(),
+    );
+    expect(film.parts.map((p) => p.scene.kind)).toEqual(['compare', 'features']);
+    expect(film.parts[0]!.pair).toEqual(['a', 'b']);
+    expect(film.parts[1]!.items).toHaveLength(3);
+    expect(film.parts[1]!.length).toBeGreaterThan(film.parts[1]!.items[2]! + 1);
   });
 });

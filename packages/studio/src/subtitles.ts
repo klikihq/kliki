@@ -15,7 +15,13 @@ export function pieces(text: string, most: number): string[] {
       line = word;
     } else line = longer;
     const rest = words.slice(i + 1).join(' ').length;
-    const stop = /[.!?。！？]$/.test(line) || (/[,;:]$/.test(line) && line.length > most * 0.55);
+    const sentence = words
+      .slice(i + 1)
+      .join(' ')
+      .split(/(?<=[.!?。！？])\s/)[0]!;
+    const fits = line.length + 1 + sentence.length <= most;
+    const comma = /[,;:]$/.test(line) && line.length > most * 0.55 && !fits;
+    const stop = /[.!?。！？]$/.test(line) || comma;
     if (stop && rest > 8 && line.length > 8) {
       out.push(line);
       line = '';

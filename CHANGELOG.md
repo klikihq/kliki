@@ -3,6 +3,28 @@
 Versions follow [Semantic Versioning](https://semver.org). Until 1.0, a new middle number can bring changes
 you have to act on; they are marked **Action needed**.
 
+## Unreleased
+
+### Added
+
+Much more in the **video studio**:
+
+- **Cards step out of a screen** one by one, in time with the voice. Choose which ones, or any other place, by clicking
+  on the screen.
+- **Tell AI what you want**: a whole video, a change, or a change of one scene. It offers three openings, uses only what
+  is in your demo, and says what it can't find.
+- **Four styles**, and new scenes: before and after, computer and phone, features, customer quotes and logos. A button
+  grows into the next screen, lists filter themselves, menus open and charts grow.
+- **Sample data for empty screens**, invented by AI and approved by you. Only the video shows it.
+- **Templates** for the style, order and music of your videos.
+- **Subtitles** in the video and as a file, a **timeline**, and **you in the corner** from a film or your camera.
+- **Check before you make it**, with a button that fixes what it can.
+- **Everything for social media** in one ZIP file, and **all languages** at once.
+- **A page with your video**: a link to share, a button to the demo, and counts of views.
+- After a step was recorded again, the studio says **which scenes changed**.
+
+The update adds two tables to the database.
+
 ## 0.6.2 (2026-12-28)
 
 ### Added

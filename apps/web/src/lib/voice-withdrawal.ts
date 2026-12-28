@@ -50,6 +50,14 @@ export async function silence(tx: Tx, voiceId: string) {
     where: { id: { in: assets.map((a) => a.id) } },
     data: { silencedAt: new Date(), ai: null, voiceId: null, bytes: 0 },
   });
+  // Nobody can take a voice out of a finished film, so shared films with it go.
+  const films = { soundIds: { hasSome: assets.map((a) => a.id) } };
+  const links = await tx.videoLink.findMany({ where: films, select: { filmId: true } });
+  const files = { id: { in: links.map((l) => l.filmId) } };
+  const keys = await tx.asset.findMany({ where: files, select: { key: true } });
+  await tx.storageTombstone.createMany({ data: keys, skipDuplicates: true });
+  await tx.videoLink.deleteMany({ where: films });
+  await tx.asset.deleteMany({ where: files });
 }
 
 /** For when a person leaves, or the workspace or its provider goes. */

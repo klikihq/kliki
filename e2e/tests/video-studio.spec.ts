@@ -284,7 +284,7 @@ test('AI proposes a short video, without numbers it made up', async ({ browser }
   await page.goto(`${demoUrl}/video`);
   const choose = async () => {
     await page.getByRole('button', { name: 'New storyboard' }).click();
-    await page.getByRole('menuitem', { name: 'Short video with AI' }).click();
+    await page.getByRole('menuitem', { name: 'Video with AI' }).click();
   };
   await choose();
   await page.getByRole('link', { name: 'Set up AI' }).click();
@@ -300,7 +300,7 @@ test('AI proposes a short video, without numbers it made up', async ({ browser }
 
   await page.goto(`${demoUrl}/video`);
   await choose();
-  const dialog = page.getByRole('dialog', { name: 'Short video with AI' });
+  const dialog = page.getByRole('dialog', { name: 'Video with AI' });
   await expect(dialog.getByText(/are sent to 127\.0\.0\.1/)).toBeVisible();
   await dialog.getByRole('button', { name: 'Write the storyboard' }).click();
   await expect(page.getByText('Here is a first version. Change what you like.')).toBeVisible();
@@ -311,6 +311,101 @@ test('AI proposes a short video, without numbers it made up', async ({ browser }
   await expect(scenes(page).nth(2)).not.toContainText('73');
   await saved(page);
   await page.screenshot({ path: 'test-results/video-launch.png' });
+
+  // Another way to begin.
+  await page.getByRole('button', { name: 'Still typing orders?' }).click();
+  await expect(scenes(page).first()).toContainText('Still typing orders?');
+
+  // Only what was asked for changes, and undo brings the old one back.
+  const count = await scenes(page).count();
+  await page.getByLabel('Tell AI what to change', { exact: true }).fill('Remove the second scene');
+  await page.getByRole('button', { name: 'Change it' }).click();
+  await expect(scenes(page)).toHaveCount(count - 1);
+  await expect(scenes(page).first()).toContainText('Still typing orders?');
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(scenes(page)).toHaveCount(count);
+
+  // One scene: parts that are on the screen come out, and the others are named.
+  await scenes(page).nth(1).getByRole('button').first().click();
+  await page
+    .getByLabel('Tell AI what to change in this scene')
+    .fill('Bring out Late, On time and Pipeline');
+  await scenes(page).nth(1).getByRole('button', { name: 'Change it' }).click();
+  await expect(page.getByText('Steps out: Late, On time.')).toBeVisible();
+  await expect(page.getByText(/Not found on any screen: Pipeline\./)).toBeVisible();
+  await expect(scenes(page).first()).toContainText('Still typing orders?');
+
+  // Invented data, only in this video and only after a look at it.
+  await page.getByRole('button', { name: 'Fill with sample data' }).click();
+  const fill = page.getByRole('dialog', { name: 'Fill an empty screen' });
+  await fill.getByRole('button', { name: 'Suggest data' }).click();
+  await expect(fill.getByRole('img', { name: 'The screen with sample data' })).toBeVisible();
+  await page.screenshot({ path: 'test-results/video-samples.png' });
+  await fill.getByRole('button', { name: 'Use it in the video' }).click();
+  await expect(page.getByRole('button', { name: 'Change the sample data' })).toBeVisible();
+  await saved(page);
+  await context.close();
+});
+
+test('style, new scenes, a template and the timeline', async ({ browser }) => {
+  const { context, page } = await admin(browser);
+  await page.goto(`${demoUrl}/video`);
+  const before = await scenes(page).count();
+  const add = async (kind: string) => {
+    await page.getByRole('button', { name: 'Add a scene' }).click();
+    await page.getByRole('menuitem', { name: kind, exact: true }).click();
+  };
+  await add('Before and after');
+  await expect(page.getByLabel('Name of the first screen')).toHaveValue('Before');
+  await page.getByLabel('Words', { exact: true }).fill('From this to that');
+  await page.screenshot({ path: 'test-results/video-compare.png' });
+  await add('Logos of customers');
+  await page.getByLabel('Add logos').setInputFiles({
+    name: 'acme.png',
+    mimeType: 'image/png',
+    buffer: await makeScreenshot(3, 200, 80),
+  });
+  await expect(page.getByRole('img', { name: 'Picture 1' })).toBeVisible();
+  await add('Features');
+  await page.getByLabel('Feature 1', { exact: true }).fill('Fast');
+  await page.getByLabel('A line about feature 1').fill('Found in a second');
+  await page.getByRole('button', { name: 'Remove feature 3' }).click();
+  await add('Customer quote');
+  await page.getByLabel('What they said').fill('It just works');
+  await expect(scenes(page)).toHaveCount(before + 4);
+
+  await page.getByRole('button', { name: 'Show the timeline' }).click();
+  const length = page.getByRole('slider', { name: 'Length of scene 1' });
+  const was = Number(await length.getAttribute('aria-valuenow'));
+  await length.focus();
+  for (let n = 0; n < 4; n++) await page.keyboard.press('ArrowRight');
+  await expect
+    .poll(async () => Number(await length.getAttribute('aria-valuenow')))
+    .toBeGreaterThan(was + 1);
+  await page.screenshot({ path: 'test-results/video-timeline.png' });
+
+  await openTab(page, 'Look');
+  await page.getByLabel('Style').selectOption('playful');
+  await page.getByLabel('Name for a new template').fill('House style');
+  await page.getByRole('button', { name: 'Save this video as a template' }).click();
+  await expect(page.getByText(/Saved\. It is there for every demo/)).toBeVisible();
+  await page.getByLabel('Style').selectOption('minimal');
+  await page.getByRole('button', { name: 'Use it' }).click();
+  await expect(page.getByLabel('Style')).toHaveValue('playful');
+  await page.screenshot({ path: 'test-results/video-look.png' });
+  const results = await new AxeBuilder({ page }).analyze();
+  expect(results.violations.map((v) => `${v.id}: ${v.nodes[0]?.html}`)).toEqual([]);
+  await page.setViewportSize({ width: 320, height: 640 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await page.setViewportSize({ width: 1360, height: 860 });
+
+  // Back to the plain storyboard for the tests after this one.
+  await page.getByRole('button', { name: 'New storyboard' }).click();
+  await page.getByRole('menuitem', { name: 'Whole demo' }).click();
+  await expect(scenes(page)).toHaveCount(5);
+  await openTab(page, 'Look');
+  await page.getByLabel('Style').selectOption('cinematic');
+  await saved(page);
   await context.close();
 });
 
@@ -425,4 +520,54 @@ test('a silent loop, and one video for each person', async ({ browser }) => {
   expect(zip.bytes.includes('Orders tour - Acme - Eva.mp4')).toBe(true);
   expect(zip.bytes.includes('Orders tour - Globex - Li, Jun.mp4')).toBe(true);
   await context.close();
+});
+
+test('everything for social media, and a page with the video', async ({ browser }) => {
+  const { context, page } = await admin(browser);
+  await page.goto(`${demoUrl}/video`);
+  await page.getByRole('button', { name: 'Make video' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Make the video' });
+  await dialog.getByLabel('Quality').selectOption('small');
+  await dialog.getByLabel('What to make').selectOption('pack');
+  const zip = await download(page, 'Make it');
+  expect(zip.name).toBe('Orders tour - social media.zip');
+  for (const file of ['wide.mp4', 'tall.mp4', 'square.mp4', 'wide.jpg', 'post.txt'])
+    expect(zip.bytes.includes(`Orders tour - ${file}`), file).toBe(true);
+
+  await dialog.getByLabel('What to make').selectOption('link');
+  await dialog.getByRole('button', { name: 'Make it and get a link' }).click();
+  await expect(dialog.getByText('Done. The page is online.')).toBeVisible({ timeout: 110_000 });
+  const url = await dialog.getByLabel('Orders tour').inputValue();
+  await page.screenshot({ path: 'test-results/video-link.png' });
+
+  const visitor = await browser.newContext(asVisitor({}));
+  const watching = await visitor.newPage();
+  await watching.goto(`${BASE}${new URL(url).pathname}`);
+  await expect(watching.getByRole('heading', { name: 'Orders tour' })).toBeVisible();
+  await expect
+    .poll(() => watching.locator('video').evaluate((v: HTMLVideoElement) => v.readyState))
+    .toBeGreaterThan(0);
+  await watching.locator('video').evaluate(async (v: HTMLVideoElement) => {
+    v.muted = true;
+    await v.play();
+  });
+  const results = await new AxeBuilder({ page: watching }).analyze();
+  expect(results.violations.map((v) => `${v.id}: ${v.nodes[0]?.html}`)).toEqual([]);
+  await watching.screenshot({ path: 'test-results/video-page.png' });
+  await watching.setViewportSize({ width: 320, height: 640 });
+  expect(await watching.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+    320,
+  );
+
+  const counted = async () => {
+    await page.reload();
+    await page.getByRole('button', { name: 'Make video' }).click();
+    await dialog.getByLabel('What to make').selectOption('link');
+    return dialog.getByText(/^Opened/).textContent();
+  };
+  await expect.poll(counted, { timeout: 30_000 }).toMatch(/^Opened 1, played 1/);
+  await dialog.getByRole('button', { name: 'Delete the page of Orders tour' }).click();
+  await expect(dialog.getByText(/^Opened/)).toHaveCount(0);
+  expect((await watching.reload())!.status()).toBe(404);
+  await Promise.all([context.close(), visitor.close()]);
 });

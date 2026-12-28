@@ -1,7 +1,7 @@
 /** Finds what a video can point at on a saved page: cards, lists and single parts. */
 import { openPicture, settledPage } from '@kliki/page/picture';
 import type { SavedPage } from '@kliki/page';
-import { BOARD_LIMITS, type Card, type Place } from './board';
+import { BOARD_LIMITS, type Board, type Card, type Place } from './board';
 import type { Box } from './timing';
 
 export type Row = { k: number; key: string; box: Box };
@@ -266,4 +266,32 @@ export function changeOf(before: Row[][], after: Row[][]): Change | null {
     coming: b.filter((r) => !had.has(r.key)).map((r) => r.box),
     rows: b.map((r) => r.k),
   };
+}
+
+/**
+ * Finds chosen cards again after a screen was recorded anew: elements have other numbers then,
+ * and may stand elsewhere. The same storyboard comes back if nothing has to change.
+ */
+export function settle(board: Board, found: (step: string) => Found | undefined): Board {
+  let changed = false;
+  const scenes = board.scenes.map((s) => {
+    const on = s.step && (s.cards.length || s.focus) ? found(s.step) : undefined;
+    if (!on) return s;
+    const all = [...on.groups.flat(), ...on.places];
+    const near = (a: Place, b: Place) =>
+      Math.abs(a.x - b.x) + Math.abs(a.y - b.y) + Math.abs(a.w - b.w) + Math.abs(a.h - b.h) < 0.03;
+    const cards = s.cards.map((c) => {
+      if (c.k === null || all.some((p) => p.k === c.k && near(p, c))) return c;
+      const same = c.name ? all.find((p) => p.name === c.name) : undefined;
+      changed = true;
+      // Not there any more: what stands in its place is shown.
+      return same ?? { ...c, k: null };
+    });
+    const { focus } = s;
+    if (!focus || focus.k === null || all.some((p) => p.k === focus.k && near(p, focus)))
+      return { ...s, cards };
+    changed = true;
+    return { ...s, cards, focus: { ...focus, k: null } };
+  });
+  return changed ? { ...board, scenes } : board;
 }

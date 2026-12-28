@@ -24,12 +24,13 @@ export function useBoards(
     () =>
       new BoardSaver(
         async (body) => {
+          const text = JSON.stringify(body);
           const response = await fetch(`/api/demos/${demoId}/storyboard`, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(body),
-            // Also when the page is being left.
-            keepalive: true,
+            body: text,
+            // Also when the page is being left. Browsers refuse this for more than 64 KB.
+            keepalive: text.length < 20_000,
           });
           const answer = (await response.json()) as { version: number; message?: MessageKey };
           return response.ok ? answer : { problem: answer.message ?? 'common.errorGeneric' };
@@ -74,5 +75,5 @@ export function useBoards(
     };
   }, [saver]);
 
-  return { boards, change, undo, canUndo: past.length > 0, ...state };
+  return { boards, change, put, undo, canUndo: past.length > 0, ...state };
 }

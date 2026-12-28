@@ -8,14 +8,18 @@ import {
   check,
   fillText,
   fitBoard,
+  fromTemplate,
   namesIn,
   NoStage,
   personal,
   plan,
+  settle,
   walkthrough,
   type Board,
   type Material,
   type Plan,
+  type Samples,
+  type Scene,
   type Stereo,
   type Still,
 } from '@kliki/studio';
@@ -44,25 +48,31 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useT } from '@/components/i18n';
 import { FilmError } from '../film';
 import { loadDemo, translated, type Demo } from '../exports/source';
+import { direct, foundOn, type Ask, type Directing } from './ask';
+import type { OwnCamera } from './corner';
 import { LaunchDialog } from './launch-dialog';
 import { LookTab } from './look';
 import { beatFor, soundFor, type OwnMusic, type Sounds } from './make';
-import { MakeDialog, type Target } from './make-dialog';
+import { MakeDialog, type Target, type Version } from './make-dialog';
 import {
   clipSound,
   type DemoFacts,
   demoSounds,
   factsOf,
+  marksOf,
   materialOf,
   ownLogo,
   stepsAbout,
   voiceSound,
+  withSamples,
 } from './material';
 import type { Person } from './people';
 import { PeopleTab, type OnePerson } from './people-tab';
 import { Preview } from './preview';
 import { Scenes } from './scenes';
 import { SoundTab, unspoken } from './sound';
+import { Templates } from './templates';
+import { Timeline } from './timeline';
 import { useBoards } from './use-boards';
 
 type Props = {
@@ -75,6 +85,7 @@ type Props = {
   aiRecipient: string | null;
   canManageAi: boolean;
   canManageSpeech: boolean;
+  canPublish: boolean;
 };
 type Loaded = { demo: Demo; facts: DemoFacts; logo: Still | null };
 
@@ -154,11 +165,19 @@ const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60))
 
 function Studio(props: Props & Loaded) {
   const t = useT();
-  const { demo, facts, logo, demoId, workspaceId } = props;
+  const { demo: recorded, logo, demoId, workspaceId } = props;
   const [language, setLanguage] = useState('');
-  const { boards, change, undo, canUndo, state, error: saveError } = useBoards(demoId, props.saved);
+  const {
+    boards,
+    change,
+    put,
+    undo,
+    canUndo,
+    state,
+    error: saveError,
+  } = useBoards(demoId, props.saved);
   const [sounds, setSounds] = useState<Record<string, boolean>>(() => ({
-    ...demoSounds(demo),
+    ...demoSounds(recorded),
     ...props.sounds,
   }));
   const [own, setOwn] = useState<OwnMusic | null>(null);
@@ -167,7 +186,27 @@ function Studio(props: Props & Loaded) {
   const [dialog, setDialog] = useState<'launch' | 'make' | null>(null);
   const [many, setMany] = useState<Target[] | null>(null);
   const [fresh, setFresh] = useState(false);
+  const [offer, setOffer] = useState<Pick<Directing, 'openings' | 'missing'> | null>(null);
+  const [camera, setCamera] = useState<OwnCamera | null>(null);
+  const [timing, setTiming] = useState(false);
   const [tab, setTab] = useState<(typeof tabs)[number]>('scenes');
+
+  const kept = boards[language];
+  const marks = useMemo(() => marksOf(recorded), [recorded]);
+  // Invented data is only on the screens of this video. The demo stays as it is.
+  const samples = kept?.samples;
+  const demo = useMemo(() => withSamples(recorded, samples), [recorded, samples]);
+  const [filled, setFilled] = useState<{ of: Demo; facts: DemoFacts } | null>(null);
+  const facts = filled?.of === demo ? filled.facts : props.facts;
+  useEffect(() => {
+    if (demo === recorded) return;
+    const stop = new AbortController();
+    factsOf(demo, stop.signal).then(
+      (now) => !stop.signal.aborted && setFilled({ of: demo, facts: now }),
+      () => undefined,
+    );
+    return () => stop.abort();
+  }, [demo, recorded]);
 
   const local = useMemo(() => translated(demo, language || null), [demo, language]);
   const steps = useMemo(() => stepsAbout(local, facts), [local, facts]);
@@ -182,11 +221,37 @@ function Studio(props: Props & Loaded) {
       }),
     [local, steps],
   );
-  const kept = boards[language];
-  const board = useMemo(() => (kept ? fitBoard(kept, steps) : first), [kept, steps, first]);
+  const board = useMemo(
+    () => (kept ? settle(fitBoard(kept, steps), facts.found) : first),
+    [kept, steps, first, facts],
+  );
   const set = (next: Board, of = '') => {
     setFresh(false);
     change(language, board, next, of);
+  };
+  /** Another storyboard. What belongs to the screens stays. */
+  const replace = (next: Board) => {
+    setChosen(null);
+    setOffer(null);
+    set({ ...next, samples: board.samples, filmed: board.filmed });
+  };
+  const newest = useRef({ board, language });
+  useEffect(() => {
+    newest.current = { board, language };
+  }, [board, language]);
+
+  const ask: Ask = async (instruction, scene, signal, from = board) => {
+    const { filmed: _, samples: __, ...plain } = from;
+    const body = { language, instruction, scene, board: plain, found: foundOn(facts, steps) };
+    const made = await direct(demoId, 'change', body, signal);
+    if (!made) return null;
+    if ('problem' in made) return made.problem;
+    // Whoever kept working meanwhile doesn't lose that.
+    if (newest.current.board !== board || newest.current.language !== language)
+      return 'video.ask.changed';
+    set({ ...made.board, samples: board.samples, filmed: board.filmed });
+    setOffer(made.missing.length ? { openings: [], missing: made.missing } : null);
+    return null;
   };
 
   const variables = local.data.variables;
@@ -228,8 +293,9 @@ function Studio(props: Props & Loaded) {
       materialOf(local, facts, {
         logos: [other, logo].filter((l) => l !== null),
         ai: (id) => !!known.current[id],
+        camera: camera?.open,
       }),
-    [local, facts, logo, theirs],
+    [local, facts, logo, theirs, camera],
   );
 
   // Recordings are fetched once, however often the video is played or made.
@@ -245,10 +311,11 @@ function Studio(props: Props & Loaded) {
     };
     return {
       voice: (id) => once(id, () => voiceSound(demoId, id)),
-      clip: (step) => once(`clip ${step}`, () => clipSound(demo, step)),
+      clip: (step) => once(`clip ${step}`, () => clipSound(recorded, step)),
       own,
+      camera: camera?.sound ?? null,
     };
-  }, [voices, demoId, demo, own]);
+  }, [voices, demoId, recorded, own, camera]);
 
   const place = useRef<HTMLDivElement>(null);
   const player = useRef<Preview | null>(null);
@@ -280,7 +347,8 @@ function Studio(props: Props & Loaded) {
       live = false;
     };
   }, [materialFor]);
-  const { shape, ground } = shown.look;
+  const { shape, ground, feel } = shown.look;
+  const readable = shown.look.subtitles;
   const latest = useRef({ film, look: shown.look });
   const open = useRef<{ film: Plan } | null>(null);
   useEffect(() => {
@@ -300,7 +368,7 @@ function Studio(props: Props & Loaded) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- only the browser knows
       setProblem(problemOf(e));
     }
-  }, [material, shape, ground]);
+  }, [material, shape, ground, feel, readable]);
 
   async function toggle() {
     const preview = player.current;
@@ -336,6 +404,59 @@ function Studio(props: Props & Loaded) {
     namesIn(`${s.text} ${s.note}`).some((n) => n === 'name' || n === 'company'),
   );
   const languages = local.data.languages ?? [];
+  /** Screens that were recorded again since the last video. */
+  const changed = board.scenes.filter((s) => {
+    const then = s.step ? board.filmed?.[s.step] : undefined;
+    return then !== undefined && then !== marks[s.step!];
+  });
+  const remember = (at: string, of: Board) =>
+    put(at, {
+      ...of,
+      filmed: Object.fromEntries(
+        of.scenes.flatMap((s) =>
+          s.step && marks[s.step] ? [[s.step, marks[s.step]!] as const] : [],
+        ),
+      ),
+    });
+  const edit = (id: string, more: Partial<Scene>, of: string) =>
+    set(
+      { ...board, scenes: board.scenes.map((s) => (s.id === id ? { ...s, ...more } : s)) },
+      `${id}.${of}`,
+    );
+  const fillStep = (step: string, next: Samples | null) => {
+    const { [step]: _, ...rest } = board.samples ?? {};
+    set({ ...board, samples: next ? { ...rest, [step]: next } : rest });
+  };
+  /** The video in every language. Without a storyboard of its own, it is the whole demo. */
+  const versions: Version[] = languages.map((l, i) => ({
+    name: languageName(l.code),
+    open: async (signal) => {
+      const code = i ? l.code : '';
+      const saved = boards[code];
+      const filledIn = withSamples(recorded, saved?.samples);
+      const theirs = translated(filledIn, code || null);
+      const about = filledIn === recorded ? props.facts : await factsOf(filledIn, signal);
+      const said = stepsAbout(theirs, about);
+      const { title, end } = theirs.data;
+      const own = saved
+        ? settle(fitBoard(saved, said), about.found)
+        : walkthrough(
+            { title, end: end.message, button: end.button?.text ?? '', steps: said },
+            board.look,
+          );
+      return {
+        title: fillText(title, variables ?? {}).slice(0, BOARD_LIMITS.text),
+        board: boardFor(person, own),
+        facts: about,
+        rtl: direction(theirs.language) === 'rtl',
+        material: await materialOf(theirs, about, {
+          logos: [person.logo, logo].filter((x) => x !== null),
+          ai: (id) => !!known.current[id],
+          camera: camera?.open,
+        }),
+      };
+    },
+  }));
   const look = (next: Board['look']) => set({ ...board, look: next }, 'look');
 
   return (
@@ -360,6 +481,7 @@ function Studio(props: Props & Loaded) {
               onChange={(e) => {
                 setLanguage(e.target.value);
                 setChosen(null);
+                setOffer(null);
               }}
             >
               {languages.map((l, i) => (
@@ -392,12 +514,7 @@ function Studio(props: Props & Loaded) {
             </MenuTrigger>
             <MenuContent align="end">
               <MenuItem onSelect={() => setDialog('launch')}>{t('video.start.launch')}</MenuItem>
-              <MenuItem
-                onSelect={() => {
-                  setChosen(null);
-                  set({ ...first, look: board.look });
-                }}
-              >
+              <MenuItem onSelect={() => replace({ ...first, look: board.look })}>
                 {t('video.start.walkthrough')}
               </MenuItem>
             </MenuContent>
@@ -436,6 +553,56 @@ function Studio(props: Props & Loaded) {
               {t(problem)}
             </Alert>
           ) : null}
+          {changed.length ? (
+            <Alert tone="info" className="flex max-w-xl flex-wrap items-center gap-2">
+              <span className="min-w-48 flex-1">
+                {changed.length === 1
+                  ? t('video.updated.one')
+                  : t('video.updated.many', { count: changed.length })}
+              </span>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => {
+                  const at = changed.findIndex((s) => s.id === chosen);
+                  setTab('scenes');
+                  choose(changed[(at + 1) % changed.length]!.id);
+                }}
+              >
+                {t('video.updated.show')}
+              </Button>
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => {
+                  player.current?.pause();
+                  setMany(null);
+                  setDialog('make');
+                }}
+              >
+                {t('video.updated.make')}
+              </Button>
+            </Alert>
+          ) : null}
+          {language && !kept && boards[''] && props.aiRecipient ? (
+            <TakeOver
+              language={languageName(language)}
+              recipient={props.aiRecipient}
+              onTake={(signal) =>
+                ask(
+                  `Translate every text and everything the voice says into ${languageName(language)}. Change nothing else.`,
+                  null,
+                  signal,
+                  boards[''],
+                )
+              }
+            />
+          ) : null}
+          {offer?.missing.length ? (
+            <Alert tone="info" className="max-w-xl">
+              {t('video.launch.missing', { names: offer.missing.join(', ') })}
+            </Alert>
+          ) : null}
           <div
             ref={place}
             className="overflow-hidden rounded-lg bg-ink/10"
@@ -469,6 +636,48 @@ function Studio(props: Props & Loaded) {
               {clock(now)} / {clock(film.seconds)}
             </span>
           </div>
+          {offer && offer.openings.length > 1 ? (
+            <div
+              role="group"
+              aria-label={t('video.launch.openings')}
+              className="flex w-full max-w-3xl flex-wrap items-center gap-2"
+            >
+              <span aria-hidden className="text-sm text-muted">
+                {t('video.launch.openings')}
+              </span>
+              {offer.openings.map((o) => (
+                <Button
+                  key={o.text}
+                  size="sm"
+                  variant="secondary"
+                  className="h-auto min-h-9 max-w-full whitespace-normal aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-paper pointer-coarse:min-h-11"
+                  aria-pressed={board.scenes[0]?.text === o.text}
+                  onClick={() => {
+                    const [head, ...rest] = board.scenes;
+                    if (!head || head.text === o.text) return;
+                    const voice = o.voice
+                      ? { text: o.voice, assetId: null, seconds: 0, from: '' }
+                      : null;
+                    set({ ...board, scenes: [{ ...head, text: o.text, voice }, ...rest] });
+                    seek(Math.min(1.5, film.seconds));
+                  }}
+                >
+                  {o.text.replaceAll('*', '')}
+                </Button>
+              ))}
+            </div>
+          ) : null}
+          <Button
+            size="sm"
+            variant="ghost"
+            aria-expanded={timing}
+            onClick={() => setTiming(!timing)}
+          >
+            {t(timing ? 'video.timeline.close' : 'video.timeline.open')}
+          </Button>
+          {timing ? (
+            <Timeline plan={film} now={now} chosen={chosen} onChoose={choose} onEdit={edit} />
+          ) : null}
           <p role="status" className="min-h-5 text-sm text-muted">
             {preparing ? t('video.preparing') : fresh ? t('video.launch.done') : ''}
           </p>
@@ -497,12 +706,27 @@ function Studio(props: Props & Loaded) {
                 chosen={chosen}
                 facts={facts}
                 picture={material?.picture ?? null}
+                demo={recorded}
+                demoId={demoId}
+                language={language}
+                marks={marks}
+                samples={board.samples}
+                onSamples={fillStep}
+                recipient={props.aiRecipient}
+                onAsk={ask}
                 onChoose={choose}
                 onChange={set}
               />
             </TabsContent>
             <TabsContent value="look" className="min-h-0 flex-1 p-3 lg:overflow-y-auto">
               <LookTab look={board.look} onChange={look} />
+              <div className="mt-4">
+                <Templates
+                  workspaceId={workspaceId}
+                  board={board}
+                  onUse={(template) => replace(fromTemplate(template, board))}
+                />
+              </div>
             </TabsContent>
             <TabsContent value="sound" className="min-h-0 flex-1 p-3 lg:overflow-y-auto">
               <SoundTab
@@ -515,6 +739,8 @@ function Studio(props: Props & Loaded) {
                 sounds={sounds}
                 canManageSpeech={props.canManageSpeech}
                 onOwn={setOwn}
+                camera={camera}
+                onCamera={setCamera}
                 onLook={look}
                 onSpoken={(spoken, ai) => {
                   setSounds((all) => ({
@@ -571,9 +797,10 @@ function Studio(props: Props & Loaded) {
         look={board.look}
         recipient={props.aiRecipient}
         canManageAi={props.canManageAi}
-        onBoard={(next) => {
-          setChosen(null);
-          set(next);
+        found={() => foundOn(facts, steps)}
+        onMade={(made) => {
+          replace(made.board);
+          setOffer(made);
           setFresh(true);
           setDialog(null);
           seek(0);
@@ -599,7 +826,51 @@ function Studio(props: Props & Loaded) {
         }}
         now={() => now}
         unspoken={silent}
+        demoId={demoId}
+        canPublish={props.canPublish}
+        versions={versions}
+        onMade={() => remember(language, newest.current.board)}
       />
     </div>
+  );
+}
+
+/** In a language without a storyboard: brings over the one there is, translated. */
+function TakeOver({
+  language,
+  recipient,
+  onTake,
+}: {
+  language: string;
+  recipient: string;
+  onTake: (signal: AbortSignal) => Promise<MessageKey | null>;
+}) {
+  const t = useT();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<MessageKey | null>(null);
+  const running = useRef<AbortController | null>(null);
+  useEffect(() => () => running.current?.abort(), []);
+  return (
+    <Alert tone={error ? 'error' : 'info'} className="flex max-w-xl flex-wrap items-center gap-2">
+      <span className="min-w-48 flex-1">
+        {error ? t(error) : t('video.translate.intro', { language, recipient })}
+      </span>
+      <Button
+        size="sm"
+        variant="secondary"
+        disabled={busy}
+        onClick={async () => {
+          const stop = new AbortController();
+          running.current = stop;
+          setBusy(true);
+          setError(null);
+          setError(await onTake(stop.signal));
+          setBusy(false);
+        }}
+      >
+        <SparkIcon />
+        {t(busy ? 'video.translate.working' : 'video.translate.go')}
+      </Button>
+    </Alert>
   );
 }

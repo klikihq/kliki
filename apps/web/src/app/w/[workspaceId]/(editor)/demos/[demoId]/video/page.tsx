@@ -34,6 +34,7 @@ export default async function VideoPage(props: PageProps<'/w/[workspaceId]/demos
       sounds={sounds}
       aiRecipient={ai?.recipient ?? null}
       canManageAi={can(member.role, 'ai.manage')}
+      canPublish={can(member.role, 'demos.publish')}
       canManageSpeech={can(member.role, 'speech.manage')}
     />
   );

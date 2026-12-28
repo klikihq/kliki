@@ -272,24 +272,59 @@ to the end screen, because the file can't reach this server. Recordings make a f
 large words. Press **Play** to see it, change what you like, and choose **Make video**.
 
 - **Scenes** lists what is shown, in order. Open one to change its words, its screen and how it is shown: the whole
-  window, a close-up with a click, one part that comes forward, or a page that builds itself (saved web pages only). A
-  scene stays as long as it takes to read or say; **Seconds** changes that. Put `*stars*` around words to color them.
-- **New storyboard → Short video with AI** picks the best moments and writes the words, for about 15, 25 or 40 seconds.
-  Say what matters under **What should it say?** The texts of the demo and pictures of up to 8 steps are sent to your AI
-  provider. Numbers that aren't in the demo are left out, but read everything before you publish it.
-- **Look:** wide, upright or square; dark, light or your color; the pace. The colors, the font and the logo come from
-  **Settings → Look**.
+  window, a close-up with a click, one part that comes forward, a page that builds itself (saved web pages only), or
+  **cards that step out** of the screen one by one. **Choose on the screen** says which place or which cards: click a
+  part, or draw a box. A scene stays as long as it takes to read or say; **Seconds** changes that. Put `*stars*` around
+  words to color them.
+- **Add a scene** has more than screens: before and after, a computer and a phone together, features, a customer's
+  words with a photo, and logos. Show only customers who agree.
+- **Look:** four styles (Cinematic, Minimal, Bold, Playful); wide, upright or square; dark, light or your color; the
+  pace; subtitles. The colors, the font and the logo come from **Settings → Look**. **Templates** keep the style, the
+  order of the scenes and the music for other demos of the workspace.
 - **Sound:** three pieces of music and the sounds of clicks and movements are made by the app and free to use anywhere.
   You can choose your own music file instead. It stays in your browser, so choose it again next time. Write what a voice
-  should say in the scenes, then let your speech provider speak it here.
+  should say in the scenes, then let your speech provider speak it here. When a voice says the names of cards, each one
+  comes as it is named. **You in the corner** shows a small film of you talking, from a file or your camera. It stays in
+  your browser too.
+- **Show the timeline**, below the preview, shows how long every scene lasts and when each voice starts. Drag them, or
+  use the arrow keys.
 - **People** puts a name, a company and their logo into the video. Write `{{name}}` or `{{company}}` in any words. For
   many people, paste a list, one person per line, and choose logo files named after the companies. You get one ZIP file
   with a video for each. Voices say the same for everybody.
 
-**Make video** offers a video with sound, a silent loop for a website and a picture. Your browser makes them, so keep
-the window open. It needs a browser that can draw with WebGL 2, and a computer with a graphics card is much faster. The
-storyboard is saved with the demo, one for each language. When the demo changes, the video shows its new screens, but
-your words stay as they are.
+### Let AI direct
+
+With an AI provider set up in **Settings → AI**:
+
+- **New storyboard → Video with AI** picks the best moments and writes the words, for about 15 to 60 seconds. Say what
+  the video should be like: for whom, which story, which style, what to show first. You get three openings to choose from.
+- **Tell AI what to change** changes the whole video, or, inside a scene, only that one: "Bring out Revenue and Leads,
+  not Pipeline". The rest stays as it is, and **Undo** brings the old version back. If something isn't on any screen, it
+  says so.
+- **Fill with sample data**, in a scene with a saved web page, invents names, numbers and rows for an empty screen. You
+  see it before it is used. Only this video shows it; the demo stays as it was recorded.
+- In another language, **Translate mine** brings your storyboard over.
+
+The texts of the demo and pictures of up to 8 steps are sent to your AI provider, and it counts towards your AI budget.
+Numbers that are neither in the demo nor in what you wrote are left out, and customers' words are never changed, but read
+everything before you publish it.
+
+### Make the files
+
+**Make video** first checks for things that often go wrong, such as words that are gone too soon, an empty screen or an
+email address that can be seen. **Fix** repairs what can be repaired. It offers:
+
+- a video with sound, a silent loop for a website, or a picture;
+- everything for social media: wide, upright and square, a picture for each, a text to post, and subtitles;
+- one video for each language, and the subtitles as an SRT file;
+- a **page with the video**: anyone with its link can watch it. It has a button to the demo, if that is published, and
+  counts how often it was opened, played and watched to the end, without storing anything about the people. The video is
+  kept on your server until you delete the page. It can be up to 5 minutes and 64 MB.
+
+Your browser makes the videos, so keep the window open. It needs a browser that can draw with WebGL 2, and a computer
+with a graphics card is much faster. The storyboard is saved with the demo, one for each language. When you record a step
+again, the video shows its new screen, and the studio tells you which scenes to look at before you make the video again.
+Your words stay as they are.
 
 ## Keep many demos in order
 
