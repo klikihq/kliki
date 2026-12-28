@@ -147,7 +147,7 @@ export async function videoSubtitles(code: string): Promise<string | null> {
 const script = `(()=>{const f=document.querySelector('video'),said={};const say=(e)=>{if(said[e])return;said[e]=1;fetch(location.pathname+'/seen',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({event:e}),keepalive:true}).catch(()=>{})};say('opened');f.addEventListener('playing',()=>say('played'));f.addEventListener('ended',()=>say('finished'))})()`;
 const sha = (text: string) => `'sha256-${createHash('sha256').update(text).digest('base64')}'`;
 
-const css = `.film{padding-top:28px}.film video{display:block;width:100%;height:auto;max-height:calc(100dvh - 230px);background:#000;border-radius:var(--radius)}.film .tall{max-width:420px;margin:0 auto}.film h1{font-size:1.5rem;margin:20px 0 0}.film .row{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;margin-top:16px}.film .go{display:inline-flex;align-items:center;min-height:44px;padding:0 20px;border-radius:var(--radius);background:var(--color);color:var(--on);font-weight:600;text-decoration:none}.film small{color:#5b5a66}`;
+const css = `.film{padding-top:28px}.film video{display:block;width:100%;height:auto;margin:0 auto;background:#000;border-radius:var(--radius)}.film .tall{max-width:420px;margin:0 auto}.film h1{font-size:1.5rem;margin:20px 0 0}.film .row{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;margin-top:16px}.film .go{display:inline-flex;align-items:center;min-height:44px;padding:0 20px;border-radius:var(--radius);background:var(--color);color:var(--on);font-weight:600;text-decoration:none}.film small{color:#5b5a66}`;
 
 export async function serveVideoPage(code: string): Promise<Response> {
   const t = getT();
@@ -167,7 +167,7 @@ export async function serveVideoPage(code: string): Promise<Response> {
   );
   const poster = images.find((i) => i.id === link.posterId);
   const logo = images.find((i) => i.id === theme.logoAssetId);
-  const vars = `:root{--color:${theme.color};--on:${textColorOn(theme.color)};--font:${fontStacks[theme.font]};--radius:${theme.radius}px}${css}`;
+  const vars = `:root{--color:${theme.color};--on:${textColorOn(theme.color)};--font:${fontStacks[theme.font]};--radius:${theme.radius}px}${css}.film video{max-width:calc(max(100dvh - 230px,300px)*${(link.width / link.height).toFixed(4)})}`;
   const files = fileOrigin();
   const csp = [
     "default-src 'none'",
