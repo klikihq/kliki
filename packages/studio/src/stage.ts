@@ -20,6 +20,8 @@ export type Quad = {
   rx?: number;
   ry?: number;
   rz?: number;
+  /** Makes it larger or smaller around its middle. */
+  scale?: number;
   alpha?: number;
   radius?: number;
   tex?: Tex;
@@ -146,7 +148,9 @@ export class Stage {
     this.gl.getExtension('WEBGL_lose_context')?.loseContext();
   }
 
-  draw(q: Quad) {
+  draw(quad: Quad) {
+    const { scale = 1 } = quad;
+    const q = scale === 1 ? quad : { ...quad, w: quad.w * scale, h: quad.h * scale };
     const { gl, at, cam } = this;
     const alpha = Math.min(1, q.alpha ?? 1);
     if (alpha <= 0.002 || q.w <= 0 || q.h <= 0) return;

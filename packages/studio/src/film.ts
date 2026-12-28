@@ -1,13 +1,15 @@
 /** Draws a video from its storyboard, any moment of it. */
 import type { SavedPage } from '@kliki/page';
-import type { Card, Look, Scene } from './board';
+import type { Card, Feel, Look, Scene } from './board';
 import { colorsFrom, contrast, css, rgbOf, type Colors, type Rgb } from './colors';
 import { between, both, camera, clamp, even, into, mix, pop, REST, span, type Key } from './ease';
 import { countAt, countOf, pageWithout, partsOf, type NumberOnPage } from './layout';
+import { drawExtra, type Kit } from './extras';
 import { changeOf, rowsOf } from './places';
 import { Stage, type Camera, type Quad, type Tex } from './stage';
+import { subtitles, type Subtitle } from './subtitles';
 import { partAt, STEP_OUT, TURN, type Box, type Part, type Plan, type ScreenFacts } from './timing';
-import { Words, type Fitted } from './words';
+import { Words, type Fitted, type Motion } from './words';
 
 export type Still = {
   source: CanvasImageSource;
@@ -33,8 +35,57 @@ export type Material = {
   picture: (step: string) => Promise<Still | null>;
   page: (step: string) => { page: SavedPage; file: (id: string) => string } | null;
   clip: (step: string) => Promise<Moving | null>;
+  /** A logo or a photo of a scene. */
+  image?: (assetId: string) => Promise<Still | null>;
+  /** Somebody who talks in a corner during the whole video. */
+  camera?: () => Promise<Moving | null>;
   /** Whether AI made this sound. */
   ai: (assetId: string) => boolean;
+};
+
+type Feeling = {
+  motion: Motion;
+  /** How much of the angle a camera has. */
+  tilt: number;
+  /** Turned a little, like something put down in a hurry. */
+  roll: number;
+  /** Windows go a little too far and come back. */
+  bounce: boolean;
+  /** Slabs of color cover the change from one scene to the next. */
+  slabs: boolean;
+  /** Words are larger or smaller than usual. */
+  words: number;
+  shade: number;
+};
+const FEELINGS: Record<Feel, Feeling> = {
+  cinematic: { motion: 'rise', tilt: 1, roll: 0, bounce: false, slabs: false, words: 1, shade: 1 },
+  minimal: {
+    motion: 'fade',
+    tilt: 0,
+    roll: 0,
+    bounce: false,
+    slabs: false,
+    words: 0.86,
+    shade: 0.55,
+  },
+  bold: {
+    motion: 'slam',
+    tilt: 0.25,
+    roll: 0,
+    bounce: false,
+    slabs: true,
+    words: 1.16,
+    shade: 0.7,
+  },
+  playful: {
+    motion: 'pop',
+    tilt: 0.45,
+    roll: 0.022,
+    bounce: true,
+    slabs: false,
+    words: 1,
+    shade: 0.8,
+  },
 };
 
 const SIZES = { wide: [1920, 1080], tall: [1080, 1920], square: [1080, 1080] } as const;
@@ -62,6 +113,7 @@ type Loaded = {
     plate: Tex;
     blocks: Box[];
     numbers: (NumberOnPage & { room: Box; tex?: Tex })[];
+    charts: Box[];
     canvas: () => HTMLCanvasElement;
   } | null;
   clip: { moving: Moving; tex?: Tex; at: number } | null;
@@ -114,6 +166,10 @@ export class Film {
   private readonly loaded = new Map<string, Promise<Loaded | null>>();
   private readonly ready = new Map<string, Loaded | null>();
   private readonly small = new Map<string, Tex>();
+  private readonly images = new Map<string, Tex | null>();
+  private readonly feel: Feeling;
+  private said: Subtitle[];
+  private camera: { moving: Moving; tex?: Tex; at: number } | null | undefined;
   private readonly cams = new Map<number, Camera>();
   private readonly blocks = new Map<number, Block>();
   private ground!: Tex;
@@ -134,7 +190,9 @@ export class Film {
     [this.W, this.H] = [width, height];
     this.stage = new Stage(width, height, pixels, canvas);
     this.colors = colorsFrom(material.color, look.ground);
-    this.words = new Words(this.stage, material.font, material.rtl);
+    this.feel = FEELINGS[look.feel];
+    this.words = new Words(this.stage, material.font, material.rtl, this.feel.motion);
+    this.said = subtitles(plan, look.shape === 'wide' ? 56 : 36);
   }
 
   /** `pixels`: 1 for 1080 lines. Throws NoStage where nothing can be drawn. */
@@ -162,6 +220,7 @@ export class Film {
     for (const step of [...this.loaded.keys()])
       if (needs(this.plan, step) !== needs(plan, step)) this.forget(step);
     this.plan = plan;
+    this.said = subtitles(plan, this.look.shape === 'wide' ? 56 : 36);
     this.blocks.clear();
     this.cams.clear();
   }
@@ -172,6 +231,7 @@ export class Film {
 
   close() {
     this.closed = true;
+    this.camera?.moving.close();
     for (const waiting of this.loaded.values()) void waiting.then(shut).catch(() => undefined);
     this.stage.close();
   }
@@ -188,12 +248,24 @@ export class Film {
         ctx.fillStyle = css(colors.ground);
         ctx.fillRect(0, 0, w, h);
         const large = Math.max(w, h);
+        const { feel } = this.look;
+        if (feel === 'bold') {
+          // Two flat fields with a hard edge.
+          ctx.fillStyle = css(colors.glow, 0.55);
+          ctx.beginPath();
+          ctx.moveTo(w * 0.62, 0);
+          ctx.lineTo(w, 0);
+          ctx.lineTo(w, h);
+          ctx.lineTo(w * 0.34, h);
+          ctx.fill();
+        }
+        const glow = { cinematic: 1, minimal: 0.25, bold: 0, playful: 0.6 }[feel];
         for (const [x, y, r, a] of [
           [0.74, 0.1, 0.66, 0.85],
           [0.1, 0.98, 0.5, 0.7],
         ] as const) {
           const g = ctx.createRadialGradient(x * w, y * h, 0, x * w, y * h, r * large);
-          g.addColorStop(0, css(colors.glow, a));
+          g.addColorStop(0, css(colors.glow, a * glow));
           g.addColorStop(1, css(colors.glow, 0));
           ctx.fillStyle = g;
           ctx.fillRect(0, 0, w, h);
@@ -353,19 +425,17 @@ export class Film {
         try {
           const layout = await partsOf(source.page, source.file);
           loaded.layout = layout;
-          const { blocks, numbers, canvas } = layout;
+          const { blocks, numbers, charts, canvas } = layout;
           if (blocks.length > 1) {
             const counted = numbers.filter((n) => countOf(n.text));
             const plate = stage.texture(
               flat(await pageWithout(source.page, source.file, new Set(blocks.map((b) => b.k)))),
             );
             // The blocks are cut out of a page whose numbers are missing: they are drawn on top.
-            const without = counted.length
-              ? stage.texture(
-                  flat(
-                    await pageWithout(source.page, source.file, new Set(counted.map((n) => n.k))),
-                  ),
-                )
+            // A chart waits too, until it grows.
+            const later = [...counted, ...charts].map((n) => n.k);
+            const without = later.length
+              ? stage.texture(flat(await pageWithout(source.page, source.file, new Set(later))))
               : full;
             loaded.textures.push(plate);
             if (without !== full) loaded.textures.push(without);
@@ -373,6 +443,7 @@ export class Film {
               plate,
               blocks: blocks.map((b) => room(b.box)),
               numbers: counted.map((n) => ({ ...n, room: room(n.box) })),
+              charts: charts.map((c) => room(c.box)),
               canvas,
             };
             this.numberless.set(loaded, without);
@@ -509,8 +580,60 @@ export class Film {
       await this.shift(last.scene.step, part.scene.step);
     // The one after can come while this one shows.
     for (const step of steps) void this.load1(step).catch(() => undefined);
-    for (const step of part.wall) if (!this.small.has(step)) await this.loadSmall(step);
+    for (const step of [...part.wall, ...part.pair, ...(parts[part.index - 1]?.pair ?? [])])
+      if (!this.small.has(step)) await this.loadSmall(step);
+    for (const p of now) for (const id of p.scene.images) await this.loadImage(id);
+    await this.person(t);
     for (const p of now) if (p.clip && p.scene.step) await this.frame(p, t - p.from);
+  }
+
+  private async loadImage(id: string) {
+    if (this.images.has(id)) return;
+    const still = await this.material.image?.(id).catch(() => null);
+    if (this.closed) return;
+    if (!still) {
+      this.images.set(id, null);
+      return;
+    }
+    const s = Math.min(still.sharp ? 3 : 1, 700 / Math.max(still.width, still.height));
+    const [w, h] = [still.width * s, still.height * s];
+    const canvas = sketch(w, h, (ctx) => {
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(still.source, 0, 0, w, h);
+    });
+    this.images.set(id, this.stage.texture(canvas));
+  }
+
+  /** The next picture of who talks in the corner. */
+  private async person(t: number) {
+    if (this.camera === undefined) {
+      const moving = await this.material.camera?.();
+      this.camera = moving ? { moving, at: -1 } : null;
+    }
+    const { camera } = this;
+    if (!camera || camera.at === t || this.closed) return;
+    if (t < camera.at) {
+      camera.moving.close();
+      const again = await this.material.camera?.();
+      if (!again) return;
+      camera.moving = again;
+    }
+    const source = await camera.moving.at(t);
+    camera.at = t;
+    if (source) camera.tex = this.stage.texture(source as HTMLCanvasElement, camera.tex);
+  }
+  private corner() {
+    const tex = this.camera?.tex;
+    if (!tex) return;
+    const { W, H, colors, stage } = this;
+    const size = this.look.shape === 'wide' ? 250 : 270;
+    const [x, y] = [this.words.rtl ? size / 2 + 48 : W - size / 2 - 48, H - size / 2 - 48];
+    const ratio = tex.w / tex.h;
+    const [cx, cy] = [Math.min(1, 1 / ratio) / 2, Math.min(1, ratio) / 2];
+    const round = { flat: true, x, y, radius: 999 };
+    this.shadow({ ...round, w: size, h: size }, 50, 0.4);
+    stage.draw({ ...round, w: size + 12, h: size + 12, color: colors.main });
+    stage.draw({ ...round, w: size, h: size, tex, uv: [0.5 - cx, 0.5 - cy, 0.5 + cx, 0.5 + cy] });
   }
 
   private async loadSmall(step: string) {
@@ -518,7 +641,7 @@ export class Film {
     if (!still || this.closed) return;
     const w = 900;
     const h = (still.height / still.width) * w;
-    const canvas = sketch(w, Math.min(h, w * 0.625), (ctx) => {
+    const canvas = sketch(w, Math.min(h, w * (h > w ? 2.2 : 0.625)), (ctx) => {
       ctx.imageSmoothingQuality = 'high';
       ctx.fillStyle = '#fff';
       ctx.fillRect(0, 0, w, h);
@@ -617,6 +740,18 @@ export class Film {
   }
 
   private cam(part: Part, local: number): Camera {
+    return this.tilted(part, this.camOf(part, local));
+  }
+  private tilted(part: Part, cam: Camera): Camera {
+    const { tilt, roll } = this.feel;
+    return {
+      ...cam,
+      yaw: cam.yaw * tilt,
+      pitch: cam.pitch * tilt,
+      roll: cam.roll * tilt + roll * part.side,
+    };
+  }
+  private camOf(part: Part, local: number): Camera {
     const l = part.scene.step ? this.ready.get(part.scene.step) : null;
     if (!l) return REST;
     const { W, H } = this;
@@ -672,7 +807,7 @@ export class Film {
   private endCam(part: Part): Camera {
     const have = this.cams.get(part.index);
     if (have) return have;
-    const cam = this.cam(part, part.length);
+    const cam = this.camOf(part, part.length);
     // Only once everything it depends on is there.
     if (part.scene.step && this.ready.get(part.scene.step)) this.cams.set(part.index, cam);
     return cam;
@@ -688,13 +823,13 @@ export class Film {
   }
 
   private window(
-    l: Loaded,
+    l: Pick<Loaded, 'w' | 'h' | 'phone'>,
     tex: Tex,
     more: { x?: number; y?: number; dim?: number; shade?: number } = {},
   ) {
     const { stage } = this;
     const [x, y, dim] = [more.x ?? 0, more.y ?? 0, more.dim ?? 0];
-    const light = this.look.ground === 'light' ? 0.55 : 1;
+    const light = (this.look.ground === 'light' ? 0.55 : 1) * this.feel.shade;
     if (l.phone) {
       const whole = { x, y, w: l.w + 26, h: l.h + 26, radius: 52 };
       this.shadow(whole, 80, 0.5 * light * (more.shade ?? 1), 44);
@@ -808,7 +943,7 @@ export class Film {
       if (k > 0) this.lifted(l, spot, tex, k);
       return;
     }
-    if (!this.shifting(part, l, local)) this.window(l, tex);
+    if (!this.shifting(part, l, local) && !this.opening(part, l, local)) this.window(l, tex);
     if (part.click !== null && spot) {
       const lit =
         span(local, part.click - 0.45, part.click - 0.15) *
@@ -832,6 +967,74 @@ export class Film {
       alpha: k,
     });
     this.stage.draw(this.cutout(l, tex, b, { radius }));
+  }
+
+  private readonly openings = new Map<string, Box | null>();
+  /** The place where two pictures of the same page differ, if it is one: a menu or a window. */
+  private differs(a: Loaded, b: Loaded, key: string, near: Box): Box | null {
+    const have = this.openings.get(key);
+    if (have !== undefined) return have;
+    const [w, h] = [160, Math.round((160 * a.h) / a.w)];
+    const read = (l: Loaded) =>
+      sketch(w, h, (ctx) => {
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(l.small, 0, 0, w, h);
+      })
+        .getContext('2d')!
+        .getImageData(0, 0, w, h).data;
+    const [p, q] = [read(a), read(b)];
+    let [x1, y1, x2, y2, many] = [w, h, -1, -1, 0];
+    for (let i = 0; i < p.length; i += 4) {
+      const far =
+        Math.abs(p[i]! - q[i]!) + Math.abs(p[i + 1]! - q[i + 1]!) + Math.abs(p[i + 2]! - q[i + 2]!);
+      if (far < 36) continue;
+      const [x, y] = [(i / 4) % w, Math.floor(i / 4 / w)];
+      [x1, y1, x2, y2] = [Math.min(x1, x), Math.min(y1, y), Math.max(x2, x), Math.max(y2, y)];
+      many++;
+    }
+    const box = { x: x1 / w, y: y1 / h, w: (x2 + 1 - x1) / w, h: (y2 + 1 - y1) / h };
+    const share = box.w * box.h;
+    let found: Box | null = null;
+    // Large enough to be something, small enough not to be another page, and mostly filled.
+    if (x2 > 0 && share > 0.006 && share < 0.5 && many / (w * h) > share * 0.12) {
+      const room = this.inRoom(b, box);
+      const gap = Math.hypot(
+        Math.max(0, Math.abs(room.x - near.x) - (room.w + near.w) / 2),
+        Math.max(0, Math.abs(room.y - near.y) - (room.h + near.h) / 2),
+      );
+      if (gap < a.w * 0.3) found = room;
+    }
+    this.openings.set(key, found);
+    return found;
+  }
+  /** What a click opened grows out of the place that was clicked. */
+  private opening(part: Part, l: Loaded, local: number): boolean {
+    const before = this.plan.parts[part.index - 1];
+    if (part.turn !== 'stay' || local >= 0.55 || before?.click == null || before.typing)
+      return false;
+    const old = this.ready.get(before.scene.step!);
+    const spot = old && this.spot(before, old);
+    if (!old || !spot || old === l) return false;
+    const box = this.differs(old, l, `${before.scene.step} ${part.scene.step}`, spot);
+    if (!box) return false;
+    const k = span(local, 0.03, 0.5, this.feel.bounce ? pop : undefined);
+    this.window(old, old.full);
+    const at = {
+      x: clamp(spot.x, box.x - box.w / 2, box.x + box.w / 2),
+      y: clamp(spot.y, box.y - box.h / 2, box.y + box.h / 2),
+    };
+    const s = mix(0.35, 1, k);
+    const q = {
+      ...this.cutout(l, l.full, box),
+      x: at.x + (box.x - at.x) * s,
+      y: at.y + (box.y - at.y) * s,
+      w: box.w * s,
+      h: box.h * s,
+      alpha: clamp(k * 2.5),
+    };
+    this.shadow(q, 26, 0.3 * k * (1 - span(local, 0.4, 0.55, even)));
+    this.stage.draw(q);
+    return true;
   }
 
   /** Rows that don't fit leave, the others close up, and new ones come in below. */
@@ -1006,7 +1209,7 @@ export class Film {
 
   private building(l: Loaded, local: number) {
     const { stage } = this;
-    const { plate, blocks, numbers, canvas } = l.build!;
+    const { plate, blocks, numbers, charts, canvas } = l.build!;
     const start = 0.45;
     const each = Math.min(0.09, 0.9 / blocks.length);
     const end = start + blocks.length * each + 0.7;
@@ -1031,6 +1234,22 @@ export class Film {
         stage.draw({ ...q, y: q.y + 70 * (1 - k), z: 170 * (1 - k), alpha: clamp(k * 3) });
       });
     } else this.window(l, without);
+    /** When the block comes that something stands in. */
+    const comes = (b: Box) => {
+      const i = blocks.findIndex(
+        (x) => Math.abs(b.x - x.x) < x.w / 2 && Math.abs(b.y - x.y) < x.h / 2,
+      );
+      return start + Math.max(0, i) * each;
+    };
+    // Charts and bars grow the way they are read.
+    charts.forEach((b, i) => {
+      const from = comes(b) + 0.45 + Math.min(0.3, i * 0.04);
+      const k = span(local, from, counted - 0.05, both);
+      if (k <= 0) return;
+      const rtl = this.material.rtl ? -1 : 1;
+      const part = { ...b, w: b.w * k, x: b.x - (rtl * b.w * (1 - k)) / 2 };
+      stage.draw(this.cutout(l, l.full, part));
+    });
     for (const n of numbers) {
       const i = Math.max(
         0,
@@ -1101,17 +1320,18 @@ export class Film {
     const { scene } = part;
     const { shape } = this.look;
     // Over a row of cards, words are as large as in a title.
-    const over = !!part.cards || (scene.kind !== 'screen' && !!scene.step);
+    const top = this.onTop(part);
+    const over = top || (scene.kind !== 'screen' && !!scene.step);
     const title = over || scene.kind !== 'screen';
     const wide = shape === 'wide';
     const w = title ? this.W * (wide ? 0.8 : 0.86) : wide ? 600 : 930;
     const h = title
       ? over || this.logos.length
         ? wide
-          ? part.cards
+          ? top
             ? 260
             : 330
-          : part.cards
+          : top
             ? 400
             : 620
         : this.H * 0.55
@@ -1126,7 +1346,8 @@ export class Film {
           : scene.number
             ? 110
             : 250;
-    const most = title ? (wide ? 150 : 132) : wide ? 98 : shape === 'tall' ? 96 : 66;
+    const size = this.feel.words;
+    const most = (title ? (wide ? 150 : 132) : wide ? 98 : shape === 'tall' ? 96 : 66) * size;
     const block: Block = {
       note: scene.note
         ? this.words.fit(
@@ -1157,7 +1378,13 @@ export class Film {
     return block;
   }
 
+  /** The words stand above what is shown. */
+  private onTop(part: Part): boolean {
+    return !!part.cards || ['compare', 'devices', 'features', 'logos'].includes(part.scene.kind);
+  }
+
   private say(part: Part, local: number) {
+    if (part.scene.kind === 'quote') return;
     if (part.card) {
       this.card(part, local);
       return;
@@ -1166,17 +1393,18 @@ export class Film {
     const { W, H, colors, words } = this;
     const block = this.block(part);
     const { shape } = this.look;
-    const title = scene.kind !== 'screen' || !!part.cards;
+    const top = this.onTop(part);
+    const title = scene.kind !== 'screen' || top;
     const [from, to] = part.words;
     const row =
-      title && !part.cards && this.logos.length && (scene.kind === 'end' || part.index === 0)
+      title && !top && this.logos.length && (scene.kind === 'end' || part.index === 0)
         ? scene.kind === 'end'
           ? 130
           : 84
         : 0;
     const pill = scene.kind === 'end' && scene.button ? 130 : 0;
     const tall = block.height + (row ? row + 54 : 0) + pill;
-    let y = part.cards
+    let y = top
       ? this.wordsTop()
       : title && scene.step
         ? H * (shape === 'wide' ? 0.33 : 0.27) - tall / 2
@@ -1306,7 +1534,8 @@ export class Film {
     const spot = l && this.spot(part, l);
     const target = spot ? this.H / 2 + cam.oy + (spot.y - cam.y) * cam.zoom : 0;
     const top = target > this.H * 0.6;
-    const y = top ? 64 + h / 2 - (1 - k) * (h + 90) : this.H - 64 - h / 2 + (1 - k) * (h + 90);
+    const low = this.look.subtitles ? 170 : 64;
+    const y = top ? 64 + h / 2 - (1 - k) * (h + 90) : this.H - low - h / 2 + (1 - k) * (h + 90);
     const box = { flat: true, x: this.W / 2, y, w: fitted.width + 96, h, radius: 26 };
     this.shadow(box, 50, 0.4 * k);
     this.stage.draw({ ...box, color: this.colors.ground });
@@ -1399,8 +1628,106 @@ export class Film {
   }
 
   private scene(part: Part, local: number, cam?: Camera) {
-    if (part.scene.kind === 'end') this.end(part, local);
+    const { kind } = part.scene;
+    if (kind === 'end') this.end(part, local);
+    else if (kind !== 'screen' && kind !== 'title') drawExtra(this.kit(part), part, local);
     else if (part.scene.step) this.screen(part, local, cam ?? this.cam(part, local));
+  }
+
+  private kit(part: Part): Kit {
+    const { stage, words, colors, W, H, look } = this;
+    const block = this.block(part);
+    const wide = look.shape === 'wide';
+    return {
+      stage,
+      words,
+      colors,
+      W,
+      H,
+      wide,
+      tilt: this.feel.tilt,
+      bounce: this.feel.bounce,
+      top: block.height ? this.wordsTop() + block.height + (wide ? 40 : 60) : 60,
+      main: this.material.color,
+      shadow: (q, soft, alpha) => this.shadow(q, soft, alpha * this.feel.shade),
+      window: (size, tex, more) => this.window(size, tex, more),
+      small: (step) => this.small.get(step),
+      image: (id) => this.images.get(id) ?? undefined,
+    };
+  }
+
+  /** Round things that float behind a playful video. */
+  private toys(t: number, round: number) {
+    const { W, H, colors, stage } = this;
+    const list = [
+      [0.08, 0.16, 90, 0],
+      [0.93, 0.2, 130, 1],
+      [0.05, 0.78, 150, 1],
+      [0.9, 0.86, 80, 0],
+      [0.5, 0.06, 46, 1],
+      [0.3, 0.95, 60, 0],
+    ] as const;
+    list.forEach(([x, y, size, open], i) => {
+      const s = t * round * (i % 2 ? 1 : 2) + i * 1.7;
+      const at = { flat: true, x: x * W + Math.sin(s) * 26, y: y * H + Math.cos(s) * 34 };
+      const color = i % 3 ? colors.accent : colors.main;
+      if (open) {
+        stage.draw({ ...at, w: size, h: size, radius: 999, color, alpha: 0.5 });
+        stage.draw({ ...at, w: size - 26, h: size - 26, radius: 999, color: colors.ground });
+      } else stage.draw({ ...at, w: size, h: size, radius: size / 4, rz: s, color, alpha: 0.38 });
+    });
+  }
+
+  /** What is said, where it can be read. */
+  private subtitle(t: number) {
+    if (!this.look.subtitles) return;
+    const now = this.said.find((s) => t >= s.from && t < s.to + 0.05);
+    if (!now) return;
+    const { W, H, words } = this;
+    const wide = this.look.shape === 'wide';
+    const fitted = words.fit(
+      now.text,
+      { w: W * (wide ? 0.62 : 0.8), h: 130 },
+      { most: wide ? 42 : 46, least: 30, weight: 650 },
+    );
+    const y = H - (wide ? 46 : 150) - fitted.height;
+    const box = { flat: true, x: W / 2, y: y + fitted.height / 2 };
+    this.stage.draw({
+      ...box,
+      w: fitted.width + 44,
+      h: fitted.height + 22,
+      radius: 14,
+      color: [0.04, 0.04, 0.05],
+      alpha: 0.82,
+    });
+    words.say(
+      { ...fitted, motion: 'fade' },
+      1e5,
+      { x: W / 2, y, from: 0, to: 1e6, center: true },
+      { text: '#fff', accent: '#fff' },
+    );
+  }
+
+  /** Two slabs of color run over the screen. In their middle the scene changes. */
+  private slabs(local: number) {
+    const { W, H, colors, stage } = this;
+    [
+      [0, colors.accent],
+      [0.09, colors.main],
+    ].forEach(([late, color]) => {
+      const k = span(local, late as number, 0.78 + (late as number), both);
+      if (k <= 0 || k >= 1) return;
+      const x = mix(W * 2.2, -W * 1.2, k) - W * 0.1;
+      stage.draw({
+        flat: true,
+        x,
+        y: H / 2,
+        w: W * 1.35,
+        h: H * 1.6,
+        rz: 0.16,
+        color: color as Rgb,
+      });
+    });
   }
 
   /** Draws the moment `t`. Everything it needs must be loaded. */
@@ -1419,7 +1746,22 @@ export class Film {
       h: H * 1.08,
       tex: this.ground,
     });
+    if (this.look.feel === 'playful') this.toys(t, round);
     const turning = local < TURN && !!before;
+    const hard = this.feel.slabs && turning && part.turn === 'slide';
+    if (hard) {
+      // Before the slabs meet, the old scene is still there.
+      if (local < 0.43) {
+        this.scene(before, before.length - 0.001);
+        this.say({ ...before, words: [before.words[0], 1e6] }, before.length);
+      } else {
+        this.scene(part, local);
+        this.say(part, local);
+      }
+      this.slabs(local);
+      this.over(part, t);
+      return;
+    }
     const wide = this.look.shape === 'wide';
 
     if (turning && part.turn === 'grow') this.grow(before, part, local);
@@ -1444,7 +1786,8 @@ export class Film {
       if (turning && part.turn === 'slide') this.say(before, before.length + local);
       let cam = part.scene.step ? this.cam(part, local) : undefined;
       if (cam && (part.turn === 'slide' || part.turn === 'start') && local < TURN + 0.2) {
-        const k = 1 - span(local, before ? 0.12 : 0, TURN + 0.15);
+        const k =
+          1 - span(local, before ? 0.12 : 0, TURN + 0.15, this.feel.bounce ? pop : undefined);
         cam =
           wide && part.scene.kind === 'screen'
             ? { ...cam, ox: cam.ox + part.side * W * 0.95 * k, yaw: cam.yaw + part.side * 0.5 * k }
@@ -1455,6 +1798,12 @@ export class Film {
     }
     if (turning && part.turn !== 'slide') this.say(before, before.length + local);
     this.say(part, local);
+    this.over(part, t);
+  }
+  /** What stays on top of everything. */
+  private over(part: Part, t: number) {
+    this.corner();
+    this.subtitle(t);
     this.aiNote(part);
   }
 
@@ -1463,7 +1812,8 @@ export class Film {
     const k = 1 - span(local, 0, 0.22, even);
     const [a, b] = [this.ready.get(before.scene.step!), this.ready.get(part.scene.step!)];
     if (k <= 0 || !a || !b || before.scene.step === part.scene.step) return;
-    if (this.shifted.has(`${before.scene.step} ${part.scene.step}`)) return;
+    const key = `${before.scene.step} ${part.scene.step}`;
+    if (this.shifted.has(key) || (before.click !== null && this.openings.get(key))) return;
     this.stage.draw({ x: 0, y: 0, w: a.w, h: a.h, tex: a.full, radius: ROUND, alpha: k });
     if (part.card) this.cursor(part, b, local);
   }
@@ -1480,10 +1830,9 @@ export class Film {
     const k = span(local, 0, 0.62, both);
     const own = this.colorIn(a.small, before.spot!);
     const color = Math.min(...own) > 0.86 ? rgbOf(this.material.color) : own;
-    stage.cam = between(
-      this.endCam(before),
-      this.beside(part, b, 0),
-      span(local, 0, TURN + 0.05, both),
+    stage.cam = this.tilted(
+      part,
+      between(this.endCam(before), this.beside(part, b, 0), span(local, 0, TURN + 0.05, both)),
     );
     if (k < 1) {
       this.window(a, a.full);

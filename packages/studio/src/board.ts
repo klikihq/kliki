@@ -13,6 +13,9 @@ export const BOARD_LIMITS = {
   voiceText: 500,
   cards: 6,
   name: 60,
+  items: 4,
+  itemText: 120,
+  images: 8,
   seconds: 60,
 } as const;
 
@@ -34,6 +37,40 @@ export const paces = ['calm', 'normal', 'quick'] as const;
 export type Pace = (typeof paces)[number];
 export const tracks = ['none', 'calm', 'bright', 'drive'] as const;
 export type Track = (typeof tracks)[number];
+
+/**
+ * How everything moves and looks.
+ * - cinematic: seen from the side, soft light, words rise
+ * - minimal: flat and calm, words fade in
+ * - bold: hard cuts with slabs of color, words slam
+ * - playful: windows bounce, words pop, shapes in the background
+ */
+export const feels = ['cinematic', 'minimal', 'bold', 'playful'] as const;
+export type Feel = (typeof feels)[number];
+/**
+ * - title, end: words, perhaps with a large number
+ * - screen: one screen of the demo, see `shots`
+ * - compare: two screens next to each other, before and after
+ * - devices: a computer with a phone in front of it
+ * - features: up to four things with a line about each
+ * - quote: what a customer said
+ * - logos: who uses it
+ */
+export const kinds = [
+  'title',
+  'screen',
+  'compare',
+  'devices',
+  'features',
+  'quote',
+  'logos',
+  'end',
+] as const;
+export type Kind = (typeof kinds)[number];
+/** Kinds that need a second screen. */
+export const isPair = (kind: Kind) => kind === 'compare' || kind === 'devices';
+/** Before a voice starts, so the picture has changed by then. */
+export const VOICE_AT = 0.25;
 
 /** A place on a screen, in parts of it from 0 to 1. `k`: the element of a saved page that is there. */
 const Part01 = z.number().min(0).max(1);
@@ -61,7 +98,7 @@ export type BoardVoice = z.infer<typeof BoardVoice>;
 
 export const Scene = z.object({
   id: Id,
-  kind: z.enum(['title', 'screen', 'end']),
+  kind: z.enum(kinds),
   /** The screen it shows. A title can stand over one. */
   step: Id.nullable(),
   /** Words between *stars* are in the accent color. */
@@ -80,6 +117,22 @@ export const Scene = z.object({
   /** null = as long as it takes to read or say. */
   seconds: z.number().min(1).max(BOARD_LIMITS.seconds).nullable(),
   voice: BoardVoice.nullable(),
+  /** Seconds before the voice starts. */
+  voiceAt: z.number().min(0).max(20).default(VOICE_AT),
+  /** The second screen of a comparison, or the phone. */
+  other: Id.nullable().default(null),
+  /** Features, or what to call the two screens of a comparison. */
+  items: z
+    .array(
+      z.object({
+        name: z.string().max(BOARD_LIMITS.name),
+        text: z.string().max(BOARD_LIMITS.itemText),
+      }),
+    )
+    .max(BOARD_LIMITS.items)
+    .default([]),
+  /** Logos, or the photo of who said it. */
+  images: z.array(z.uuid()).max(BOARD_LIMITS.images).default([]),
 });
 export type Scene = z.infer<typeof Scene>;
 
@@ -91,6 +144,9 @@ export const Look = z.object({
   effects: z.boolean(),
   /** All screens at once, before the end. */
   wall: z.boolean(),
+  feel: z.enum(feels).default('cinematic'),
+  /** What is said can be read too. */
+  subtitles: z.boolean().default(false),
 });
 export type Look = z.infer<typeof Look>;
 
@@ -100,6 +156,8 @@ export const Board = z
     style: z.enum(['walkthrough', 'launch']),
     look: Look,
     scenes: z.array(Scene).min(1).max(BOARD_LIMITS.scenes),
+    /** What each step looked like when a video was last made, to notice later changes. */
+    filmed: z.record(Id, z.string().max(40)).optional(),
   })
   .refine((b) => new Set(b.scenes.map((s) => s.id)).size === b.scenes.length, 'duplicate scene');
 export type Board = z.infer<typeof Board>;
@@ -111,6 +169,8 @@ export const defaultLook: Look = {
   track: 'bright',
   effects: true,
   wall: true,
+  feel: 'cinematic',
+  subtitles: false,
 };
 
 let made = 0;
@@ -128,6 +188,10 @@ export const newScene = (kind: Scene['kind'], more: Partial<Scene> = {}): Scene 
   button: '',
   seconds: null,
   voice: null,
+  voiceAt: VOICE_AT,
+  other: null,
+  items: [],
+  images: [],
   ...more,
 });
 
@@ -237,9 +301,10 @@ export function fitBoard(board: Board, steps: StepAbout[]): Board {
   const scenes = board.scenes.flatMap((scene): Scene[] => {
     const step = scene.step ? known.get(scene.step) : undefined;
     if (scene.kind === 'screen' && !step?.screen) return [];
+    const other = scene.other && known.get(scene.other)?.screen ? scene.other : null;
     // Only a saved page can be taken apart. For the rest, a place can still be chosen.
     const shot = scene.shot === 'build' && !step?.page ? 'whole' : scene.shot;
-    return [{ ...scene, shot, step: step?.screen ? scene.step : null }];
+    return [{ ...scene, shot, other, step: step?.screen ? scene.step : null }];
   });
   return { ...board, scenes: scenes.length ? scenes : [newScene('title')] };
 }
@@ -247,6 +312,11 @@ export function fitBoard(board: Board, steps: StepAbout[]): Board {
 /** Every sound a storyboard refers to. */
 export const boardAssets = (board: Board): string[] => [
   ...new Set(board.scenes.flatMap((s) => s.voice?.assetId ?? [])),
+];
+
+/** Every picture it refers to: logos, and photos of people. */
+export const boardImages = (board: Board): string[] => [
+  ...new Set(board.scenes.flatMap((s) => s.images)),
 ];
 
 const NAMED = /\{\{\s*([a-z][a-z0-9_]{0,39})\s*\}\}/g;
@@ -279,6 +349,10 @@ export function personal(board: Board, values: Record<string, string>): Board {
       note: has(s.note) ? fillText(s.note, values) : '',
       number: has(s.number) ? fillText(s.number, values) : '',
       button: fillText(s.button, values),
+      items: s.items.map((i) => ({
+        name: fillText(i.name, values),
+        text: fillText(i.text, values),
+      })),
     })),
   };
 }

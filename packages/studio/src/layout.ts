@@ -35,6 +35,8 @@ export type NumberOnPage = {
 export type Parts = {
   blocks: { k: number; box: Box }[];
   numbers: NumberOnPage[];
+  /** Charts and bars, which grow from their start. */
+  charts: { k: number; box: Box }[];
   /** A canvas that knows the fonts of the page. */
   canvas: () => HTMLCanvasElement;
   close: () => void;
@@ -101,9 +103,31 @@ export async function partsOf(page: SavedPage, file: File): Promise<Parts> {
       spacing: style.letterSpacing === 'normal' ? '0px' : style.letterSpacing,
     });
   }
+  const charts: Parts['charts'] = [];
+  for (const el of doc.querySelectorAll('body svg, body canvas, body div, body span')) {
+    if (charts.length >= 14) break;
+    const own = el.closest('[data-k]');
+    const box = own === el ? boxOf(el) : null;
+    if (!box || !seen(el, box)) continue;
+    const drawn = /^(svg|canvas)$/i.test(el.tagName);
+    // An icon is small and square; a chart has many parts.
+    if (drawn && box.w > 130 && box.h > 50 && box.w * box.h < W * H * 0.5) {
+      if (el.tagName !== 'canvas' && el.querySelectorAll('path,rect,line,circle').length < 2)
+        continue;
+      charts.push({ k: kOf(el), box });
+      continue;
+    }
+    // A bar: colored, without words, in a place that is longer than it.
+    if (drawn || el.children.length || el.textContent || box.h < 4 || box.h > 40 || box.w < 24)
+      continue;
+    const place = el.parentElement!.getBoundingClientRect();
+    const bar = Math.abs(place.height - box.h) < 5 && place.width > box.w + 4;
+    if (bar && view.getComputedStyle(el).backgroundColor !== 'rgba(0, 0, 0, 0)')
+      charts.push({ k: kOf(el), box });
+  }
   const canvas = () =>
     doc.createElementNS('http://www.w3.org/1999/xhtml', 'canvas') as HTMLCanvasElement;
-  return { blocks: blocks.slice(0, MOST_BLOCKS), numbers, canvas, close };
+  return { blocks: blocks.slice(0, MOST_BLOCKS), numbers, charts, canvas, close };
 }
 
 export type Counted = {

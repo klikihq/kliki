@@ -1,4 +1,4 @@
-import { clamp, out } from './ease';
+import { clamp, out, pop } from './ease';
 import type { Stage, Tex } from './stage';
 
 /** `glue`: no space before it. */
@@ -19,6 +19,31 @@ export function wordsOf(text: string): Word[][] {
     });
     return words;
   });
+}
+
+/**
+ * How words come: they rise out of an edge, fade in, slam down from above, or pop up.
+ */
+export type Motion = 'rise' | 'fade' | 'slam' | 'pop';
+/** `size`: how large a word is while it comes or goes, and how far it is turned. */
+function moved(motion: Motion, k: number, gone: number, n: number) {
+  const come = (s: number) => clamp(k / s);
+  switch (motion) {
+    case 'slam': {
+      const fast = out(come(0.45));
+      return { scale: (1 + 0.9 * (1 - fast)) * (1 - 0.15 * gone), alpha: clamp(fast * 1.6) - gone };
+    }
+    case 'pop': {
+      const grown = k > 0 ? pop(come(0.85)) : 0;
+      return {
+        scale: grown * (1 - gone),
+        rz: (n % 2 ? 0.16 : -0.16) * (1 - out(k)),
+        alpha: clamp(k * 6),
+      };
+    }
+    default:
+      return { alpha: gone ? 1 - gone : out(k) };
+  }
 }
 
 const RIGHT = /[\u0590-\u08ff\ufb1d-\ufefc]/;
@@ -95,6 +120,7 @@ export class Words {
     private readonly stage: Stage,
     private readonly font: string,
     readonly rtl: boolean,
+    private readonly motion: Motion = 'rise',
   ) {}
 
   private set(ctx: CanvasRenderingContext2D, { size, weight }: Look) {
@@ -185,7 +211,7 @@ export class Words {
 
   /** Words rise one after the other out of an unseen edge, and leave upwards. `x`: the start of the line, or its middle. */
   say(
-    fitted: Fitted,
+    fitted: Fitted & { motion?: Motion },
     t: number,
     at: { x: number; y: number; from: number; to: number; center?: boolean; gap?: number },
     colors: Colored,
@@ -213,7 +239,21 @@ export class Words {
         const shown = out(clamp((t - start) / 0.6));
         const gone = clamp((t - at.to - n * 0.012) / 0.26) ** 3;
         const part = gone ? 1 - gone : shown;
-        if (part > 0.001) {
+        const motion = fitted.motion ?? this.motion;
+        if (part > 0.001 && motion !== 'rise') {
+          const tex = this.tex(w.text, fitted, w.accent ? colors.accent : colors.text);
+          const top = at.y + row * size * LEADING - size * 0.13;
+          this.stage.draw({
+            flat: true,
+            tex,
+            x: x + (dir * w.w) / 2,
+            y: top + tex.h / 2,
+            w: tex.w,
+            h: tex.h,
+            ...moved(motion, clamp((t - start) / 0.6), gone, n),
+            ...(motion === 'fade' ? { y: top + tex.h / 2 + size * 0.14 * (1 - part) } : {}),
+          });
+        } else if (part > 0.001) {
           const tex = this.tex(w.text, fitted, w.accent ? colors.accent : colors.text);
           const top = at.y + row * size * LEADING - size * 0.13;
           const middle = x + (dir * w.w) / 2;

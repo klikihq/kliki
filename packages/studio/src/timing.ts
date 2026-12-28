@@ -1,5 +1,14 @@
 /** When everything in a video happens. Worked out from the storyboard before anything is drawn. */
-import { spread, type Board, type Card, type Pace, type Scene, type Shot } from './board';
+import {
+  isPair,
+  spread,
+  VOICE_AT,
+  type Board,
+  type Card,
+  type Pace,
+  type Scene,
+  type Shot,
+} from './board';
 
 export type Box = { x: number; y: number; w: number; h: number };
 export type ScreenFacts = {
@@ -47,6 +56,10 @@ export type Part = {
   cards: { at: number[]; list: Card[] } | null;
   /** Screens shown together before the end. */
   wall: string[];
+  /** Screens drawn small: two that are compared, or a computer and a phone. */
+  pair: string[];
+  /** When its things come one after the other: features, logos, the second screen. */
+  items: number[];
   /** When the logo of the end comes. */
   logo: number;
 };
@@ -72,13 +85,16 @@ const MOVE = 1;
 const WALL = 2.3;
 /** The window is seen this long before anything leaves it, and one part takes this long. */
 const SEEN = 1;
-const VOICE_AT = 0.25;
 export const STEP_OUT = 0.95;
 const speed: Record<Pace, number> = { calm: 0.75, normal: 1, quick: 1.35 };
 
 /** Seconds somebody needs to read some words, about 19 letters a second. */
-export function reading(scene: Pick<Scene, 'text' | 'note' | 'number'>, pace: Pace): number {
-  const letters = [scene.text, scene.note].join('').replaceAll('*', '').length;
+export function reading(
+  scene: Pick<Scene, 'text' | 'note' | 'number'> & Partial<Pick<Scene, 'items'>>,
+  pace: Pace,
+): number {
+  const more = scene.items?.flatMap((i) => [i.name, i.text]) ?? [];
+  const letters = [scene.text, scene.note, ...more].join('').replaceAll('*', '').length;
   if (!letters && !scene.number) return 0.9 / speed[pace];
   return Math.max(scene.number ? 2.2 : 1.5, Math.min(14, 0.8 + letters / 19) / speed[pace]);
 }
@@ -94,7 +110,7 @@ function spokenAt(cards: Card[], scene: Scene, length: number): number[] | null 
     const found = said.indexOf(c.name.toLowerCase().replace(/…$/, ''), from);
     if (found < 0) return null;
     from = found + 1;
-    const t = VOICE_AT + (found / said.length) * voice.seconds - 0.2;
+    const t = scene.voiceAt + (found / said.length) * voice.seconds - 0.2;
     at.push(Math.max(t, SEEN * 0.8, (at.at(-1) ?? 0) + 0.15));
   }
   return at.at(-1)! + STEP_OUT < length ? at : null;
@@ -105,7 +121,13 @@ export function plan(
   facts: Facts,
   options: { beat?: Beat | null; loop?: boolean; rtl?: boolean } = {},
 ): Plan {
-  const shown = board.scenes.filter((s) => s.kind !== 'screen' || (s.step && facts.screen(s.step)));
+  const there = (step: string | null) => !!step && !!facts.screen(step);
+  const shown = board.scenes.filter((s) =>
+    s.kind === 'screen'
+      ? there(s.step)
+      : // Nothing to show yet: it is still being made.
+        !isPair(s.kind) || (there(s.step) && there(s.other)),
+  );
   const cyclic = !!options.loop && shown.some((s) => s.kind === 'screen');
   // A loop is silent.
   const scenes = cyclic
@@ -131,7 +153,8 @@ export function plan(
   const turnOf = (before: Scene | undefined, now: Scene): Turn => {
     if (!before) return 'start';
     // After the cards there is no window any more.
-    if (!before.step || !now.step || now.kind === 'end' || shotOf(before) === 'cards')
+    const single = (s: Scene) => s.kind === 'screen' || s.kind === 'title';
+    if (!before.step || !now.step || !single(before) || !single(now) || shotOf(before) === 'cards')
       return 'slide';
     if (before.step === now.step || facts.same(before.step, now.step)) return 'stay';
     if (before.kind !== 'screen' || shotOf(before) !== 'click' || now.kind !== 'screen')
@@ -171,6 +194,15 @@ export function plan(
     const wall =
       scene.kind === 'end' && board.look.wall && screens.length >= 3 ? spread(screens, 4) : [];
 
+    const things = isPair(scene.kind)
+      ? 2
+      : scene.kind === 'features'
+        ? scene.items.length
+        : scene.kind === 'logos'
+          ? scene.images.length
+          : 0;
+    const gap = isPair(scene.kind) ? 0.9 : scene.kind === 'features' ? 0.35 : 0.12;
+    const items = Array.from({ length: things }, (_, n) => 0.5 + n * gap);
     /** The scene when its words stay for `read` seconds. */
     const laid = (read: number) => {
       const start =
@@ -180,6 +212,7 @@ export function plan(
         start + read,
         film ? film[1] + 0.25 : 0,
         shot === 'build' ? 2.4 : 0,
+        things ? items.at(-1)! + 1.6 : 0,
         cards.length ? SEEN + (cards.length - 1) * Math.min(each, 0.5) + STEP_OUT + 0.7 : 0,
       );
       if (scene.kind !== 'screen')
@@ -200,7 +233,7 @@ export function plan(
     let read = natural;
     const wanted = Math.max(
       scene.seconds ?? laid(natural).length,
-      scene.voice?.assetId ? scene.voice.seconds + 0.6 : 0,
+      scene.voice?.assetId ? scene.voiceAt + scene.voice.seconds + 0.35 : 0,
     );
     let goal = wanted;
     if (options.beat) {
@@ -244,6 +277,8 @@ export function plan(
           }
         : null,
       wall,
+      pair: isPair(scene.kind) ? [scene.step!, scene.other!] : [],
+      items,
       logo: start,
     });
     from += length;
@@ -263,13 +298,14 @@ export function plan(
       sounds.push({ kind: 'type', at: at(p.typing[0]), seconds: p.typing[1] - p.typing[0] });
     if (p.lift) sounds.push({ kind: 'rise', at: at(p.lift[0]) });
     if (p.cards) for (const t of p.cards.at) sounds.push({ kind: 'pop', at: at(t) });
+    if (p.items.length) for (const t of p.items) sounds.push({ kind: 'pop', at: at(t + 0.1) });
     if (p.shot === 'build') sounds.push({ kind: 'rise', at: at(0.5) });
     if (p.scene.number) sounds.push({ kind: 'count', at: at(p.words[0]), seconds: 1.4 });
     if (p.scene.kind === 'end') sounds.push({ kind: 'chime', at: at(p.logo) });
     const { voice, step } = p.scene;
     if (voice?.assetId)
       voices.push({
-        at: at(VOICE_AT),
+        at: at(p.scene.voiceAt),
         assetId: voice.assetId,
         seconds: voice.seconds,
         index: p.index,
