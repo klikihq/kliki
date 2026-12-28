@@ -161,6 +161,9 @@ function Header({
 const RATIO = { wide: 16 / 9, tall: 9 / 16, square: 1 } as const;
 const tabs = ['scenes', 'look', 'sound', 'people'] as const;
 const nobody: OnePerson = { name: '', company: '', logo: null };
+/** Where the words of a scene can be read. */
+const whenRead = (part: Plan['parts'][number]) =>
+  part.from + Math.min(Math.max(part.words[0], part.items.at(-1) ?? 0) + 1, part.length - 0.2);
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 function Studio(props: Props & Loaded) {
@@ -351,11 +354,18 @@ function Studio(props: Props & Loaded) {
   const readable = shown.look.subtitles;
   const latest = useRef({ film, look: shown.look });
   const open = useRef<{ film: Plan } | null>(null);
+  /** A new scene is shown as soon as the video has it. */
+  const waiting = useRef<string | null>(null);
   useEffect(() => {
     latest.current = { film, look: shown.look };
     if (open.current && open.current.film !== film) {
       open.current.film = film;
       player.current?.change(film);
+      const added = film.parts.find((p) => p.scene.id === waiting.current);
+      if (added) {
+        waiting.current = null;
+        player.current?.seek(whenRead(added));
+      }
     }
   }, [film, shown.look]);
   // Another shape, color, language or logo: everything is drawn anew.
@@ -395,8 +405,8 @@ function Studio(props: Props & Loaded) {
   function choose(id: string | null) {
     setChosen(id);
     const part = film.parts.find((p) => p.scene.id === id);
-    // Where its words can be read.
-    if (part) seek(part.from + Math.min(part.words[0] + 1, part.length - 0.2));
+    waiting.current = part ? null : id;
+    if (part) seek(whenRead(part));
   }
 
   const silent = unspoken(board, sounds).length;

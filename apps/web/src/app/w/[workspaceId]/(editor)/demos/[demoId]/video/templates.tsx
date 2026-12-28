@@ -81,7 +81,7 @@ export function Templates({
 
   return (
     <section className="flex flex-col gap-3 border-t border-line pt-4">
-      <h3 className="text-sm font-semibold">{t('video.templates.title')}</h3>
+      <h2 className="text-sm font-semibold">{t('video.templates.title')}</h2>
       <p className="text-sm text-muted">{t('video.templates.intro')}</p>
       {all?.length ? (
         <>

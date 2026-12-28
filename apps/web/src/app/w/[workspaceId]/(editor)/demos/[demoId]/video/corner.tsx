@@ -100,7 +100,7 @@ export function Corner({
 
   return (
     <section className="flex flex-col gap-3 border-t border-line pt-4">
-      <h3 className="text-sm font-semibold">{t('video.corner.title')}</h3>
+      <h2 className="text-sm font-semibold">{t('video.corner.title')}</h2>
       <p className="text-sm text-muted">{t('video.corner.intro')}</p>
       {camera ? (
         <div className="flex flex-wrap items-center gap-2 text-sm">

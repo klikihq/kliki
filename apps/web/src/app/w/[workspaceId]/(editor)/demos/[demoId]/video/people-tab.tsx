@@ -87,7 +87,7 @@ export function PeopleTab({ person, onPerson, named, onAddNote, onMany }: Props)
 
       <section className="flex flex-col gap-4 border-t border-line pt-4">
         <div>
-          <h3 className="text-sm font-semibold">{t('video.people.many')}</h3>
+          <h2 className="text-sm font-semibold">{t('video.people.many')}</h2>
           <p className="mt-1 text-sm text-muted">{t('video.people.manyHint')}</p>
         </div>
         <Field label={t('video.people.list')}>

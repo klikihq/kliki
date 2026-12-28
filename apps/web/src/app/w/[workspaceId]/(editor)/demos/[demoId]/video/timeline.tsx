@@ -2,7 +2,7 @@
 
 import { BOARD_LIMITS, type Plan, type Scene } from '@kliki/studio';
 import { cn } from '@kliki/ui';
-import { useRef, type KeyboardEvent, type PointerEvent } from 'react';
+import { useEffect, useRef, type KeyboardEvent, type PointerEvent } from 'react';
 import { useT } from '@/components/i18n';
 
 /** So wide is a second at least; longer videos are scrolled. */
@@ -28,6 +28,14 @@ export function Timeline({
   const t = useT();
   const strip = useRef<HTMLDivElement>(null);
   const { seconds } = plan;
+  // The place that is shown stays in sight.
+  useEffect(() => {
+    const window = strip.current?.parentElement;
+    if (!window || window.scrollWidth <= window.clientWidth) return;
+    const at = (now / seconds) * window.scrollWidth;
+    if (at < window.scrollLeft || at > window.scrollLeft + window.clientWidth - 24)
+      window.scrollLeft = at - window.clientWidth / 4;
+  }, [now, seconds]);
   const left = (at: number) => `${(at / seconds) * 100}%`;
 
   /** A handle: dragged, or moved with the arrow keys. */

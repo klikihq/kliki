@@ -33,7 +33,8 @@ async function admin(browser: Browser) {
 }
 const saved = (page: Page) =>
   expect(page.getByRole('status').filter({ hasText: /^Saved$/ })).toBeVisible();
-const scenes = (page: Page) => page.getByRole('list', { name: 'Scenes' }).getByRole('listitem');
+const scenes = (page: Page) =>
+  page.getByRole('list', { name: 'Scenes', exact: true }).getByRole('listitem');
 const clock = (page: Page) => page.getByRole('slider', { name: 'Position in the video' });
 
 type Node = string | { k: number; tag: string; [key: string]: unknown };
@@ -350,6 +351,7 @@ test('AI proposes a short video, without numbers it made up', async ({ browser }
 test('style, new scenes, a template and the timeline', async ({ browser }) => {
   const { context, page } = await admin(browser);
   await page.goto(`${demoUrl}/video`);
+  await expect(scenes(page).first()).toBeVisible();
   const before = await scenes(page).count();
   const add = async (kind: string) => {
     await page.getByRole('button', { name: 'Add a scene' }).click();
@@ -399,9 +401,12 @@ test('style, new scenes, a template and the timeline', async ({ browser }) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   await page.setViewportSize({ width: 1360, height: 860 });
 
-  // Back to the plain storyboard for the tests after this one.
+  // A new storyboard for the tests after this one.
   await page.getByRole('button', { name: 'New storyboard' }).click();
-  await page.getByRole('menuitem', { name: 'Whole demo' }).click();
+  await page.getByRole('menuitem', { name: 'Video with AI' }).click();
+  await page.getByRole('button', { name: 'Write the storyboard' }).click();
+  await expect(page.getByText('Here is a first version. Change what you like.')).toBeVisible();
+  await openTab(page, 'Scenes');
   await expect(scenes(page)).toHaveCount(5);
   await openTab(page, 'Look');
   await page.getByLabel('Style').selectOption('cinematic');
@@ -436,6 +441,9 @@ test('the video is spoken, made and downloaded', async ({ browser }) => {
   await page.getByRole('button', { name: 'Speak 3 scenes' }).click();
   await expect(page.getByText('Every scene with words is spoken.')).toBeVisible();
   await saved(page);
+  // Somebody in the corner, from a file.
+  await page.getByLabel('Film', { exact: true }).setInputFiles('../apps/web/test/clip.mp4');
+  await expect(page.getByText(/^clip\.mp4, \d+ seconds$/)).toBeVisible();
   await page.screenshot({ path: 'test-results/video-sound.png' });
 
   const total = Number(await clock(page).getAttribute('max'));
@@ -537,7 +545,7 @@ test('everything for social media, and a page with the video', async ({ browser 
   await dialog.getByLabel('What to make').selectOption('link');
   await dialog.getByRole('button', { name: 'Make it and get a link' }).click();
   await expect(dialog.getByText('Done. The page is online.')).toBeVisible({ timeout: 110_000 });
-  const url = await dialog.getByLabel('Orders tour').inputValue();
+  const url = await dialog.getByRole('textbox', { name: 'Orders tour' }).inputValue();
   await page.screenshot({ path: 'test-results/video-link.png' });
 
   const visitor = await browser.newContext(asVisitor({}));
@@ -566,6 +574,27 @@ test('everything for social media, and a page with the video', async ({ browser 
     return dialog.getByText(/^Opened/).textContent();
   };
   await expect.poll(counted, { timeout: 30_000 }).toMatch(/^Opened 1, played 1/);
+
+  // A screen that was recorded again since the last video is pointed out. Here the video only
+  // remembers another one.
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  await openTab(page, 'Scenes');
+  await page.getByRole('button', { name: 'Add a scene' }).click();
+  await page.getByRole('menuitem', { name: 'Screen', exact: true }).click();
+  await page.route('**/storyboard', async (route) => {
+    const body = route.request().postDataJSON() as {
+      board: { scenes: { step: string | null }[]; filmed: Record<string, string> };
+    };
+    for (const { step } of body.board.scenes) if (step) body.board.filmed[step] = 'another';
+    await route.continue({ postData: JSON.stringify(body) });
+  });
+  await page.getByLabel('Words', { exact: true }).fill('Look at this');
+  await saved(page);
+  await page.unroute('**/storyboard');
+  await page.reload();
+  await expect(page.getByText(/^One scene shows a screen that was recorded again/)).toBeVisible();
+  await page.getByRole('button', { name: 'Make it again' }).click();
+  await dialog.getByLabel('What to make').selectOption('link');
   await dialog.getByRole('button', { name: 'Delete the page of Orders tour' }).click();
   await expect(dialog.getByText(/^Opened/)).toHaveCount(0);
   expect((await watching.reload())!.status()).toBe(404);

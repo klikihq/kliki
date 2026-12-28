@@ -113,12 +113,16 @@ export function plan(
   options: { beat?: Beat | null; loop?: boolean; rtl?: boolean } = {},
 ): Plan {
   const there = (step: string | null) => !!step && !!facts.screen(step);
-  const shown = board.scenes.filter((s) =>
-    s.kind === 'screen'
-      ? there(s.step)
-      : // Nothing to show yet: it is still being made.
-        !isPair(s.kind) || (there(s.step) && there(s.other)),
-  );
+  const shown = board.scenes
+    .filter((s) =>
+      s.kind === 'screen'
+        ? there(s.step)
+        : // Nothing to show yet: it is still being made.
+          !isPair(s.kind) || (there(s.step) && there(s.other)),
+    )
+    .map((s) =>
+      s.kind === 'features' ? { ...s, items: s.items.filter((i) => i.name || i.text) } : s,
+    );
   const cyclic = !!options.loop && shown.some((s) => s.kind === 'screen');
   // A loop is silent.
   const scenes = cyclic

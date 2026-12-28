@@ -122,7 +122,7 @@ export function SoundTab(props: Props) {
         {t('video.sound.effects')}
       </label>
       <section className="flex flex-col gap-3 border-t border-line pt-4">
-        <h3 className="text-sm font-semibold">{t('video.sound.voice')}</h3>
+        <h2 className="text-sm font-semibold">{t('video.sound.voice')}</h2>
         <Voices {...props} />
       </section>
       <Corner camera={props.camera} onCamera={props.onCamera} />
