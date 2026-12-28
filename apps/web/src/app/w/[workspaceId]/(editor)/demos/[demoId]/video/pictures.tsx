@@ -48,7 +48,7 @@ export function Pictures({
             >
               {/* eslint-disable-next-line @next/next/no-img-element -- a private file */}
               <img
-                src={`/api/assets/${id}/picture`}
+                src={`/api/assets/${encodeURIComponent(id)}/picture`}
                 alt={t('video.pictures.n', { n: i + 1 })}
                 className="h-8 max-w-24 object-contain"
               />

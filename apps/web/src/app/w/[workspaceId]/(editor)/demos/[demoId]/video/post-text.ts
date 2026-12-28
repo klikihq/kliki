@@ -16,7 +16,7 @@ export function postText(board: Board): string {
   return `${[
     first ? plain(first.text) : '',
     points.map((p) => `• ${p}`).join('\n'),
-    end ? plain([end.text, end.button].filter(Boolean).join('\n').replace('\n', ' → ')) : '',
+    end ? [end.text, end.button].map(plain).filter(Boolean).join(' → ') : '',
   ]
     .filter(Boolean)
     .join('\n\n')}\n`;
