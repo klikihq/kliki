@@ -5,7 +5,7 @@
  */
 import type { Captured } from './capture';
 import { cleanPage } from './clean';
-import { absolute, INCOMPLETE, onlyFonts } from './css';
+import { absolute, INCOMPLETE, onlyFonts, withoutImports } from './css';
 import { PAGE_LIMITS, type CapturedNode } from './types';
 
 /** Puts the copies of embedded pages in their places. */
@@ -48,19 +48,13 @@ export async function fillSheets(
   const read = async (url: string, depth: number): Promise<string | null> => {
     const css = await fetchText(url);
     if (css === null) return null;
-    const parts: string[] = [];
-    const rest = css.replace(
-      /@import\s+(?:url\(\s*)?["']?([^"')\s;]+)["']?\s*\)?([^;]*);/gi,
-      (_, address: string, media: string) => {
-        parts.push(address, media.trim());
-        return '';
-      },
-    );
+    const { rest, imports } = withoutImports(css);
     const before: string[] = [];
     if (depth < 3)
-      for (let i = 0; i < parts.length; i += 2) {
-        const inner = await read(new URL(parts[i]!, url).href, depth + 1).catch(() => null);
-        const media = parts[i + 1]!;
+      for (const { address, media } of imports) {
+        const inner = await Promise.resolve()
+          .then(() => read(new URL(address, url).href, depth + 1))
+          .catch(() => null);
         if (inner)
           before.push(media && !/layer|supports/.test(media) ? `@media ${media}{${inner}}` : inner);
       }

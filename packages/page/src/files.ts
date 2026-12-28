@@ -5,8 +5,14 @@ export const FILE = 'file:';
 const ADDRESSES = new Set(['src', 'href']);
 const IN_CSS = /url\("file:([\w-]+)"\)/g;
 
+/**
+ * Up to 0.6.1 an import was cut at a ";" in its address. What was left of it, such as
+ * '1,900&display=swap");', made browsers skip the next rules. No rule starts like that.
+ */
+const LEFTOVER = /(^|[\n}])(?:[^{}"'()\s]*["']?\)[^{}"'();]*;)+/g;
+
 export const addressesInCss = (css: string, file: (id: string) => string) =>
-  css.replace(IN_CSS, (_, id: string) => `url("${file(id)}")`);
+  css.replace(LEFTOVER, '$1').replace(IN_CSS, (_, id: string) => `url("${file(id)}")`);
 
 export function addressInAttribute(name: string, value: string, file: (id: string) => string) {
   if (ADDRESSES.has(name) && value.startsWith(FILE)) return file(value.slice(FILE.length));

@@ -11,6 +11,8 @@ import {
   type PageNode,
 } from './index';
 import { attributesInCss, cleanCss, fontName, onlyFonts } from './css';
+import { addressesInCss } from './files';
+import { fillSheets } from './prepare';
 
 let id = 0;
 type Child = CapturedNode | string;
@@ -286,6 +288,9 @@ describe('hostile or private leftovers', () => {
       '\\"'.repeat(n),
       "\\'".repeat(n),
       '@import '.repeat(n) + '{',
+      '@import url('.repeat(n),
+      '@import url(' + ' '.repeat(n) + '"',
+      `@import ${'"a'.repeat(n)}`,
       `url(${' '.repeat(n)}x`,
       'url("'.repeat(n),
       '/*'.repeat(n),
@@ -332,5 +337,50 @@ describe('hostile or private leftovers', () => {
     expect(
       cleanCss('a{content:"x\n}b{background:url(https://evil.example/a)}', none),
     ).not.toContain('evil');
+  });
+});
+
+describe('style sheets that load others', () => {
+  const font = 'https://fonts.example/css2?family=M:ital,wght@0,100..900;1,100..900&display=swap';
+  const rules = '*,:after{--a: ;color:red}\n/*! reset\n*/*,:after{border:0 solid}.b{color:blue}';
+
+  it('keeps the rules after an address with a semicolon in it', () => {
+    for (const address of [`url("${font}")`, `url('${font}')`, `url(${font})`, `"${font}"`])
+      expect(cleanCss(`@import ${address} screen;${rules}`, () => null)).toBe(
+        rules.replace('/*! reset\n*/', ''),
+      );
+  });
+
+  it('repairs pages that were saved with what was left of such an address', () => {
+    const show = (css: string) => addressesInCss(css, (id) => id);
+    const left = '1,100..900&display=swap");';
+    expect(show(left + rules)).toBe(rules);
+    expect(show(`a{b:c}\n${left}0,9')screen;${rules}`)).toBe(`a{b:c}\n${rules}`);
+    const fine = 'a:is(b){c:d}\n.e:not(.f),g{h:url("x;y)")}@media (min-width:1px){i{j:k}}';
+    expect(show(fine)).toBe(fine);
+    const start = performance.now();
+    for (const slow of ['a', ';', '}', '\n', ');', '")', '\n;']) show(slow.repeat(200_000));
+    expect(performance.now() - start).toBeLessThan(2000);
+  });
+
+  it('fetches them by their whole address', async () => {
+    const link = {
+      type: 2,
+      tagName: 'link',
+      attributes: { rel: 'stylesheet', href: 'https://a.example/css/x.css' },
+    } as unknown as CapturedNode;
+    const asked: string[] = [];
+    await fillSheets(link, (url) => {
+      asked.push(url);
+      return Promise.resolve(
+        url.endsWith('x.css')
+          ? `/* @import "no.css"; */@import url("${font}");@import 'more.css' print;${rules}`
+          : `.from{order:${asked.length}}`,
+      );
+    });
+    expect(asked).toEqual(['https://a.example/css/x.css', font, 'https://a.example/css/more.css']);
+    const css = String(link.attributes?._cssText);
+    expect(css).toContain('.from{order:2}\n@media print{.from{order:3}}\n');
+    expect(css).toContain('*,:after{border:0 solid}');
   });
 });

@@ -3,7 +3,7 @@
 // always taken, also when it isn't closed. Trying again further on would take hours
 // for a style sheet made for that.
 const ADDRESS =
-  /\/\*[\s\S]*?(?:\*\/|$)|url\(\s*(?!\s)(?:"((?:[^"\\\n\r\f]|\\[\s\S])*)"|'((?:[^'\\\n\r\f]|\\[\s\S])*)'|((?:[^\s"'()\\]|\\[\s\S])*))\s*\)|@import[^;{}]*;?|"(?:[^"\\\n\r\f]|\\[\s\S])*"?|'(?:[^'\\\n\r\f]|\\[\s\S])*'?/gi;
+  /\/\*[\s\S]*?(?:\*\/|$)|url\(\s*(?!\s)(?:"((?:[^"\\\n\r\f]|\\[\s\S])*)"|'((?:[^'\\\n\r\f]|\\[\s\S])*)'|((?:[^\s"'()\\]|\\[\s\S])*))\s*\)|@import(?:url\(\s*[^\s"')][^)]*\)?|"(?:[^"\\\n\r\f]|\\[\s\S])*"?|'(?:[^'\\\n\r\f]|\\[\s\S])*'?|[^;{}"'])*;?|"(?:[^"\\\n\r\f]|\\[\s\S])*"?|'(?:[^'\\\n\r\f]|\\[\s\S])*'?/gi;
 
 const unescape = (text: string) =>
   text.replace(/\\(?:([0-9a-f]{1,6})\s?|([\s\S]))/gi, (_, hex: string, other: string) => {
@@ -34,6 +34,25 @@ export function cleanCss(css: string, file: (url: string) => string | null): str
       // Nothing in a style element may end it.
       .replace(/<(?=[/!])/g, '\\3c ')
   );
+}
+
+const IMPORT =
+  /^@import\s*(?:url\(\s*)?(?:"((?:[^"\\]|\\[\s\S])*)"|'((?:[^'\\]|\\[\s\S])*)'|([^\s"')]+))\s*\)?([\s\S]*)$/i;
+/** Takes the style sheets it loads out of a style sheet. Their addresses may hold a ";". */
+export function withoutImports(css: string) {
+  const imports: { address: string; media: string }[] = [];
+  const rest = css.replace(ADDRESS, (whole) => {
+    if (!whole.startsWith('@')) return whole;
+    const found = IMPORT.exec(whole);
+    const address = found && (found[1] ?? found[2] ?? found[3]);
+    if (address)
+      imports.push({
+        address: unescape(address).trim(),
+        media: found[4]!.replace(/;$/, '').trim(),
+      });
+    return '';
+  });
+  return { rest, imports };
 }
 
 /** Names of attributes that style sheets look at. Others hold data nobody sees. */

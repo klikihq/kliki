@@ -3,6 +3,15 @@
 Versions follow [Semantic Versioning](https://semver.org). Until 1.0, a new middle number can bring changes
 you have to act on; they are marked **Action needed**.
 
+## Unreleased
+
+### Fixed
+
+- **Recorded web pages could lose their borders, rounded buttons and spacing.** It happened when a site's style sheet
+  loads a font from an address with a semicolon in it, as many Google Fonts addresses have: the rules right after it
+  were lost. Demos you already recorded are repaired too. The browser recorder no longer saves pages like that: update
+  it as well.
+
 ## 0.6.1 (2026-12-27)
 
 ### Fixed
