@@ -84,8 +84,10 @@ export function reading(
   scene: Pick<Scene, 'text' | 'note' | 'number'> & Partial<Pick<Scene, 'items'>>,
   pace: Pace,
 ): number {
-  const more = scene.items?.flatMap((i) => [i.name, i.text]) ?? [];
-  const letters = [scene.text, scene.note, ...more].join('').replaceAll('*', '').length;
+  const count = (texts: string[]) => texts.join('').replaceAll('*', '').length;
+  // Short lines in cards are taken in at a glance.
+  const more = count(scene.items?.flatMap((i) => [i.name, i.text]) ?? []) / 2;
+  const letters = count([scene.text, scene.note]) + more;
   if (!letters && !scene.number) return 0.9 / speed[pace];
   return Math.max(scene.number ? 2.2 : 1.5, Math.min(14, 0.8 + letters / 19) / speed[pace]);
 }

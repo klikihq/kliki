@@ -163,6 +163,31 @@ function features(kit: Kit, part: Part, t: number) {
   const w = (area.w - gap * (columns - 1)) / columns;
   const h = Math.min((area.h - gap * (rows - 1)) / rows, wide ? 460 : 330);
   const from = top + (area.h - (h * rows + gap * (rows - 1))) / 2;
+  const pad = Math.min(46, w * 0.1);
+  // The number stands above the words, or beside them where there is little height.
+  const aside = wide ? 0 : 88;
+  const above = wide ? 86 : 0;
+  const inner = w - pad * 2 - aside;
+  /** All cards have letters of the same size: the one that fits the longest text. */
+  const even = (
+    texts: string[],
+    box: { w: number; h: number },
+    sizes: { most: number; least: number; weight: number },
+  ) => {
+    const most = Math.min(...texts.map((s) => words.fit(s, box, sizes).size));
+    return texts.map((s) => words.fit(s, box, { ...sizes, most }));
+  };
+  const names = even(
+    items.map((i) => i.name),
+    { w: inner, h: 130 },
+    { most: 60, least: 28, weight: 750 },
+  );
+  const highest = Math.max(...names.map((n) => n.height));
+  const abouts = even(
+    items.map((i) => i.text),
+    { w: inner, h: h - pad * 2 - above - 12 - highest },
+    { most: 42, least: 22, weight: 500 },
+  );
   items.forEach((item, i) => {
     const at = part.items[i]!;
     const k = span(t, at, at + 0.7, kit.bounce ? pop : undefined);
@@ -174,9 +199,9 @@ function features(kit: Kit, part: Part, t: number) {
     const box = { flat: true, x, y, w, h, radius: 34, alpha: clamp(k * 3) };
     kit.shadow(box, 60, 0.35 * k);
     stage.draw({ ...box, color: surface(colors) });
-    const pad = Math.min(46, w * 0.12);
     const left = words.rtl ? x + w / 2 - pad : x - w / 2 + pad;
     const start = y - h / 2 + pad;
+    const text = left + (words.rtl ? -1 : 1) * aside;
     // A mark in the color of the theme, instead of an icon nobody chose.
     stage.draw({
       flat: true,
@@ -202,21 +227,14 @@ function features(kit: Kit, part: Part, t: number) {
       },
       { text: on, accent: on },
     );
-    const inner = w - pad * 2;
-    const name = words.fit(item.name, { w: inner, h: 120 }, { most: 50, least: 28, weight: 750 });
     const color = { text: css(colors.text), accent: css(colors.accent) };
-    words.say(name, t, { ...still, x: left, y: start + 86 }, color);
+    words.say(names[i]!, t, { ...still, x: text, y: start + above }, color);
     if (!item.text) return;
-    const about = words.fit(
-      item.text,
-      { w: inner, h: h - pad * 2 - 96 - name.height },
-      { most: 32, least: 22, weight: 500 },
-    );
     const soft = css(colors.text, 0.78);
     words.say(
-      about,
+      abouts[i]!,
       t,
-      { ...still, x: left, y: start + 98 + name.height, gap: 0.03 },
+      { ...still, x: text, y: start + above + 12 + names[i]!.height, gap: 0.03 },
       { text: soft, accent: color.accent },
     );
   });

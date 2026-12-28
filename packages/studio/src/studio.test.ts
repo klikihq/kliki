@@ -19,7 +19,7 @@ import { colorsFrom, contrast, fromLch, rgbOf, toLch } from './colors';
 import { countAt, countOf } from './layout';
 import { beatOfTrack, effect, findBeat, mixdown, music, RATE, type Stereo } from './sound';
 import { plan, TURN, type Facts } from './timing';
-import { together, wordsOf, wrap } from './words';
+import { balanced, together, wordsOf, wrap } from './words';
 
 const step = (id: string, more: Partial<StepAbout> = {}): StepAbout => ({
   id,
@@ -533,4 +533,15 @@ describe('scenes without a window', () => {
     expect(film.parts[1]!.items).toHaveLength(3);
     expect(film.parts[1]!.length).toBeGreaterThan(film.parts[1]!.items[2]! + 1);
   });
+});
+
+it('no word stands alone in the last line of a headline', () => {
+  const lines = (make: typeof wrap, text: string, width: number) =>
+    make(wordsOf(text), width, (s) => s.length * 10, 10).map((l) => l.map((w) => w.text).join(' '));
+  const text = 'WhatsApp templates written by AI';
+  expect(lines(wrap, text, 290)).toEqual(['WhatsApp templates written by', 'AI']);
+  expect(lines(balanced, text, 290)).toEqual(['WhatsApp templates', 'written by AI']);
+  // What fits, or can only be broken, stays as it is.
+  expect(lines(balanced, 'All here', 290)).toEqual(['All here']);
+  expect(lines(balanced, 'aaaaaaaaaa', 40)).toEqual(lines(wrap, 'aaaaaaaaaa', 40));
 });

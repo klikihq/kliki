@@ -113,6 +113,27 @@ export function wrap(
   return lines;
 }
 
+/** The same number of lines, but about equally long: no word stands alone in the last one. */
+export function balanced(
+  rows: Word[][],
+  width: number,
+  measure: (text: string) => number,
+  space: number,
+): Placed[][] {
+  let best = wrap(rows, width, measure, space);
+  const longest = Math.max(0, ...rows.flat().map((w) => measure(w.text)));
+  // One line for each row needs nothing, and words that must be broken stay as they are.
+  if (best.length <= rows.length || longest > width) return best;
+  let [low, high] = [longest, width];
+  for (let n = 0; n < 7; n++) {
+    const middle = (low + high) / 2;
+    const lines = wrap(rows, middle, measure, space);
+    if (lines.length > best.length) low = middle;
+    else [best, high] = [lines, middle];
+  }
+  return best;
+}
+
 export class Words {
   private readonly made = new Map<string, Tex>();
   private readonly ctx = document.createElement('canvas').getContext('2d')!;
@@ -140,7 +161,12 @@ export class Words {
     const rows = rtl ? together(wordsOf(text)) : wordsOf(text);
     for (let size = sizes.most; ; size = Math.max(sizes.least, size * 0.92)) {
       this.set(this.ctx, { size, weight });
-      const measure = (s: string) => this.ctx.measureText(s).width;
+      const known = new Map<string, number>();
+      const measure = (s: string) => {
+        const w = known.get(s) ?? this.ctx.measureText(s).width;
+        known.set(s, w);
+        return w;
+      };
       const space = measure(' ');
       const longest = Math.max(
         0,
@@ -148,7 +174,7 @@ export class Words {
           .flat()
           .map((w) => measure(w.text)),
       );
-      const lines = wrap(rows, box.w, measure, space);
+      const lines = balanced(rows, box.w, measure, space);
       const height = lines.length * size * LEADING;
       const small = size <= sizes.least;
       if (small || (height <= box.h && longest <= box.w)) {
