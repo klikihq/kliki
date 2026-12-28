@@ -3,7 +3,7 @@
 import {
   BOARD_LIMITS,
   newScene,
-  possibleShots,
+  shots,
   type Board,
   type Plan,
   type Scene,
@@ -27,18 +27,22 @@ import {
 } from '@kliki/ui';
 import { useState } from 'react';
 import { useT } from '@/components/i18n';
+import type { DemoFacts } from './material';
+import { PickDialog, type Picture } from './pick';
 
 type Props = {
   board: Board;
   plan: Plan | null;
   steps: StepAbout[];
   chosen: string | null;
+  facts: DemoFacts;
+  picture: Picture | null;
   onChoose: (id: string | null) => void;
   /** `of` names what is changed, so typing is undone as one. */
   onChange: (board: Board, of: string) => void;
 };
 
-export function Scenes({ board, plan, steps, chosen, onChoose, onChange }: Props) {
+export function Scenes({ board, plan, steps, chosen, facts, picture, onChoose, onChange }: Props) {
   const t = useT();
   const { scenes } = board;
   const screens = steps.filter((s) => s.screen);
@@ -66,7 +70,7 @@ export function Scenes({ board, plan, steps, chosen, onChoose, onChange }: Props
         ? newScene('screen', {
             step: step!.id,
             text: step!.caption.slice(0, BOARD_LIMITS.text),
-            shot: possibleShots(step).at(step!.clicked ? 1 : -1) ?? 'whole',
+            shot: step!.clicked ? 'click' : step!.cards?.length ? 'cards' : 'whole',
           })
         : newScene(kind);
     const before =
@@ -113,6 +117,8 @@ export function Scenes({ board, plan, steps, chosen, onChoose, onChange }: Props
                 <SceneForm
                   scene={scene}
                   steps={steps}
+                  facts={facts}
+                  picture={picture}
                   onEdit={(more, of) => edit(scene.id, more, of)}
                   onUp={i ? () => move(i, -1) : null}
                   onDown={i < scenes.length - 1 ? () => move(i, 1) : null}
@@ -156,6 +162,8 @@ export function Scenes({ board, plan, steps, chosen, onChoose, onChange }: Props
 function SceneForm({
   scene,
   steps,
+  facts,
+  picture,
   onEdit,
   onUp,
   onDown,
@@ -163,6 +171,8 @@ function SceneForm({
 }: {
   scene: Scene;
   steps: StepAbout[];
+  facts: DemoFacts;
+  picture: Picture | null;
   onEdit: (more: Partial<Scene>, of: string) => void;
   onUp: (() => void) | null;
   onDown: (() => void) | null;
@@ -170,7 +180,14 @@ function SceneForm({
 }) {
   const t = useT();
   const step = steps.find((s) => s.id === scene.step);
-  const possible = possibleShots(step);
+  const possible = shots.filter((s) => s !== 'build' || step?.page);
+  const [picking, setPicking] = useState(false);
+  const found = scene.step ? facts.found(scene.step) : undefined;
+  /** What steps out when nobody chose. */
+  const best = found?.groups[0] ?? [];
+  const cards = scene.cards.length ? scene.cards : best;
+  const pickable = scene.shot !== 'whole' && scene.shot !== 'build';
+  const missing = scene.shot === 'cards' ? cards.length < 2 : !scene.focus && !step?.spot;
   // Typed freely; only a usable number changes the video.
   const [seconds, setSeconds] = useState(scene.seconds === null ? '' : String(scene.seconds));
   return (
@@ -194,8 +211,9 @@ function SceneForm({
               value={scene.step ?? ''}
               onChange={(e) => {
                 const next = steps.find((s) => s.id === e.target.value);
-                const shot = possibleShots(next).includes(scene.shot) ? scene.shot : 'whole';
-                onEdit({ step: next?.id ?? null, shot }, 'step');
+                const shot = scene.shot === 'build' && !next?.page ? 'whole' : scene.shot;
+                // What was chosen on the other screen isn't on this one.
+                onEdit({ step: next?.id ?? null, shot, focus: null, cards: [] }, 'step');
               }}
             >
               {scene.kind === 'title' ? <option value="">{t('video.scenes.noStep')}</option> : null}
@@ -228,6 +246,63 @@ function SceneForm({
             </Select>
           )}
         </Field>
+      ) : null}
+      {scene.kind === 'screen' && scene.step && pickable ? (
+        <div className="flex flex-col items-start gap-2 text-sm">
+          <p className={missing ? 'text-danger-ink' : 'text-muted'}>
+            {scene.shot === 'cards'
+              ? cards.length > 1
+                ? t('video.pick.cardsNow', { names: cards.map((c) => c.name).join(', ') })
+                : t('video.pick.noCards')
+              : scene.focus
+                ? t('video.pick.focusNow')
+                : t(step?.spot ? 'video.pick.hotspotNow' : 'video.pick.noFocus')}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={!picture}
+              onClick={() => setPicking(true)}
+            >
+              {t('video.pick.open')}
+            </Button>
+            {scene.shot === 'cards' && cards.length > 1 ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() =>
+                  onEdit(
+                    {
+                      text: cards
+                        .map((c) => `${c.name}.`)
+                        .join(' ')
+                        .slice(0, BOARD_LIMITS.text),
+                    },
+                    'names',
+                  )
+                }
+              >
+                {t('video.pick.asWords')}
+              </Button>
+            ) : null}
+          </div>
+          {picture ? (
+            <PickDialog
+              open={picking}
+              onOpenChange={setPicking}
+              step={scene.step}
+              picture={picture}
+              found={found}
+              kind={scene.shot === 'cards' ? 'cards' : 'focus'}
+              cards={cards}
+              focus={scene.focus}
+              hotspot={!!step?.spot}
+              onCards={(next) => onEdit({ cards: next }, 'cards')}
+              onFocus={(next) => onEdit({ focus: next }, 'focus')}
+            />
+          ) : null}
+        </div>
       ) : null}
       {scene.kind === 'end' ? (
         <Field label={t('video.scenes.button')}>

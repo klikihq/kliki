@@ -5,6 +5,7 @@ import { direction } from '@kliki/player';
 import { languageName } from '@kliki/schema';
 import {
   BOARD_LIMITS,
+  check,
   fillText,
   fitBoard,
   namesIn,
@@ -13,7 +14,6 @@ import {
   plan,
   walkthrough,
   type Board,
-  type Facts,
   type Material,
   type Plan,
   type Stereo,
@@ -50,6 +50,7 @@ import { beatFor, soundFor, type OwnMusic, type Sounds } from './make';
 import { MakeDialog, type Target } from './make-dialog';
 import {
   clipSound,
+  type DemoFacts,
   demoSounds,
   factsOf,
   materialOf,
@@ -75,7 +76,7 @@ type Props = {
   canManageAi: boolean;
   canManageSpeech: boolean;
 };
-type Loaded = { demo: Demo; facts: Facts; logo: Still | null };
+type Loaded = { demo: Demo; facts: DemoFacts; logo: Still | null };
 
 const problemOf = (error: unknown): MessageKey =>
   error instanceof FilmError
@@ -166,9 +167,10 @@ function Studio(props: Props & Loaded) {
   const [dialog, setDialog] = useState<'launch' | 'make' | null>(null);
   const [many, setMany] = useState<Target[] | null>(null);
   const [fresh, setFresh] = useState(false);
+  const [tab, setTab] = useState<(typeof tabs)[number]>('scenes');
 
   const local = useMemo(() => translated(demo, language || null), [demo, language]);
-  const steps = useMemo(() => stepsAbout(local), [local]);
+  const steps = useMemo(() => stepsAbout(local, facts), [local, facts]);
   const rtl = direction(local.language) === 'rtl';
   const first = useMemo(
     () =>
@@ -209,6 +211,11 @@ function Studio(props: Props & Loaded) {
   const film = useMemo(
     () => plan(shown, facts, { beat: beatFor(shown.look, own), rtl }),
     [shown, facts, own, rtl],
+  );
+
+  const problems = useMemo(
+    () => check(board, film, { steps, facts, words: facts.words }),
+    [board, film, steps, facts],
   );
 
   const known = useRef(sounds);
@@ -468,7 +475,11 @@ function Studio(props: Props & Loaded) {
         </section>
 
         <aside className="flex min-h-0 w-full flex-col border-t border-line lg:w-104 lg:border-t-0 lg:border-l">
-          <Tabs defaultValue="scenes" className="flex min-h-0 flex-1 flex-col">
+          <Tabs
+            value={tab}
+            onValueChange={(name) => setTab(tabs.find((x) => x === name) ?? 'scenes')}
+            className="flex min-h-0 flex-1 flex-col"
+          >
             <div className="p-3 pb-0">
               <TabsList aria-label={t('video.tabsLabel')}>
                 {tabs.map((name) => (
@@ -484,6 +495,8 @@ function Studio(props: Props & Loaded) {
                 plan={film}
                 steps={steps}
                 chosen={chosen}
+                facts={facts}
+                picture={material?.picture ?? null}
                 onChoose={choose}
                 onChange={set}
               />
@@ -577,6 +590,13 @@ function Studio(props: Props & Loaded) {
         rtl={rtl}
         sounds={heard}
         materialFor={materialFor}
+        problems={problems}
+        onFix={(next) => set(next)}
+        onShow={(id) => {
+          setDialog(null);
+          setTab('scenes');
+          choose(id);
+        }}
         now={() => now}
         unspoken={silent}
       />

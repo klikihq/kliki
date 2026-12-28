@@ -2342,13 +2342,15 @@
         "whole": "The whole window",
         "click": "Close up, with a click",
         "lift": "One part comes forward",
-        "build": "The page builds itself"
+        "build": "The page builds itself",
+        "cards": "Cards step out"
       },
       "shotHint": {
         "whole": "Good for an overview.",
-        "click": "Goes to the hotspot and clicks it.",
-        "lift": "Brings the hotspot forward and dims the rest.",
-        "build": "Its parts fly in and its numbers count up."
+        "click": "Goes to the hotspot, or to a place you choose, and clicks it.",
+        "lift": "Brings the hotspot, or a part you choose, forward and dims the rest.",
+        "build": "Its parts fly in and its numbers count up.",
+        "cards": "Parts that belong together leave the screen one by one and line up under the words."
       },
       "button": "Button",
       "seconds": "Seconds",
@@ -2461,6 +2463,48 @@
       "musicSize": "This music file is too large. Up to 40 MB is possible.",
       "failed": "The video couldn't be made. Try again, choose a lower quality, or use another browser.",
       "offline": "No connection. Your changes are saved as soon as it is back."
+    },
+    "pick": {
+      "open": "Choose on the screen",
+      "titleFocus": "What should the video go to?",
+      "titleCards": "Which parts should step out?",
+      "intro": "Click a part of the screen, or draw a box around it.",
+      "cardsNow": "Steps out: {names}.",
+      "noCards": "Nothing on this screen was found that belongs together. Choose 2 to 6 parts yourself, or the whole window is shown.",
+      "focusNow": "Goes to the place you chose.",
+      "hotspotNow": "Goes to the hotspot.",
+      "noFocus": "This step has no hotspot. Choose a place, or the whole window is shown.",
+      "asWords": "Use the names as words",
+      "suggestions": "Suggestions",
+      "list": "Parts, in the order they step out",
+      "name": "Name of part {n}",
+      "unnamed": "Part {n}",
+      "add": "Add a part by name",
+      "place": "Choose by name",
+      "choose": "Choose…",
+      "useHotspot": "Use the hotspot instead",
+      "automatic": "Back to the suggestion",
+      "full": "Up to {max} parts are possible.",
+      "earlier": "Move {name} earlier",
+      "later": "Move {name} later",
+      "remove": "Remove {name}",
+      "done": "Done",
+      "screen": "The screen. Click the part you mean."
+    },
+    "checks": {
+      "title": "Worth a look before you make it",
+      "fix": "Fix",
+      "show": "Show",
+      "fine": "Checked: nothing stands out.",
+      "scene": "Scene {n}:",
+      "short": "It is over before its words can be read.",
+      "small": "A whole computer screen is too small to read on a phone. Show a part of it.",
+      "empty": "The screen looks empty: it says “{found}”.",
+      "private": "An email address can be seen: {found}.",
+      "place": "No place was chosen for this shot, so the whole window is shown.",
+      "noEnd": "There is no end scene, so nobody hears what to do next.",
+      "noButton": "The end has no button that says what to do next.",
+      "long": "It is longer than 90 seconds. Most people stop watching before."
     }
   }
 }

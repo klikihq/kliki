@@ -1,10 +1,19 @@
 'use client';
 
 import type { MessageKey } from '@kliki/i18n';
-import { NoStage, plan, type Board, type Facts, type Material, type Still } from '@kliki/studio';
+import {
+  NoStage,
+  plan,
+  type Board,
+  type Facts,
+  type Material,
+  type Problem,
+  type Still,
+} from '@kliki/studio';
 import { Alert, Button, Dialog, DialogContent, Field, Select } from '@kliki/ui';
 import { useEffect, useRef, useState } from 'react';
 import { useT } from '@/components/i18n';
+import { Checks } from './checks';
 import { FilmError } from '../film';
 import { fileName, saveFile } from '../save-file';
 import {
@@ -40,6 +49,9 @@ type Props = {
   /** Where the player stands. */
   now: () => number;
   unspoken: number;
+  problems: Problem[];
+  onFix: (board: Board) => void;
+  onShow: (scene: string) => void;
 };
 
 export function MakeDialog(props: Props) {
@@ -226,6 +238,9 @@ function Make(props: Props & { busy: boolean; setBusy: (busy: boolean) => void }
           <p className="text-sm text-muted">{t('video.make.hint')}</p>
         </>
       ) : null}
+      {busy || kind === 'picture' ? null : (
+        <Checks board={board} problems={props.problems} onFix={props.onFix} onShow={props.onShow} />
+      )}
       {props.unspoken && (many || kind === 'video') ? (
         <Alert tone="info">{t('video.make.unspoken', { count: props.unspoken })}</Alert>
       ) : null}

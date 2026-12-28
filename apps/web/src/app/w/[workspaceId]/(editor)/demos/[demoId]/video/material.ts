@@ -2,13 +2,22 @@ import { sameElement, textsOf, type SavedPage } from '@kliki/page';
 import { direction, type PlayerStep } from '@kliki/player';
 import { fingerprint } from '@kliki/schema';
 import { BOARD_LIMITS } from '@kliki/studio/board';
-import type { Facts, Material, ScreenFacts, StepAbout, Still, Stereo } from '@kliki/studio';
+import {
+  lookAt,
+  type Facts,
+  type Found,
+  type Material,
+  type ScreenFacts,
+  type StepAbout,
+  type Still,
+  type Stereo,
+} from '@kliki/studio';
 import { FilmError } from '../film';
 import { address, bytes, clipOf, idOf, pictureOf, soundOf, type Demo } from '../exports/source';
 
 /** Turns a demo into what the video engine works with. */
 
-export const stepsAbout = (demo: Demo): StepAbout[] =>
+export const stepsAbout = (demo: Demo, facts?: DemoFacts): StepAbout[] =>
   demo.data.steps.map((s) => ({
     id: s.id,
     screen: !!(s.image || s.page),
@@ -17,6 +26,7 @@ export const stepsAbout = (demo: Demo): StepAbout[] =>
     caption: s.caption,
     spot: !!s.hotspot,
     clicked: !!s.hotspot && s.hotspot.style !== 'spotlight',
+    cards: facts?.cards?.(s.id)?.map((c) => c.name),
     page: !!s.page && !!demo.file.pages[idOf(s.page.src)],
     voice: s.voice?.src
       ? {
@@ -87,8 +97,17 @@ function tagOf(page: SavedPage, k: number): string {
   return look(page.root);
 }
 
+export type DemoFacts = Facts & {
+  /** What can be pointed at on a saved page. */
+  found: (step: string) => Found | undefined;
+  /** What can be read on a saved page. */
+  words: (step: string) => string;
+};
+/** So many pages are opened at the same time. */
+const AT_ONCE = 4;
+
 /** Looks through the demo once, so the timing can be worked out without waiting. */
-export async function factsOf(demo: Demo, signal?: AbortSignal): Promise<Facts> {
+export async function factsOf(demo: Demo, signal?: AbortSignal): Promise<DemoFacts> {
   const steps = new Map(demo.data.steps.map((s) => [s.id, s]));
   const screens = new Map<string, ScreenFacts>();
   const thumbs = new Map<string, number[] | null>();
@@ -108,6 +127,24 @@ export async function factsOf(demo: Demo, signal?: AbortSignal): Promise<Facts> 
     if (page) words.set(s.id, wordsOf(page));
     else thumbs.set(s.id, await dots(demo, s));
   }
+  const found = new Map<string, Found>();
+  const files = demo.file.pageFiles;
+  const file = (id: string) => (files[id] ? address(files[id]) : 'data:,');
+  const waiting = demo.data.steps.filter((s) => words.has(s.id));
+  await Promise.all(
+    Array.from({ length: AT_ONCE }, async () => {
+      for (let s = waiting.shift(); s; s = waiting.shift()) {
+        signal?.throwIfAborted();
+        const about = {
+          spot: screens.get(s.id)!.spot,
+          words: `${s.heading ?? ''} ${s.caption}`,
+        };
+        // A page that can't be looked through is shown as it is.
+        const got = await lookAt(pageOf(demo, s)!, file, about).catch(() => null);
+        if (got) found.set(s.id, got);
+      }
+    }),
+  );
   const memory = new Map<string, boolean>();
   const same = (a: string, b: string): boolean => {
     const key = `${a} ${b}`;
@@ -120,7 +157,11 @@ export async function factsOf(demo: Demo, signal?: AbortSignal): Promise<Facts> 
       const [d, e] = [thumbs.get(a), thumbs.get(b)];
       if (p && q) {
         const both = [...p].filter((w) => q.has(w)).length;
-        alike = both / Math.max(1, p.size + q.size - both) > 0.72;
+        const least = Math.min(p.size, q.size);
+        alike =
+          both / Math.max(1, p.size + q.size - both) > 0.72 ||
+          // A list that was filtered, or a page with a menu opened.
+          (both / Math.max(1, least) > 0.9 && least > Math.max(p.size, q.size) * 0.35);
       } else
         alike = !!d && !!e && d.reduce((n, v, i) => n + Math.abs(v - e[i]!), 0) / d.length < 0.035;
     }
@@ -129,6 +170,9 @@ export async function factsOf(demo: Demo, signal?: AbortSignal): Promise<Facts> 
   };
   return {
     screen: (id) => screens.get(id),
+    found: (id) => found.get(id),
+    cards: (id) => found.get(id)?.groups[0],
+    words: (id) => [...(words.get(id) ?? [])].join('\n'),
     same,
     typed: (a, b) => {
       const [from, to] = [pageOf(demo, steps.get(a)), pageOf(demo, steps.get(b))];

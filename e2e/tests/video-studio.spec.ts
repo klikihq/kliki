@@ -203,6 +203,30 @@ test('a demo has a video at once, and its scenes can be changed', async ({ brows
   await saved(page);
   await page.screenshot({ path: 'test-results/video-scenes.png' });
 
+  // The three tiles were found on the page. Two of them are enough here.
+  await scenes(page).nth(2).getByRole('button').first().click();
+  await expect(page.getByLabel('How it is shown')).toHaveValue('cards');
+  await expect(page.getByText('Steps out: Orders this month, On time, Late.')).toBeVisible();
+  await page.getByRole('button', { name: 'Choose on the screen' }).click();
+  const pick = page.getByRole('dialog', { name: 'Which parts should step out?' });
+  await expect(pick.getByRole('listitem')).toHaveCount(3);
+  await page.screenshot({ path: 'test-results/video-pick.png' });
+  const inDialog = await new AxeBuilder({ page }).analyze();
+  expect(inDialog.violations.map((v) => `${v.id}: ${v.nodes[0]?.html}`)).toEqual([]);
+  await pick.getByRole('button', { name: 'Remove Late' }).click();
+  // The first tile, on the picture itself.
+  const picture = (await pick.getByRole('img').boundingBox())!;
+  const tile = { x: picture.width * 0.15, y: picture.height * 0.27 };
+  await pick.getByRole('img').click({ position: tile });
+  await expect(pick.getByRole('listitem')).toHaveCount(1);
+  await pick.getByRole('img').click({ position: tile });
+  await expect(pick.getByRole('listitem')).toHaveCount(2);
+  await pick.getByRole('button', { name: 'Done' }).click();
+  await expect(page.getByText('Steps out: On time, Orders this month.')).toBeVisible();
+  await page.getByRole('button', { name: 'Use the names as words' }).click();
+  await expect(page.getByLabel('Words')).toHaveValue('On time. Orders this month.');
+  await saved(page);
+
   // Another shape, and back again with undo.
   await openTab(page, 'Look');
   await page

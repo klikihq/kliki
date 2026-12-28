@@ -11,6 +11,8 @@ export const BOARD_LIMITS = {
   number: 14,
   button: 40,
   voiceText: 500,
+  cards: 6,
+  name: 60,
   seconds: 60,
 } as const;
 
@@ -20,8 +22,9 @@ export const BOARD_LIMITS = {
  * - click: up close, with a cursor that clicks
  * - lift: one part comes out of the window
  * - build: the page puts itself together and its numbers count up
+ * - cards: some parts that belong together leave the window and line up under the words
  */
-export const shots = ['whole', 'click', 'lift', 'build'] as const;
+export const shots = ['whole', 'click', 'lift', 'build', 'cards'] as const;
 export type Shot = (typeof shots)[number];
 export const shapes = ['wide', 'tall', 'square'] as const;
 export type Shape = (typeof shapes)[number];
@@ -31,6 +34,19 @@ export const paces = ['calm', 'normal', 'quick'] as const;
 export type Pace = (typeof paces)[number];
 export const tracks = ['none', 'calm', 'bright', 'drive'] as const;
 export type Track = (typeof tracks)[number];
+
+/** A place on a screen, in parts of it from 0 to 1. `k`: the element of a saved page that is there. */
+const Part01 = z.number().min(0).max(1);
+export const Place = z.object({
+  k: z.number().int().nullable(),
+  x: Part01,
+  y: Part01,
+  w: Part01,
+  h: Part01,
+});
+export type Place = z.infer<typeof Place>;
+export const Card = Place.extend({ name: z.string().max(BOARD_LIMITS.name) });
+export type Card = z.infer<typeof Card>;
 
 const Id = z.string().regex(/^[\w-]{1,64}$/);
 export const BoardVoice = z.object({
@@ -55,6 +71,10 @@ export const Scene = z.object({
   /** Counts up, very large. */
   number: z.string().max(BOARD_LIMITS.number),
   shot: z.enum(shots),
+  /** What to go to instead of the hotspot. */
+  focus: Place.nullable().default(null),
+  /** What steps out. Empty = what fits best. */
+  cards: z.array(Card).max(BOARD_LIMITS.cards).default([]),
   /** At the end. */
   button: z.string().max(BOARD_LIMITS.button),
   /** null = as long as it takes to read or say. */
@@ -103,6 +123,8 @@ export const newScene = (kind: Scene['kind'], more: Partial<Scene> = {}): Scene 
   note: '',
   number: '',
   shot: 'whole',
+  focus: null,
+  cards: [],
   button: '',
   seconds: null,
   voice: null,
@@ -123,17 +145,24 @@ export type StepAbout = {
   clicked: boolean;
   /** A saved page, which can be taken apart. */
   page: boolean;
+  /** The names of parts that belong together and can step out. */
+  cards?: string[];
   /** A voiceover it already has. */
   voice?: BoardVoice | null;
 };
 
-export const possibleShots = (step: StepAbout | undefined): Shot[] =>
+/** What works at once. Close-ups need a place to go to: the hotspot, or one that was chosen. */
+export const possibleShots = (
+  step: StepAbout | undefined,
+  scene?: Pick<Scene, 'focus' | 'cards'>,
+): Shot[] =>
   !step?.screen
     ? ['whole']
     : [
         'whole',
-        ...(step.spot ? (['click', 'lift'] as const) : []),
+        ...(step.spot || scene?.focus ? (['click', 'lift'] as const) : []),
         ...(step.page ? (['build'] as const) : []),
+        ...(step.cards?.length || scene?.cards.length ? (['cards'] as const) : []),
       ];
 
 /** The storyboard of a whole demo, without AI. */
@@ -153,6 +182,14 @@ export function walkthrough(
       step: first?.id ?? null,
     }),
   ];
+  // The same cards step out only once.
+  const shown = new Set<string>();
+  const isNew = (cards: string[] | undefined) => {
+    const key = cards?.join('\n');
+    if (!key || shown.has(key)) return false;
+    shown.add(key);
+    return true;
+  };
   for (const step of steps) {
     if (step === opening) continue;
     if (step.chapter)
@@ -167,7 +204,14 @@ export function walkthrough(
         newScene('screen', {
           step: step.id,
           text: cut(step.caption, BOARD_LIMITS.text),
-          shot: !step.spot ? 'whole' : step.clicked ? 'click' : 'lift',
+          shot:
+            step.clicked && step.spot
+              ? 'click'
+              : isNew(step.cards)
+                ? 'cards'
+                : step.spot
+                  ? 'lift'
+                  : 'whole',
           voice: step.voice ?? null,
         }),
       );
@@ -193,7 +237,8 @@ export function fitBoard(board: Board, steps: StepAbout[]): Board {
   const scenes = board.scenes.flatMap((scene): Scene[] => {
     const step = scene.step ? known.get(scene.step) : undefined;
     if (scene.kind === 'screen' && !step?.screen) return [];
-    const shot = possibleShots(step).includes(scene.shot) ? scene.shot : 'whole';
+    // Only a saved page can be taken apart. For the rest, a place can still be chosen.
+    const shot = scene.shot === 'build' && !step?.page ? 'whole' : scene.shot;
     return [{ ...scene, shot, step: step?.screen ? scene.step : null }];
   });
   return { ...board, scenes: scenes.length ? scenes : [newScene('title')] };

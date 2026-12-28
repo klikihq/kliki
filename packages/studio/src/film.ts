@@ -1,11 +1,12 @@
 /** Draws a video from its storyboard, any moment of it. */
 import type { SavedPage } from '@kliki/page';
-import type { Look, Scene } from './board';
+import type { Card, Look, Scene } from './board';
 import { colorsFrom, contrast, css, rgbOf, type Colors, type Rgb } from './colors';
 import { between, both, camera, clamp, even, into, mix, pop, REST, span, type Key } from './ease';
 import { countAt, countOf, pageWithout, partsOf, type NumberOnPage } from './layout';
+import { changeOf, rowsOf } from './places';
 import { Stage, type Camera, type Quad, type Tex } from './stage';
-import { partAt, TURN, type Box, type Part, type Plan, type ScreenFacts } from './timing';
+import { partAt, STEP_OUT, TURN, type Box, type Part, type Plan, type ScreenFacts } from './timing';
 import { Words, type Fitted } from './words';
 
 export type Still = {
@@ -44,6 +45,8 @@ export const sizeOf = (shape: Look['shape']) => {
 /** The bar above a window, in the units of the room. */
 const BAR = 38;
 const ROUND = 16;
+/** A list has changed after this many seconds. */
+const SHIFT = 1.15;
 
 type Loaded = {
   /** The page in the room, without its bar. */
@@ -51,9 +54,10 @@ type Loaded = {
   h: number;
   phone: boolean;
   full: Tex;
-  spot: Box | null;
-  /** The color of what is clicked. */
-  spotColor: Rgb | null;
+  /** A small copy, to look up colors. */
+  small: HTMLCanvasElement;
+  /** The page without what steps out of it. */
+  holes: Map<string, Tex>;
   build: {
     plate: Tex;
     blocks: Box[];
@@ -84,6 +88,17 @@ function sketch(
   paint(canvas.getContext('2d')!);
   return canvas;
 }
+
+/** Elements that are taken out of a page together, or nothing where a place was drawn by hand. */
+const holesOf = (cards: Card[]) =>
+  cards.every((c) => c.k !== null) ? cards.map((c) => c.k).join() : '';
+/** A list that changes from one screen to the next. */
+type Shift = {
+  plate: Tex;
+  going: Box[];
+  staying: { from: Box; to: Box }[];
+  coming: Box[];
+};
 
 const shut = (l: Loaded | null) => {
   l?.clip?.moving.close();
@@ -136,11 +151,16 @@ export class Film {
 
   /** Changes what happens, but not how it looks. What is loaded stays. */
   replan(plan: Plan) {
-    const builds = (p: Plan) =>
-      new Set(p.parts.flatMap((x) => (x.shot === 'build' && x.scene.step ? [x.scene.step] : [])));
-    const [had, has] = [builds(this.plan), builds(plan)];
+    /** What a screen has to be taken apart for. */
+    const needs = (p: Plan, step: string) =>
+      p.parts
+        .filter((x) => x.scene.step === step)
+        .map((x) => (x.shot === 'build' ? 'build' : x.cards ? holesOf(x.cards.list) : ''))
+        .filter(Boolean)
+        .sort()
+        .join('|');
     for (const step of [...this.loaded.keys()])
-      if (had.has(step) !== has.has(step)) this.forget(step);
+      if (needs(this.plan, step) !== needs(plan, step)) this.forget(step);
     this.plan = plan;
     this.blocks.clear();
     this.cams.clear();
@@ -309,17 +329,17 @@ export class Film {
       w: b.w * scale,
       h: b.h * scale,
     });
-    const s = facts.spot;
-    const spot =
-      s && room({ x: s.x * W, y: s.y * H, w: Math.max(8, s.w * W), h: Math.max(8, s.h * H) });
     const full = stage.texture(picture);
     const loaded: Loaded = {
       w,
       h,
       phone,
       full,
-      spot,
-      spotColor: s ? this.colorIn(picture, s) : null,
+      small: sketch(Math.min(800, W), (Math.min(800, W) * H) / W, (ctx) => {
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(picture, 0, 0, ctx.canvas.width, ctx.canvas.height);
+      }),
+      holes: new Map(),
       build: null,
       clip: null,
       layout: null,
@@ -361,6 +381,22 @@ export class Film {
           // Then the page comes as a whole.
         }
     }
+    for (const p of uses) {
+      const key = p.cards && holesOf(p.cards.list);
+      const source = key && !loaded.holes.has(key) ? material.page(step) : null;
+      if (!key || !source) continue;
+      const without = await pageWithout(
+        source.page,
+        source.file,
+        new Set(p.cards!.list.map((c) => c.k!)),
+      )
+        .then(flat)
+        .catch(() => null);
+      if (!without) continue;
+      const tex = stage.texture(without);
+      loaded.textures.push(tex);
+      loaded.holes.set(key, tex);
+    }
     if (uses.some((p) => p.clip)) {
       const moving = await material.clip(step);
       if (moving) loaded.clip = { moving, at: -1 };
@@ -393,7 +429,60 @@ export class Film {
     return [middle(0), middle(1), middle(2)];
   }
 
+  /** What a scene goes to, in the room. */
+  private spot(part: Part, l: Loaded): Box | null {
+    return part.spot && this.inRoom(l, part.spot);
+  }
+  private inRoom(l: Loaded, s: Box): Box {
+    const [w, h] = [Math.max(6, s.w * l.w), Math.max(6, s.h * l.h)];
+    return { x: s.x * l.w + w / 2 - l.w / 2, y: s.y * l.h + h / 2 - l.h / 2, w, h };
+  }
+
+  private readonly shifts = new Map<string, Promise<void>>();
+  private readonly shifted = new Map<string, Shift>();
+  /** Finds out how a list changes from one screen to the next. */
+  private shift(a: string, b: string): Promise<void> {
+    const key = `${a} ${b}`;
+    const have = this.shifts.get(key);
+    if (have) return have;
+    const made = (async () => {
+      const [from, to] = [this.material.page(a), this.material.page(b)];
+      if (!from || !to || a === b) return;
+      const change = changeOf(await rowsOf(from.page, from.file), await rowsOf(to.page, to.file));
+      const l = change && (await this.load1(b));
+      if (!change || !l || this.closed) return;
+      const [W, H] = [to.page.width, to.page.height];
+      const plain = await pageWithout(to.page, to.file, new Set(change.rows));
+      const scale = Math.min(2, 3200 / Math.max(W, H));
+      const plate = this.stage.texture(
+        sketch(W * scale, H * scale, (ctx) => {
+          ctx.fillStyle = '#fff';
+          ctx.fillRect(0, 0, W * scale, H * scale);
+          ctx.drawImage(plain, 0, 0, W * scale, H * scale);
+        }),
+      );
+      const room = (x: Box) => this.inRoom(l, { x: x.x / W, y: x.y / H, w: x.w / W, h: x.h / H });
+      this.shifted.set(key, {
+        plate,
+        going: change.going.map(room),
+        staying: change.staying.map((s) => ({ from: room(s.from), to: room(s.to) })),
+        coming: change.coming.map(room),
+      });
+    })();
+    // Then the screens only fade.
+    const safe = made.catch(() => undefined);
+    this.shifts.set(key, safe);
+    return safe;
+  }
+
   private forget(step: string) {
+    for (const key of [...this.shifts.keys()])
+      if (key.split(' ').includes(step)) {
+        this.shifts.delete(key);
+        const old = this.shifted.get(key);
+        this.shifted.delete(key);
+        if (old) this.stage.free(old.plate);
+      }
     const waiting = this.loaded.get(step);
     this.loaded.delete(step);
     const l = this.ready.get(step);
@@ -415,6 +504,9 @@ export class Film {
     for (const step of [...this.loaded.keys()]) if (!steps.has(step)) this.forget(step);
     const now = wanted.filter((p) => p.index <= part.index || part.typing);
     await Promise.all(now.flatMap((p) => (p.scene.step ? [this.load1(p.scene.step)] : [])));
+    const [last] = part.index ? [parts[part.index - 1]!] : [];
+    if (part.turn === 'stay' && t - part.from < SHIFT && last?.scene.step && part.scene.step)
+      await this.shift(last.scene.step, part.scene.step);
     // The one after can come while this one shows.
     for (const step of steps) void this.load1(step).catch(() => undefined);
     for (const step of part.wall) if (!this.small.has(step)) await this.loadSmall(step);
@@ -492,9 +584,8 @@ export class Film {
     };
   }
 
-  private close1(l: Loaded, card: boolean): Camera {
+  private close1(l: Loaded, b: Box, card: boolean): Camera {
     const { W, H } = this;
-    const b = l.spot!;
     const least = Math.min(W / l.w, H / (l.h + BAR)) * 1.12;
     const zoom = clamp(Math.min((W * 0.42) / b.w, (H * 0.3) / b.h), least, Math.max(least, 2.3));
     /** Keeps the window filling the picture where it can. */
@@ -528,7 +619,9 @@ export class Film {
   private cam(part: Part, local: number): Camera {
     const l = part.scene.step ? this.ready.get(part.scene.step) : null;
     if (!l) return REST;
+    const { W, H } = this;
     const before = this.plan.parts[part.index - 1];
+    const spot = this.spot(part, l);
     const keys: Key[] = [];
     const goesOn = (part.turn === 'stay' || part.turn === 'grow') && !!before;
     const start = goesOn ? this.endCam(before) : null;
@@ -539,8 +632,23 @@ export class Film {
       );
       return camera(keys, local);
     }
-    if (part.card && l.spot) {
-      const close = this.close1(l, true);
+    if (part.cards) {
+      const [first, end] = [part.cards.at[0]!, part.cards.at.at(-1)! + STEP_OUT];
+      const zoom = Math.min((W * 0.86) / l.w, (H * 0.84) / (l.h + BAR));
+      const front = { ...REST, zoom, oy: 16 };
+      keys.push(
+        { t: 0, cam: start ?? { ...front, yaw: 0.16 * part.side, pitch: 0.08 } },
+        {
+          t: first,
+          cam: { ...front, yaw: 0.05 * part.side, pitch: 0.03 },
+          ease: start ? both : even,
+        },
+        { t: end, cam: front },
+      );
+      return camera(keys, local);
+    }
+    if (part.card && spot) {
+      const close = this.close1(l, spot, true);
       const nearer = { ...close, zoom: close.zoom * 1.035 };
       keys.push(
         { t: 0, cam: start ?? close },
@@ -551,8 +659,8 @@ export class Film {
     }
     const [a, b] = [this.beside(part, l, 0), this.beside(part, l, 1)];
     keys.push({ t: 0, cam: start ?? a }, { t: start ? TURN + 0.05 : 0.01, cam: a });
-    if (part.move !== null && l.spot) {
-      const close = this.close1(l, false);
+    if (part.move !== null && spot) {
+      const close = this.close1(l, spot, false);
       keys.push(
         { t: Math.max(TURN + 0.1, part.move), cam: b, ease: even },
         { t: part.move + 1, cam: close },
@@ -638,11 +746,13 @@ export class Film {
   }
 
   private cursor(part: Part, l: Loaded, local: number) {
-    if (part.click === null || !l.spot) return;
+    const spot = this.spot(part, l);
+    if (part.click === null || !spot) return;
     const { stage } = this;
-    const [tx, ty] = [l.spot.x, l.spot.y + Math.min(l.spot.h * 0.12, 6)];
+    const [tx, ty] = [spot.x, spot.y + Math.min(spot.h * 0.12, 6)];
     const before = this.plan.parts[part.index - 1];
-    const old = part.card && before?.click ? this.ready.get(before.scene.step!)?.spot : null;
+    const from = part.card && before?.click ? this.ready.get(before.scene.step!) : null;
+    const old = from ? this.spot(before!, from) : null;
     const begin = part.move !== null ? part.move + 0.1 : 0.15;
     const arrive = part.click - 0.12;
     if (local < (old ? 0 : begin)) return;
@@ -686,27 +796,31 @@ export class Film {
       this.building(l, local);
       return;
     }
-    if (part.lift && l.spot) {
+    if (part.cards) {
+      this.steppingOut(part, part.cards, l, tex, local);
+      return;
+    }
+    const spot = this.spot(part, l);
+    if (part.lift && spot) {
       const back = inside === 'stay' ? 1 - span(local, part.length - 0.4, part.length, both) : 1;
       const k = span(local, part.lift[0], part.lift[0] + 0.75, both) * back;
       this.window(l, tex, { dim: 0.42 * k });
-      if (k > 0) this.lifted(l, tex, k);
+      if (k > 0) this.lifted(l, spot, tex, k);
       return;
     }
-    this.window(l, tex);
-    if (part.click !== null && l.spot) {
+    if (!this.shifting(part, l, local)) this.window(l, tex);
+    if (part.click !== null && spot) {
       const lit =
         span(local, part.click - 0.45, part.click - 0.15) *
         (1 - span(local, part.length + 0.05, part.length + 0.3));
-      if (lit > 0) this.outline(l, tex, lit);
+      if (lit > 0) this.outline(l, spot, tex, lit);
       this.typing(part, l, local);
       this.cursor(part, l, local);
     }
   }
 
   /** A line around what is clicked. */
-  private outline(l: Loaded, tex: Tex, k: number) {
-    const b = l.spot!;
+  private outline(l: Loaded, b: Box, tex: Tex, k: number) {
     const line = 5 / this.stage.cam.zoom + 1;
     const radius = Math.min(14, b.h / 3);
     this.stage.draw({
@@ -720,8 +834,158 @@ export class Film {
     this.stage.draw(this.cutout(l, tex, b, { radius }));
   }
 
-  private lifted(l: Loaded, tex: Tex, k: number) {
-    const b = l.spot!;
+  /** Rows that don't fit leave, the others close up, and new ones come in below. */
+  private shifting(part: Part, l: Loaded, local: number): boolean {
+    const before = this.plan.parts[part.index - 1];
+    if (part.turn !== 'stay' || local >= SHIFT || !before?.scene.step) return false;
+    const shift = this.shifted.get(`${before.scene.step} ${part.scene.step}`);
+    const old = this.ready.get(before.scene.step);
+    if (!shift || !old) return false;
+    const { stage } = this;
+    this.window(l, shift.plate);
+    // Everything around the list changes at once.
+    stage.draw({
+      x: 0,
+      y: 0,
+      w: old.w,
+      h: old.h,
+      tex: old.full,
+      radius: ROUND,
+      alpha: 1 - span(local, 0, 0.2, even),
+    });
+    shift.going.forEach((b, i) => {
+      const k = span(local, 0.15 + i * 0.045, 0.6 + i * 0.045, into);
+      stage.draw({
+        ...this.cutout(old, old.full, b),
+        x: b.x + k * 380,
+        z: k * 120,
+        rz: k * 0.05,
+        alpha: 1 - k,
+      });
+    });
+    shift.coming.forEach((b, i) => {
+      const from = Math.min(0.5, 0.35 + i * 0.05);
+      const k = span(local, from, SHIFT - 0.05);
+      stage.draw({ ...this.cutout(l, l.full, b), y: b.y + 90 * (1 - k), alpha: k });
+    });
+    for (const { from, to } of shift.staying) {
+      const k = span(local, 0.3, SHIFT - 0.1, both);
+      stage.draw({
+        ...this.cutout(old, old.full, from),
+        y: mix(from.y, to.y, k),
+        alpha: 1 - span(local, SHIFT - 0.2, SHIFT, even),
+      });
+    }
+    for (const { to } of shift.staying)
+      stage.draw({
+        ...this.cutout(l, l.full, to),
+        alpha: span(local, SHIFT - 0.25, SHIFT - 0.1, even),
+      });
+    return true;
+  }
+
+  /** Where the cards line up, on the screen: as large as they fit under the words. */
+  private lineUp(part: Part, l: Loaded, cards: Box[]): Box[] {
+    const { W, H } = this;
+    const block = this.block(part);
+    const wide = this.look.shape === 'wide';
+    const top = block.height ? this.wordsTop() + block.height + (wide ? 50 : 70) : 70;
+    const area = { w: W - (wide ? 150 : 90), h: H - top - (wide ? 70 : 110) };
+    const [cw, ch] = [Math.max(...cards.map((c) => c.w)), Math.max(...cards.map((c) => c.h))];
+    const gap = wide ? 34 : 28;
+    let best = { scale: 0, columns: 1 };
+    for (let columns = 1; columns <= cards.length; columns++) {
+      const rows = Math.ceil(cards.length / columns);
+      const scale = Math.min(
+        2.5,
+        (area.w - gap * (columns - 1)) / columns / cw,
+        (area.h - gap * (rows - 1)) / rows / ch,
+      );
+      // One row, unless two make them clearly larger.
+      if (scale > best.scale * (columns === cards.length ? 0.72 : 1.02)) best = { scale, columns };
+    }
+    const { scale, columns } = best;
+    const rows = Math.ceil(cards.length / columns);
+    const high = rows * ch * scale + gap * (rows - 1);
+    return cards.map((c, i) => {
+      const row = Math.floor(i / columns);
+      const many = Math.min(columns, cards.length - row * columns);
+      const at = (i % columns) - (many - 1) / 2;
+      return {
+        x: W / 2 + (this.words.rtl ? -1 : 1) * at * (cw * scale + gap),
+        y: top + (area.h - high) / 2 + (row + 0.5) * ch * scale + row * gap,
+        w: c.w * scale,
+        h: c.h * scale,
+      };
+    });
+  }
+  /** Where words over a row of cards begin. */
+  private wordsTop() {
+    return { wide: 90, tall: 210, square: 70 }[this.look.shape];
+  }
+
+  /** Cards leave the window one by one and line up, while the window sinks. */
+  private steppingOut(
+    part: Part,
+    { at, list }: NonNullable<Part['cards']>,
+    l: Loaded,
+    tex: Tex,
+    local: number,
+  ) {
+    const { stage, H, W } = this;
+    const { cam } = stage;
+    const boxes = list.map((c) => this.inRoom(l, c));
+    const [first, last] = [at[0]!, at.at(-1)!];
+    const sink = span(local, first + 0.25, last + STEP_OUT, both);
+    const down = (sink * H * 1.05) / cam.zoom;
+    const plate = l.holes.get(holesOf(list));
+    if (sink < 1) {
+      const dim = 0.55 * span(local, first, first + 0.6, both);
+      const whole = local < first;
+      this.window(l, whole ? tex : (plate ?? tex), { y: down, dim });
+      if (!whole && !plate)
+        // A place that was drawn by hand is covered with the color next to it.
+        list.forEach((c, i) => {
+          if (local < at[i]!) return;
+          const edge = { x: c.x, y: Math.max(0, c.y - 0.012), w: c.w, h: 0.008 };
+          const b = boxes[i]!;
+          stage.draw({
+            ...b,
+            y: b.y + down,
+            w: b.w + 2,
+            h: b.h + 2,
+            color: this.colorIn(l.small, edge),
+            dim,
+          });
+        });
+    }
+    if (local < first) return;
+    this.lineUp(part, l, boxes).forEach((to, i) => {
+      const from = boxes[i]!;
+      const k = span(local, at[i]!, at[i]! + STEP_OUT, both);
+      const target = {
+        x: (to.x - W / 2 - cam.ox) / cam.zoom + cam.x,
+        y: (to.y - H / 2 - cam.oy) / cam.zoom + cam.y,
+      };
+      const after = local - at[i]! - STEP_OUT;
+      const bob = after > 0 ? Math.sin(after * 1.6 + i) * 5 * Math.min(1, after) : 0;
+      const lean = i - (list.length - 1) / 2;
+      const q: Quad = {
+        ...this.cutout(l, tex, from),
+        x: mix(from.x, target.x, k),
+        y: mix(from.y + down * (1 - k), target.y + bob, k) - Math.sin(k * Math.PI) * 40,
+        z: Math.sin(k * Math.PI) * 160,
+        ry: -lean * 0.12 * Math.sin(k * Math.PI),
+        w: mix(from.w, to.w / cam.zoom, k),
+        h: mix(from.h, to.h / cam.zoom, k),
+        radius: mix(Math.min(8, from.h / 6), Math.min(26, to.h / 8) / cam.zoom, k),
+      };
+      if (k > 0) this.shadow(q, mix(4, 60, k), 0.5 * Math.min(1, k * 2));
+      stage.draw(q);
+    });
+  }
+
+  private lifted(l: Loaded, b: Box, tex: Tex, k: number) {
     const grow = clamp(Math.min((l.w * 0.6) / b.w, (l.h * 0.5) / b.h), 1.08, 2.4);
     const m = mix(1, grow, k);
     // It comes a little to the middle, but never so far that its old place shows.
@@ -814,7 +1078,7 @@ export class Film {
     const next = step ? this.ready.get(step) : null;
     if (!next || Math.abs(next.w - l.w) > 1) return;
     const k = span(local, part.typing[0], part.typing[1], even);
-    const b = l.spot!;
+    const b = this.spot(part, l)!;
     const edge = 5;
     const wide = Math.max(1, (b.w - edge * 2) * k);
     const rtl = this.material.rtl;
@@ -836,15 +1100,20 @@ export class Film {
     if (have) return have;
     const { scene } = part;
     const { shape } = this.look;
-    const title = scene.kind !== 'screen';
-    const over = title && !!scene.step;
+    // Over a row of cards, words are as large as in a title.
+    const over = !!part.cards || (scene.kind !== 'screen' && !!scene.step);
+    const title = over || scene.kind !== 'screen';
     const wide = shape === 'wide';
     const w = title ? this.W * (wide ? 0.8 : 0.86) : wide ? 600 : 930;
     const h = title
       ? over || this.logos.length
         ? wide
-          ? 330
-          : 620
+          ? part.cards
+            ? 260
+            : 330
+          : part.cards
+            ? 400
+            : 620
         : this.H * 0.55
       : wide
         ? scene.number
@@ -897,18 +1166,19 @@ export class Film {
     const { W, H, colors, words } = this;
     const block = this.block(part);
     const { shape } = this.look;
-    const title = scene.kind !== 'screen';
+    const title = scene.kind !== 'screen' || !!part.cards;
     const [from, to] = part.words;
     const row =
-      title && this.logos.length && (scene.kind === 'end' || part.index === 0)
+      title && !part.cards && this.logos.length && (scene.kind === 'end' || part.index === 0)
         ? scene.kind === 'end'
           ? 130
           : 84
         : 0;
     const pill = scene.kind === 'end' && scene.button ? 130 : 0;
     const tall = block.height + (row ? row + 54 : 0) + pill;
-    let y =
-      title && scene.step
+    let y = part.cards
+      ? this.wordsTop()
+      : title && scene.step
         ? H * (shape === 'wide' ? 0.33 : 0.27) - tall / 2
         : title
           ? H / 2 - tall / 2
@@ -1033,7 +1303,8 @@ export class Film {
     const h = fitted.height + 56;
     const l = this.ready.get(part.scene.step!);
     const cam = this.cam(part, 1.05);
-    const target = l?.spot ? this.H / 2 + cam.oy + (l.spot.y - cam.y) * cam.zoom : 0;
+    const spot = l && this.spot(part, l);
+    const target = spot ? this.H / 2 + cam.oy + (spot.y - cam.y) * cam.zoom : 0;
     const top = target > this.H * 0.6;
     const y = top ? 64 + h / 2 - (1 - k) * (h + 90) : this.H - 64 - h / 2 + (1 - k) * (h + 90);
     const box = { flat: true, x: this.W / 2, y, w: fitted.width + 96, h, radius: 26 };
@@ -1192,6 +1463,7 @@ export class Film {
     const k = 1 - span(local, 0, 0.22, even);
     const [a, b] = [this.ready.get(before.scene.step!), this.ready.get(part.scene.step!)];
     if (k <= 0 || !a || !b || before.scene.step === part.scene.step) return;
+    if (this.shifted.has(`${before.scene.step} ${part.scene.step}`)) return;
     this.stage.draw({ x: 0, y: 0, w: a.w, h: a.h, tex: a.full, radius: ROUND, alpha: k });
     if (part.card) this.cursor(part, b, local);
   }
@@ -1199,14 +1471,15 @@ export class Film {
   /** What was clicked grows until it is the next screen. */
   private grow(before: Part, part: Part, local: number) {
     const [a, b] = [this.ready.get(before.scene.step!), this.ready.get(part.scene.step!)];
-    if (!a || !b || !a.spot) {
+    const spot = a && this.spot(before, a);
+    if (!a || !b || !spot) {
       this.scene(part, local);
       return;
     }
     const { stage } = this;
     const k = span(local, 0, 0.62, both);
-    const pale = a.spotColor && Math.min(...a.spotColor) > 0.86;
-    const color = !a.spotColor || pale ? rgbOf(this.material.color) : a.spotColor;
+    const own = this.colorIn(a.small, before.spot!);
+    const color = Math.min(...own) > 0.86 ? rgbOf(this.material.color) : own;
     stage.cam = between(
       this.endCam(before),
       this.beside(part, b, 0),
@@ -1215,11 +1488,11 @@ export class Film {
     if (k < 1) {
       this.window(a, a.full);
       stage.draw({
-        x: mix(a.spot.x, 0, k),
-        y: mix(a.spot.y, 0, k),
-        w: mix(a.spot.w, a.w, k),
-        h: mix(a.spot.h, a.h, k),
-        radius: mix(Math.min(12, a.spot.h / 3), ROUND, k),
+        x: mix(spot.x, 0, k),
+        y: mix(spot.y, 0, k),
+        w: mix(spot.w, a.w, k),
+        h: mix(spot.h, a.h, k),
+        radius: mix(Math.min(12, spot.h / 3), ROUND, k),
         color,
         alpha: span(local, 0, 0.08, even),
       });

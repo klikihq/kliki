@@ -11,6 +11,8 @@ import {
   walkthrough,
   type StepAbout,
 } from './board';
+import { check } from './check';
+import { changeOf, type Row } from './places';
 import { colorsFrom, contrast, fromLch, rgbOf, toLch } from './colors';
 import { countAt, countOf } from './layout';
 import { beatOfTrack, effect, findBeat, mixdown, music, RATE, type Stereo } from './sound';
@@ -67,9 +69,14 @@ describe('storyboard', () => {
     const now = fitBoard(board, [step('b', { spot: false })]);
     expect(now.scenes.map((s) => [s.kind, s.step, s.shot])).toEqual([
       ['title', null, 'whole'],
-      ['screen', 'b', 'whole'],
+      // A place can still be chosen for it. Until then the whole window is shown.
+      ['screen', 'b', 'click'],
       ['end', null, 'whole'],
     ]);
+    expect(
+      plan(now, facts({ screen: () => ({ width: 1280, height: 800, spot: null, clip: 0 }) }))
+        .parts[1]!.shot,
+    ).toBe('whole');
     expect(possibleShots(step('x', { spot: false, page: true }))).toEqual(['whole', 'build']);
   });
 
@@ -283,5 +290,110 @@ describe('sound', () => {
     });
     expect(power(out, 5, 6)).toBeLessThan(power(out, 2, 3) * 0.4);
     expect(power(out, 9, 10)).toBeGreaterThan(power(out, 2, 3) * 0.8);
+  });
+});
+
+const card = (name: string, x: number) => ({ k: 1, x, y: 0.2, w: 0.2, h: 0.1, name });
+const boardOf = (...scenes: Parameters<typeof newScene>[1][]) => ({
+  v: 1 as const,
+  style: 'launch' as const,
+  look: defaultLook,
+  scenes: scenes.map((s) => newScene('screen', s)),
+});
+
+describe('cards that step out', () => {
+  const cards = [card('Code', 0.1), card('SQL', 0.4), card('API', 0.7)];
+  it('come one after the other, the ones that were found or the ones somebody chose', () => {
+    const board = boardOf({ step: 'a', shot: 'cards', text: 'Three kinds' });
+    const found = plan(board, facts({ cards: () => cards })).parts[0]!;
+    expect(found.shot).toBe('cards');
+    expect(found.cards!.list).toEqual(cards);
+    const { at } = found.cards!;
+    expect(at[0]! < at[1]! && at[1]! < at[2]! && at[2]! + 0.95 < found.length).toBe(true);
+    const own = boardOf({ step: 'a', shot: 'cards', cards: cards.slice(1) });
+    expect(plan(own, facts({ cards: () => cards })).parts[0]!.cards!.list).toHaveLength(2);
+    // One card alone is no row.
+    const one = boardOf({ step: 'a', shot: 'cards', cards: cards.slice(1, 2) });
+    expect(plan(one, facts()).parts[0]!.shot).toBe('whole');
+  });
+
+  it('come when the voice says their names, and on the beat of the music', () => {
+    const voice = {
+      text: 'You can test Code, then SQL, and API.',
+      assetId: 'v',
+      seconds: 6,
+      from: '',
+    };
+    const spoken = plan(boardOf({ step: 'a', shot: 'cards', cards, voice }), facts()).parts[0]!;
+    const { at } = spoken.cards!;
+    expect(at[1]! - at[0]!).toBeCloseTo((11 / voice.text.length) * 6, 1);
+    const beat = { seconds: 0.5, first: 0.1 };
+    const film = plan(boardOf({ step: 'a', shot: 'cards', cards }, { step: 'b' }), facts(), {
+      beat,
+    });
+    for (const p of film.sounds.filter((s) => s.kind === 'pop' || s.kind === 'click')) {
+      const beats = (p.at - 0.1) / 0.25;
+      expect(Math.abs(beats - Math.round(beats))).toBeLessThan(0.01);
+    }
+  });
+
+  it('are kept in old storyboards that know nothing of them', () => {
+    const { focus: _, cards: __, ...old } = newScene('screen', { step: 'a' });
+    const read = Board.parse({ v: 1, style: 'launch', look: defaultLook, scenes: [old] });
+    expect(read.scenes[0]).toMatchObject({ focus: null, cards: [] });
+  });
+});
+
+it('goes to the place somebody chose instead of the hotspot', () => {
+  const focus = { k: null, x: 0.5, y: 0.5, w: 0.1, h: 0.1 };
+  const none = facts({ screen: () => ({ width: 1280, height: 800, spot: null, clip: 0 }) });
+  const film = plan(boardOf({ step: 'a', shot: 'click', focus }, { step: 'b' }), none);
+  expect(film.parts[0]).toMatchObject({ shot: 'click', spot: focus });
+  // What was clicked grows into the next screen, wherever it was.
+  expect(film.parts[1]!.turn).toBe('grow');
+});
+
+describe('lists that change', () => {
+  const row = (key: string, n: number): Row => ({
+    k: n,
+    key,
+    box: { x: 0, y: n * 50, w: 900, h: 44 },
+  });
+  it('tells what goes, stays and comes', () => {
+    const before = [['a', 'b', 'c', 'd'].map(row)];
+    const after = [['b', 'd', 'e'].map(row)];
+    const change = changeOf(before, after)!;
+    expect(change.going.map((b) => b.y)).toEqual([0, 100]);
+    expect(change.staying.map((s) => [s.from.y, s.to.y])).toEqual([
+      [50, 0],
+      [150, 50],
+    ]);
+    expect(change.coming.map((b) => b.y)).toEqual([100]);
+    expect(changeOf(before, before)).toBeNull();
+    expect(changeOf(before, [['x', 'y', 'z'].map(row)])).toBeNull();
+  });
+});
+
+describe('the check before a video is made', () => {
+  const steps = [step('a', { cards: ['One', 'Two'] })];
+  const look = (board: Board, words = '') =>
+    check(board, plan(board, facts()), { steps, facts: facts(), words: () => words });
+  it('finds what somebody would regret, and can put most of it right', () => {
+    const board = boardOf({
+      step: 'a',
+      text: 'Many words that nobody reads in a second',
+      seconds: 1,
+    });
+    const upright = { ...board, look: { ...defaultLook, shape: 'tall' as const } };
+    const found = look(upright, 'Write to eva@firma.de\nNo results found');
+    expect(found.map((p) => p.kind)).toEqual(['short', 'small', 'private', 'empty', 'noEnd']);
+    expect(found[0]!.fix!.scenes[0]!.seconds).toBeNull();
+    expect(found[1]!.fix!.scenes[0]!.shot).toBe('lift');
+    expect(found[2]!.found).toBe('eva@firma.de');
+  });
+  it('is quiet about a good one', () => {
+    const board = boardOf({ step: 'a', text: 'Fine', shot: 'click' });
+    board.scenes.push(newScene('end', { text: 'Try it', button: 'Start' }));
+    expect(look(board, 'Write to eva@example.com')).toEqual([]);
   });
 });

@@ -77,6 +77,14 @@ function rise(): Float32Array {
     return Math.sin(phase) * Math.sin(Math.PI * k) ** 2 * 0.13 + air[i]!;
   });
 }
+/** Something steps out: a short round tone that jumps up. */
+function popped(): Float32Array {
+  let phase = 0;
+  return made(0.18, (t) => {
+    phase += (TAU * (420 + 520 * Math.min(1, t / 0.05))) / RATE;
+    return Math.sin(phase) * Math.exp(-t * 26) * Math.min(1, t * 400) * 0.22;
+  });
+}
 function typed(seconds: number): Float32Array {
   const next = noise(37);
   const out = new Float32Array(samples(seconds + 0.1));
@@ -135,6 +143,8 @@ export function effect(event: SoundEvent, root = 60): Float32Array {
       return whoosh();
     case 'rise':
       return rise();
+    case 'pop':
+      return popped();
     case 'type':
       return typed(event.seconds ?? 1);
     case 'count':
