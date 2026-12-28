@@ -1,10 +1,12 @@
 import { DemoContent, emptyContent, textFields, translationState } from '@kliki/schema';
 import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
+import { hashContent } from './server';
 import {
   addChapter,
   addLanguage,
   addSteps,
+  bringPageBack,
   captionText,
   createUndoManager,
   deleteSteps,
@@ -18,6 +20,7 @@ import {
   moveSteps,
   nudgeSteps,
   pasteSteps,
+  putPageAside,
   readDemo,
   readSteps,
   readValidDemo,
@@ -184,6 +187,61 @@ describe('restoring a version', () => {
     const doc = new Y.Doc();
     initDemoDoc(doc, content);
     expect(readDemo(doc)).toEqual(content);
+  });
+});
+
+describe('a saved page and its picture', () => {
+  const spot = { x: 10, y: 10, w: 10, h: 5, style: null, side: 'auto' as const, k: 7 };
+  const make = () => {
+    const doc = newDoc();
+    const [first, second] = addSteps(doc, [{ assetId: A }, { assetId: B }]);
+    const page = {
+      assetId: C,
+      guide: false,
+      edits: [{ type: 'image' as const, k: 3, assetId: B }],
+      links: [{ k: 4, target: { to: 'step' as const, step: second! } }],
+    };
+    deleteSteps(doc, [first!]);
+    const [id] = addSteps(doc, [{ assetId: A, page, hotspot: spot }], null);
+    return { doc, id: id!, page, step: () => readSteps(doc).find((s) => s.id === id)! };
+  };
+
+  it('goes to the picture and back, with changes, links and hotspot', () => {
+    const { doc, id, page, step } = make();
+    const before = step();
+    expect(before).not.toHaveProperty('pageAside');
+    putPageAside(doc, id);
+    expect(step()).toMatchObject({ page: null, pageAside: { ...page, spot } });
+    expect(step().hotspot?.k).toBeUndefined();
+    // Nothing may delete the page or its pictures meanwhile.
+    expect(docAssetIds(doc)).toEqual(expect.arrayContaining([A, B, C]));
+    expect(readValidDemo(doc)?.steps[0]?.pageAside).toBeDefined();
+    bringPageBack(doc, id);
+    expect(step()).toEqual(before);
+  });
+
+  it('keeps a hotspot that was moved on the picture', () => {
+    const { doc, id, step } = make();
+    putPageAside(doc, id);
+    setHotspot(doc, id, { ...spot, k: null, x: 50 });
+    bringPageBack(doc, id);
+    expect(step().hotspot).toMatchObject({ x: 50 });
+    expect(step().hotspot?.k ?? null).toBeNull();
+  });
+
+  it('is in copies, survives a restored version, and does not count as a change', () => {
+    const { doc, id, page, step } = make();
+    putPageAside(doc, id);
+    const [copy] = duplicateSteps(doc, [id]);
+    expect(readSteps(doc).find((s) => s.id === copy)?.pageAside).toMatchObject(page);
+    const now = readDemo(doc);
+    const published = {
+      ...now,
+      steps: now.steps.map(({ pageAside: _, ...rest }) => rest),
+    };
+    expect(hashContent(now)).toBe(hashContent(published));
+    replaceContent(doc, published);
+    expect(step().pageAside).toMatchObject(page);
   });
 });
 

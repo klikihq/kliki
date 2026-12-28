@@ -25,6 +25,7 @@ import {
   readSteps,
   setHotspot,
   setStepImage,
+  setPageAside,
   setStepPage,
   updateText,
   type DraftStep,
@@ -882,15 +883,15 @@ async function pairs(actorId: string, runId: string) {
 
 /**
  * The newly recorded page for a step, with the changes and links of the old one wherever the
- * same element is there again. null if the step shows its picture, by choice or for want of a page.
+ * same element is there again. null if the step only has a picture, by choice or for want of a page.
  */
 async function nextPage(
   workspaceId: string,
   { step, origin, fresh }: Awaited<ReturnType<typeof pairs>>['steps'][number],
 ): Promise<{ page: StepPage; lost: boolean } | null> {
-  if (!fresh?.pageAssetId || (origin?.pageAssetId && !step.page)) return null;
+  if (!fresh?.pageAssetId || (origin?.pageAssetId && !step.page && !step.pageAside)) return null;
   const page = { assetId: fresh.pageAssetId, edits: [], links: [], guide: true };
-  const old: DraftStep['page'] = step.page;
+  const old: DraftStep['page'] = step.page ?? step.pageAside ?? null;
   if (!old) return { page, lost: false };
   if (!old.edits.length && !old.links.length)
     return { page: { ...page, guide: old.guide }, lost: false };
@@ -979,13 +980,17 @@ export async function applyRun(actorId: string, runId: string, stepIds: string[]
     const { step, origin, fresh } = pair;
     if (!origin || !fresh || !chosen.has(step.id)) continue;
     const data = RecordedStep.parse(fresh.data);
-    const next = await nextPage(run.workspaceId, pair);
+    const made = await nextPage(run.workspaceId, pair);
+    // Someone chose the picture: the new page is only there for the way back.
+    const aside = !step.page && !!step.pageAside;
+    const next = aside ? null : made;
     const spot = recordedHotspot(data);
     const light = newHighlight(pair);
     setStepImage(doc, step.id, fresh.assetId);
     if (next) setStepPage(doc, step.id, next.page);
     // Without a new page the old one would go on showing the old look.
-    else if (step.page) setStepPage(doc, step.id, null);
+    else if (step.page || (aside && !made)) setStepPage(doc, step.id, null);
+    else if (aside) setPageAside(doc, step.id, { ...made!.page, spot: null });
     // A hotspot someone removed stays removed; a moved one follows the new picture.
     if (step.hotspot && spot)
       setHotspot(doc, step.id, {

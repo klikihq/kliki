@@ -88,7 +88,8 @@ A step's recorded picture still shows the old words, so it is left out when you 
 and lists of demos then use the next step that has one. In the editor, the step list keeps showing it.
 
 How close the copies are, and what they can't show, is in [web-pages.md](web-pages.md). If one doesn't look right,
-**Use the picture instead**.
+**Use the picture instead**. **Go back to the web page** undoes that at any time, with your changes, links and hotspot
+as they were.
 
 ## 5. The end screen
 

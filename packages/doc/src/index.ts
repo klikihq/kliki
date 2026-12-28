@@ -9,7 +9,9 @@
  *                                     hotspot, form (plain objects or null), buttonText,
  *                                     heading (Y.Text), next, choices, voice, video (plain objects),
  *                                     page { assetId, guide } or null, and with it
- *                                     pageEdits: Y.Map  see editKey and linkKey -> edit or link }
+ *                                     pageEdits: Y.Map  see editKey and linkKey -> edit or link,
+ *                                     pageAside { assetId, guide, spot }: the page while the
+ *                                     picture is shown instead; pageEdits are its own then }
  *   translations: Y.Map "<lang>" -> true, "<lang>|<text key>" -> { text, from }
  *
  * Steps are keyed by id and sorted by `order` (see ./order.ts), so moving one
@@ -28,6 +30,7 @@ import {
   isAllowedLink,
   editKey,
   linkKey,
+  pageAndPictures,
   PAGE_EDIT_LIMITS,
   fingerprint,
   plainStep,
@@ -46,6 +49,7 @@ import {
   type DemoForm,
   type DemoSettings,
   type Hotspot,
+  type PageAside,
   type PageEdit,
   type PageLink,
   type StepPage,
@@ -137,8 +141,14 @@ export type DraftStep = Step & { order: string };
 const plain = (text: unknown, max: number) =>
   text instanceof Y.Text ? text.toString().slice(0, max) : '';
 
-function readPage(map: StepMap): StepPage | null {
-  const page = map.get('page') as { assetId: string; guide: boolean } | null | undefined;
+type PageFields = Pick<StepPage, 'assetId' | 'guide'>;
+type AsideFields = PageFields & Pick<PageAside, 'spot'>;
+const readPage = (map: StepMap): StepPage | null =>
+  withEntries(map, map.get('page') as PageFields | null | undefined);
+const readAside = (map: StepMap): PageAside | null =>
+  map.get('page') ? null : withEntries(map, map.get('pageAside') as AsideFields | null | undefined);
+
+function withEntries<T extends PageFields>(map: StepMap, page: T | null | undefined) {
   if (!page) return null;
   const all = map.get('pageEdits');
   const entries =
@@ -162,11 +172,22 @@ const pageEntries = (page: StepPage | null | undefined) =>
   ]);
 const pageFields = (page: StepPage | null | undefined) =>
   page ? { assetId: page.assetId, guide: page.guide } : null;
+/** What a step holds about its page, shown or put away. */
+const pageParts = (step: Pick<NewStep, 'page' | 'pageAside'>): [string, unknown][] => {
+  const aside = step.page ? null : step.pageAside;
+  const page = step.page ?? aside;
+  return [
+    ['page', pageFields(step.page)],
+    ['pageAside', aside ? { ...pageFields(aside), spot: aside.spot } : null],
+    ...(page ? [['pageEdits', pageEntries(page)] as [string, unknown]] : []),
+  ];
+};
 
 function readStep(map: StepMap): DraftStep {
   const caption = map.get('caption');
   const heading = map.get('heading');
   const assetId = map.get('assetId');
+  const aside = readAside(map);
   return {
     id: String(map.get('id')),
     order: String(map.get('order')),
@@ -181,6 +202,7 @@ function readStep(map: StepMap): DraftStep {
     choices: (map.get('choices') as Choice[] | undefined) ?? [],
     voice: readVoice(map.get('voice') as Voice | null | undefined),
     page: readPage(map),
+    ...(aside ? { pageAside: aside } : {}),
     video: (map.get('video') as Video | null | undefined) ?? null,
   };
 }
@@ -340,9 +362,8 @@ export function docAssetIds(doc: Y.Doc): string[] {
     for (const sound of voiceSounds(voice ?? null)) ids.add(sound.assetId);
     const video = map.get('video') as Video | null | undefined;
     if (video) ids.add(video.assetId);
-    const page = readPage(map);
-    if (page) ids.add(page.assetId);
-    for (const e of page?.edits ?? []) if (e.type === 'image') ids.add(e.assetId);
+    const page = readPage(map) ?? readAside(map);
+    for (const id of page ? pageAndPictures(page) : []) ids.add(id);
   });
   return [...ids];
 }
@@ -395,8 +416,7 @@ function insertSteps(
         ['choices', step.choices ?? []],
         ['voice', step.voice ?? null],
         ['video', step.video ?? null],
-        ['page', pageFields(step.page)],
-        ...(step.page ? [['pageEdits', pageEntries(step.page)] as [string, unknown]] : []),
+        ...pageParts(step),
       ]),
     );
     return id;
@@ -478,20 +498,18 @@ function retarget(step: NewStep, to: (id: string) => string | undefined): NewSte
     const id = to(target.step);
     return id === undefined ? null : { to: 'step', step: id };
   };
+  // A link to a step that isn't here would lead nowhere.
+  const links = (page: StepPage) =>
+    page.links.flatMap((l) => {
+      const target = change(l.target);
+      return target ? [{ ...l, target }] : [];
+    });
   return {
     ...step,
     next: change(step.next),
     choices: (step.choices ?? []).map((c) => ({ ...c, target: change(c.target) })),
-    page: step.page
-      ? {
-          ...step.page,
-          // A link to a step that isn't here would lead nowhere.
-          links: step.page.links.flatMap((l) => {
-            const target = change(l.target);
-            return target ? [{ ...l, target }] : [];
-          }),
-        }
-      : null,
+    page: step.page ? { ...step.page, links: links(step.page) } : null,
+    ...(step.pageAside ? { pageAside: { ...step.pageAside, links: links(step.pageAside) } } : {}),
   };
 }
 
@@ -650,8 +668,15 @@ export function setPageGuide(doc: Y.Doc, stepId: string, guide: boolean): void {
 export function setStepPage(doc: Y.Doc, stepId: string, page: StepPage | null): void {
   doc.transact(() => {
     const step = stepsMap(doc).get(stepId);
-    step?.set('page', pageFields(page));
-    if (page) step?.set('pageEdits', pageEntries(page));
+    for (const [key, value] of pageParts({ page })) step?.set(key, value);
+  });
+}
+
+/** Keeps another saved page for the way back, while the picture is shown. */
+export function setPageAside(doc: Y.Doc, stepId: string, pageAside: PageAside): void {
+  doc.transact(() => {
+    const step = stepsMap(doc).get(stepId);
+    for (const [key, value] of pageParts({ page: null, pageAside })) step?.set(key, value);
   });
 }
 
@@ -667,13 +692,35 @@ export function bakePage(doc: Y.Doc, stepId: string, assetId: string, keys: stri
   });
 }
 
-/** Shows the picture again instead of the saved page. */
-export function removePage(doc: Y.Doc, stepId: string): void {
+const onPicture = (spot: Hotspot) => clampHotspot({ ...spot, k: null });
+
+/** Shows the picture instead of the saved page, which is kept for the way back. */
+export function putPageAside(doc: Y.Doc, stepId: string): void {
   doc.transact(() => {
     const step = stepsMap(doc).get(stepId);
-    step?.set('page', null);
-    const spot = step?.get('hotspot') as Hotspot | null | undefined;
-    if (spot) step!.set('hotspot', clampHotspot({ ...spot, k: null }));
+    const page = step?.get('page') as PageFields | null | undefined;
+    if (!page) return;
+    const spot = (step!.get('hotspot') as Hotspot | null | undefined) ?? null;
+    step!.set('pageAside', { ...page, spot });
+    step!.set('page', null);
+    if (spot) step!.set('hotspot', onPicture(spot));
+  });
+}
+
+/** Shows the saved page again, with the changes it had. */
+export function bringPageBack(doc: Y.Doc, stepId: string): void {
+  doc.transact(() => {
+    const step = stepsMap(doc).get(stepId);
+    const aside = step?.get('pageAside') as AsideFields | null | undefined;
+    if (!aside || step!.get('page')) return;
+    const { spot, ...page } = aside;
+    step!.set('page', page);
+    step!.set('pageAside', null);
+    const now = step!.get('hotspot') as Hotspot | null | undefined;
+    // It belongs to the same element again, unless it was moved on the picture.
+    const places = ['x', 'y', 'w', 'h'] as const;
+    if (now && spot && places.every((p) => now[p] === onPicture(spot)[p]))
+      step!.set('hotspot', { ...now, k: spot.k ?? null });
   });
 }
 
@@ -817,8 +864,9 @@ export function replaceContent(
         existing.set('choices', step.choices);
         existing.set('voice', step.voice);
         existing.set('video', step.video);
-        existing.set('page', pageFields(step.page));
-        if (step.page) existing.set('pageEdits', pageEntries(step.page));
+        // Versions don't have what was put away, so it stays.
+        if (step.page || step.pageAside)
+          for (const [key, value] of pageParts(step)) existing.set(key, value);
       } else {
         if (existing) map.delete(step.id);
         const id = ids.get(step.id)!;

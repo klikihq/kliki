@@ -8,6 +8,8 @@ import { createHash, createHmac, hkdfSync, timingSafeEqual } from 'node:crypto';
  */
 export function hashContent(content: DemoContent): string {
   const text = JSON.stringify(content, (key, value: unknown) =>
+    // Viewers never get it.
+    key === 'pageAside' ||
     (['form', 'next', 'voice', 'video', 'page', 'k', 'from'].includes(key) && value === null) ||
     (key === 'heading' && value === '') ||
     (key === 'frame' && value === 'none') ||

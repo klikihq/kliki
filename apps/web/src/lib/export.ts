@@ -300,7 +300,8 @@ export async function importDemo(actorId: string, workspaceId: string, html: str
     t?.to === 'demo' ? { to: 'demo', demo: '' } : t;
   const content = DemoContent.parse({
     ...file.demo,
-    steps: file.demo.steps.map((s) => ({
+    // Our files never hold a page that was put away, so one in here is not ours.
+    steps: file.demo.steps.map(({ pageAside: _unknown, ...s }) => ({
       ...s,
       assetId: s.assetId ? ids.get(s.assetId)! : null,
       voice: s.voice

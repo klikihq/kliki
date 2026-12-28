@@ -46,7 +46,7 @@ import type { Notice } from './editor';
 import type { DemoDoc, SignedImage } from './use-demo-doc';
 import { SharedTextarea } from './shared-text';
 import { PictureTextSection, type PictureText } from './picture-text';
-import { PageSection } from './page-section';
+import { PageAsideSection, PageSection } from './page-section';
 import type { LoadedPage, Spot } from './web-page';
 import { ClipSection } from './clip-section';
 import { VoiceSection } from './voice-section';
@@ -188,6 +188,9 @@ function StepPanel(props: Props & { step: DraftStep }) {
             step={step}
             onImage={props.onImageReplaced}
           />
+        ) : null}
+        {!step.page && step.pageAside && !step.video ? (
+          <PageAsideSection doc={doc} step={step} />
         ) : null}
         {step.page && props.webPage ? (
           <PageSection

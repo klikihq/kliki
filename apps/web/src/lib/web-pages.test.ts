@@ -1,7 +1,14 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
 import { db } from '@kliki/db';
-import { docFromUpdate, setPageEdits, setPageLink, Y } from '@kliki/doc';
+import {
+  bringPageBack,
+  docFromUpdate,
+  putPageAside,
+  setPageEdits,
+  setPageLink,
+  Y,
+} from '@kliki/doc';
 import { PAGE_LIMITS, type CapturedNode } from '@kliki/page';
 import { extractDemoFileJson } from '@kliki/schema';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -236,6 +243,27 @@ describe('saved web pages', () => {
     );
     const badStep = (await getDraft(user.id, bad.id)).content.steps[0]!;
     expect((await open(other.id, badStep.page!.assetId)).text).not.toMatch(/steal|evil/);
+  });
+
+  it('keeps a page while its picture is shown, and gives it to nobody', async () => {
+    const { user, workspace, demoId } = await finished();
+    const { assetId } = (await getDraft(user.id, demoId)).content.steps[0]!.page!;
+    await edit(user.id, demoId, putPageAside);
+    const later = (hours: number) => new Date(Date.now() + hours * 3600_000);
+    for (const n of [1, 3, 5]) await runFileCleanup(later(UNUSED_GRACE_HOURS * n));
+
+    await publishDemo(user.id, demoId);
+    const version = await db.demoVersion.findFirstOrThrow({ where: { demoId } });
+    expect(JSON.stringify(version)).not.toContain(assetId);
+    const { html } = await exportDemo(user.id, demoId);
+    expect(html).not.toMatch(/Kowalski|pageAside/);
+    expect(html).not.toContain(assetId);
+
+    await edit(user.id, demoId, bringPageBack);
+    const step = (await getDraft(user.id, demoId)).content.steps[0]!;
+    expect(step.page!.assetId).toBe(assetId);
+    expect(step.hotspot!.k).toEqual(expect.any(Number));
+    expect((await open(workspace.id, assetId)).text).toContain('Kowalski');
   });
 
   it('deletes pages and files when nothing shows them, and with the workspace', async () => {

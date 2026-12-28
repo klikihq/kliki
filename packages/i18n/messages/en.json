@@ -1386,7 +1386,9 @@
     "permanentTitle": "Remove the originals for good?",
     "permanentBody": "The changes become part of the page. What was there before, and the picture of this step, can't be brought back in this draft. Undo starts afresh.",
     "permanentDone": "The changes are part of the page now.",
-    "usePicture": "Use the picture instead"
+    "usePicture": "Use the picture instead",
+    "usePage": "Go back to the web page",
+    "aside": "This step shows its picture. The web page it was recorded with is kept, with your changes. Viewers don't get it."
   },
   "pictureText": {
     "title": "Text in the picture",

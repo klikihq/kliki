@@ -5,6 +5,12 @@ you have to act on; they are marked **Action needed**.
 
 ## 0.6.2 (2026-12-28)
 
+### Added
+
+- **Go back to the web page.** After **Use the picture instead**, a step keeps its web page with all changes, links and
+  the hotspot, and **Go back to the web page** brings it back at any time. Viewers never get a page that was put away.
+  Pages that were put away before this version can't be brought back.
+
 ### Fixed
 
 - **Recorded web pages could lose their borders, rounded buttons and spacing.** It happened when a site's style sheet

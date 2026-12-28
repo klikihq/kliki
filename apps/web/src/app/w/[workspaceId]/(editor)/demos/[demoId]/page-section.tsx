@@ -2,7 +2,8 @@
 
 import {
   bakePage,
-  removePage,
+  bringPageBack,
+  putPageAside,
   removePageEdits,
   setHotspot,
   setPageEdits,
@@ -57,6 +58,21 @@ const asEdit = (from: PageText, text: string): PageEdit =>
   from.type === 'text'
     ? { type: 'text', k: from.k, n: from.n, text }
     : { type: 'label', k: from.k, name: from.name, text };
+
+/** The way back while a step shows its picture instead of the page it was saved with. */
+export function PageAsideSection({ doc, step }: { doc: Y.Doc; step: DraftStep }) {
+  const t = useT();
+  return (
+    <Section title={t('webPage.title')}>
+      <p className="text-sm text-muted">{t('webPage.aside')}</p>
+      <div>
+        <Button variant="secondary" size="sm" onClick={() => bringPageBack(doc, step.id)}>
+          {t('webPage.usePage')}
+        </Button>
+      </div>
+    </Section>
+  );
+}
 
 export function PageSection(props: Props) {
   const t = useT();
@@ -194,7 +210,7 @@ export function PageSection(props: Props) {
               size="sm"
               onClick={() => {
                 onChoose(null);
-                removePage(doc, step.id);
+                putPageAside(doc, step.id);
               }}
             >
               {t('webPage.usePicture')}

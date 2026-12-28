@@ -7,7 +7,8 @@ hide a part, replace a picture, or make things links. How to edit them is in the
 
 1. Open the [browser recorder](extension.md) and tick **Save the web pages themselves**. The browser asks for access
    to all sites, because pages load pictures and fonts from many places.
-2. Record as usual. Every step keeps its picture too, so you can go back to it with **Use the picture instead**.
+2. Record as usual. Every step keeps its picture too, so you can switch with **Use the picture instead** and
+   **Go back to the web page**.
 
 [Record with AI](prompt-recording.md) always saves the pages, beside the pictures. The desktop recorder and uploads
 make pictures; in those you can [change words](guide.md#change-words-in-a-screenshot) too.

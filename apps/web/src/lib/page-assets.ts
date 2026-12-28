@@ -210,7 +210,7 @@ export async function bakePages(
   content: DemoContent,
 ): Promise<DemoContent> {
   const steps = [];
-  for (const step of content.steps) {
+  for (const { pageAside: _notForViewers, ...step } of content.steps) {
     if (!step.page?.edits.length) {
       steps.push(step);
       continue;

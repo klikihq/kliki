@@ -122,7 +122,7 @@ const ClipboardSteps = z.object({
 /** A step's picture, and pictures put into its web page. */
 export const stepImages = (s: DraftStep) => [
   ...(s.assetId ? [s.assetId] : []),
-  ...(s.page?.edits ?? []).flatMap((e) => (e.type === 'image' ? [e.assetId] : [])),
+  ...((s.page ?? s.pageAside)?.edits ?? []).flatMap((e) => (e.type === 'image' ? [e.assetId] : [])),
 ];
 
 function isTyping(target: EventTarget | null): boolean {

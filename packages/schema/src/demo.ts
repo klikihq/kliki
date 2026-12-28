@@ -113,6 +113,10 @@ export const Video = z.object({
 });
 export type Video = z.infer<typeof Video>;
 
+/** A saved page that was put away, with the hotspot it had. */
+export const PageAside = StepPage.extend({ spot: Hotspot.nullable().default(null) });
+export type PageAside = z.infer<typeof PageAside>;
+
 export const stepKinds = ['image', 'chapter'] as const;
 export type StepKind = (typeof stepKinds)[number];
 
@@ -138,6 +142,11 @@ export const Step = z
     voice: Voice.nullable().default(null),
     /** A saved web page, shown instead of the picture. The picture stays for lists and previews. */
     page: StepPage.nullable().default(null),
+    /**
+     * The saved page while the picture is shown by choice, so there is a way back to it.
+     * Only for the editor: it is in nothing that viewers get. Left out where there is none.
+     */
+    pageAside: PageAside.optional(),
     video: Video.nullable().default(null),
   })
   .refine((s) => !s.video || s.assetId !== null, 'demo.noImage')
@@ -255,9 +264,16 @@ export function contentAssetIds(content: Pick<DemoContent, 'steps'>): string[] {
       ...voiceAssetIds(content),
       ...pageAssetIds(content),
       ...videoAssetIds(content),
+      ...content.steps.flatMap((s) => (s.pageAside ? pageAndPictures(s.pageAside) : [])),
     ]),
   ];
 }
+
+/** A saved page and the pictures that were put into it. */
+export const pageAndPictures = (page: StepPage): string[] => [
+  page.assetId,
+  ...page.edits.flatMap((e) => (e.type === 'image' ? [e.assetId] : [])),
+];
 
 export const imageAssetIds = (content: Pick<DemoContent, 'steps'>): string[] =>
   content.steps.flatMap((s) => [
