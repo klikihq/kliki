@@ -3,7 +3,7 @@
 Versions follow [Semantic Versioning](https://semver.org). Until 1.0, a new middle number can bring changes
 you have to act on; they are marked **Action needed**.
 
-## Unreleased
+## 0.8.0 (2026-12-29)
 
 ### Added
 
