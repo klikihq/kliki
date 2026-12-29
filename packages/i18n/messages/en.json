@@ -2348,6 +2348,7 @@
       "shots": {
         "whole": "The whole window",
         "click": "Close up, with a click",
+        "type": "Typing and sending",
         "lift": "One part comes forward",
         "build": "The page builds itself",
         "cards": "Cards step out"
@@ -2355,10 +2356,15 @@
       "shotHint": {
         "whole": "Good for an overview.",
         "click": "Goes to the hotspot, or to a place you choose, and clicks it.",
+        "type": "Goes to the text box, types letter by letter, and clicks the button after it.",
         "lift": "Brings the hotspot, or a part you choose, forward and dims the rest.",
         "build": "Its parts fly in and its numbers count up.",
         "cards": "Parts that belong together leave the screen one by one and line up under the words."
       },
+      "typed": "What is typed",
+      "typedHint": "Leave it empty to type what was recorded.",
+      "typedUnknown": "The recording left out what you typed, to keep it private. Write what the video should show.",
+      "typedPicture": "Types the text that can be seen in the pictures.",
       "button": "Button",
       "seconds": "Seconds",
       "auto": "Automatic",
@@ -2556,6 +2562,8 @@
       "small": "A whole computer screen is too small to read on a phone. Show a part of it.",
       "empty": "The screen looks empty: it says “{found}”.",
       "private": "An email address can be seen: {found}.",
+      "typing": "The text box is clicked, but nobody sees what is typed.",
+      "untyped": "Nothing is typed yet: the recording left out what it was. Write it in the scene.",
       "place": "No place was chosen for this shot, so the whole window is shown.",
       "noEnd": "There is no end scene, so nobody hears what to do next.",
       "noButton": "The end has no button that says what to do next.",

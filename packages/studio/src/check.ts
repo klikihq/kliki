@@ -3,7 +3,17 @@ import { possibleShots, type Board, type Scene, type StepAbout } from './board';
 import { reading, type Facts, type Plan } from './timing';
 
 export type Problem = {
-  kind: 'short' | 'small' | 'empty' | 'private' | 'noEnd' | 'noButton' | 'long' | 'place';
+  kind:
+    | 'short'
+    | 'small'
+    | 'empty'
+    | 'private'
+    | 'noEnd'
+    | 'noButton'
+    | 'long'
+    | 'place'
+    | 'typing'
+    | 'untyped';
   /** The scene it is about, by its id. */
   scene: string | null;
   /** What was found, such as a mail address. */
@@ -48,6 +58,12 @@ export function check(
     if (scene.kind !== 'screen' || !scene.step) continue;
     const step = about.steps.find((s) => s.id === scene.step);
     const screen = about.facts.screen(scene.step);
+    const field = about.facts.entry(scene.step);
+    if (scene.shot === 'type' && field && !field.letters && !scene.typed.trim())
+      problems.push({ kind: 'untyped', scene: id });
+    // The box is clicked, but the next scene doesn't show what was typed.
+    if (scene.shot === 'click' && field?.letters && !part.typing)
+      problems.push({ kind: 'typing', scene: id, fix: swap(board, id, { shot: 'type' }) });
     if (part.shot === 'whole' && scene.shot !== 'whole')
       problems.push({ kind: 'place', scene: id });
     // On a phone, a whole computer screen is as wide as a thumb is long.

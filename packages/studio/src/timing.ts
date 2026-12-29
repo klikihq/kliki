@@ -16,8 +16,20 @@ export type Facts = {
   screen: (step: string) => ScreenFacts | undefined;
   /** Both show the same page, perhaps with something opened or filled in. */
   same: (a: string, b: string) => boolean;
-  /** How many letters appear in the field that is clicked in `a`, once it is `b`. */
-  typed: (a: string, b: string) => number;
+  /** The field that is clicked in a step and filled in before the next one. */
+  entry: (step: string) => Entry | undefined;
+};
+export type Entry = {
+  /** The step that shows it filled in. */
+  to: string;
+  /** Where it is, in parts of the picture. */
+  field: Box;
+  /** The element, on a saved page of `to`. */
+  k: number | null;
+  /** How many letters were typed. 0 = the recording left out what it was. */
+  letters: number;
+  /** What is clicked after that. */
+  send: Box | null;
 };
 
 /** How a scene follows the one before it. */
@@ -40,6 +52,14 @@ export type Part = {
   move: number | null;
   click: number | null;
   typing: [from: number, to: number] | null;
+  /** The field, and the step that shows it filled in. */
+  entry: Entry | null;
+  /** What was typed is sent: when the cursor leaves, and when it clicks. */
+  send: { box: Box; from: number; click: number } | null;
+  /** The screen at its end. */
+  last: string | null;
+  /** What was clicked last and can open into something. Text boxes can't. */
+  pressed: Box | null;
   lift: [from: number, to: number] | null;
   /** What it goes to, in parts of the picture. */
   spot: Box | null;
@@ -73,6 +93,9 @@ export type Plan = {
 /** Every change from one scene to the next takes this long at most. */
 export const TURN = 0.95;
 const MOVE = 1;
+/** After the click, before the first letter; after the last one; and on the way to the button. */
+const [READY, DONE, WAY] = [0.4, 0.35, 0.75];
+const MOST_TYPING = 3;
 const WALL = 2.3;
 /** The window is seen this long before anything leaves it, and one part takes this long. */
 const SEEN = 1;
@@ -145,7 +168,31 @@ export function plan(
     const screen = scene.step ? facts.screen(scene.step) : undefined;
     if (scene.kind !== 'screen' || !screen) return 'whole';
     if (scene.shot === 'cards') return cardsOf(scene).length > 1 ? 'cards' : 'whole';
+    if (scene.shot === 'type') {
+      if (facts.entry(scene.step!)) return 'type';
+      return scene.focus || screen.spot ? 'click' : 'whole';
+    }
     return scene.shot === 'build' || scene.focus || screen.spot ? scene.shot : 'whole';
+  };
+  /** What is typed in a scene, and whether it is sent there. */
+  const typingOf = (scene: Scene, next: Scene | undefined) => {
+    const shot = shotOf(scene);
+    const entry = shot === 'type' || shot === 'click' ? facts.entry(scene.step!) : undefined;
+    // Somewhere else on this screen.
+    if (!entry || (shot === 'click' && scene.focus)) return { entry: null, letters: 0, send: null };
+    const own = shot === 'type' ? scene.typed.trim().length : 0;
+    // A plain click only types if the next scene shows it.
+    const letters = shot === 'type' || next?.step === entry.to ? own || entry.letters : 0;
+    const again = next?.kind === 'screen' && next.step === entry.to && shotOf(next) === 'click';
+    return { entry, letters, send: shot === 'type' && letters && !again ? entry.send : null };
+  };
+  const endOf = (scene: Scene, next: Scene | undefined) => {
+    const { entry, letters, send } = typingOf(scene, next);
+    const spot = facts.screen(scene.step ?? '')?.spot ?? null;
+    return {
+      last: entry && letters ? entry.to : scene.step,
+      pressed: entry ? send : shotOf(scene) === 'click' ? (scene.focus ?? spot) : null,
+    };
   };
   const turnOf = (before: Scene | undefined, now: Scene): Turn => {
     if (!before) return 'start';
@@ -153,13 +200,16 @@ export function plan(
     const single = (s: Scene) => s.kind === 'screen' || s.kind === 'title';
     if (!before.step || !now.step || !single(before) || !single(now) || shotOf(before) === 'cards')
       return 'slide';
-    if (before.step === now.step || facts.same(before.step, now.step)) return 'stay';
-    if (before.kind !== 'screen' || shotOf(before) !== 'click' || now.kind !== 'screen')
-      return 'slide';
+    const { last, pressed } = endOf(before, now);
+    if (last === now.step || facts.same(last!, now.step)) return 'stay';
+    if (before.kind !== 'screen' || now.kind !== 'screen') return 'slide';
+    // A page that puts itself together can't be there already.
+    if (shotOf(now) === 'build') return 'slide';
+    if (shotOf(before) !== 'click' && shotOf(before) !== 'type') return 'slide';
     const [a, b] = [facts.screen(before.step)!, facts.screen(now.step)!];
-    const spot = before.focus ?? a.spot;
     const alike = Math.abs(Math.log((a.width / a.height) * (b.height / b.width))) < 0.05;
-    return alike && spot && spot.w * spot.h < 0.2 ? 'grow' : 'slide';
+    // After a text box the next screen only appears: a box doesn't open.
+    return alike && (!pressed || pressed.w * pressed.h < 0.2) ? 'grow' : 'slide';
   };
 
   scenes.forEach((scene, i) => {
@@ -173,17 +223,14 @@ export function plan(
     // One window: jumping from side to side would only make people dizzy.
     if (scene.kind === 'screen' && (turn !== 'stay' || before?.kind !== 'screen'))
       side = side === 1 ? -1 : 1;
-    const card =
-      scene.kind === 'screen' && shot === 'click' && turn === 'stay' && before?.kind === 'screen';
+    const clicks = shot === 'click' || shot === 'type';
+    const card = scene.kind === 'screen' && clicks && turn === 'stay' && before?.kind === 'screen';
     const follower = scenes[i + 1] ?? (cyclic ? scenes[0] : undefined);
-    const letters =
-      shot === 'click' && scene.step && follower?.step && follower.step !== scene.step
-        ? facts.typed(scene.step, follower.step)
-        : 0;
+    const { entry, letters, send } = typingOf(scene, follower);
     /** Clicks and cards fall on the beat too. */
     const tick = options.beat?.seconds;
     const each = tick ? [tick / 4, tick / 2, tick].find((s) => s >= 0.15)! : 0.18;
-    const typing = letters ? Math.min(1.8, 0.25 + letters * 0.055) : 0;
+    const typing = letters ? Math.min(MOST_TYPING, 0.3 + letters * 0.06) : 0;
     const clip = scene.kind === 'screen' ? (screen?.clip ?? 0) : 0;
     const screens = [
       ...new Set(scenes.flatMap((s) => (s.kind === 'screen' ? (s.step ?? []) : []))),
@@ -220,9 +267,9 @@ export function plan(
           film,
           click: null,
         };
-      if (shot !== 'click') return { length: known + 0.45, start, known, film, click: null };
+      if (!clicks) return { length: known + 0.45, start, known, film, click: null };
       const click = card ? Math.max(1.2, known) : known + MOVE + 0.15;
-      let rest = 0.4 + (typing ? typing + 0.25 : 0);
+      let rest = 0.4 + (typing ? READY + typing + (send ? DONE + WAY : 0.1) : 0);
       if (tick) rest = Math.ceil(rest / tick - 0.15) * tick;
       return { length: click + rest, start, known, film, click };
     };
@@ -262,9 +309,19 @@ export function plan(
       clip: film,
       move: click !== null && !card ? known : null,
       click,
-      typing: click !== null && typing ? [click + 0.2, click + 0.2 + typing] : null,
+      typing: click !== null && typing ? [click + READY, click + READY + typing] : null,
+      entry: click !== null && entry ? entry : null,
+      send:
+        click !== null && send
+          ? {
+              box: send,
+              from: click + READY + typing + DONE,
+              click: click + READY + typing + DONE + WAY,
+            }
+          : null,
+      ...endOf(scene, follower),
       lift: shot === 'lift' ? [Math.max(0.8, onBeat(1)), length - 0.05] : null,
-      spot: scene.focus ?? screen?.spot ?? null,
+      spot: shot === 'type' ? entry!.field : (scene.focus ?? screen?.spot ?? null),
       cards: cards.length
         ? {
             at:
@@ -291,6 +348,7 @@ export function plan(
     const at = (t: number) => p.from + t;
     if (p.turn === 'slide' || p.turn === 'grow') sounds.push({ kind: 'whoosh', at: at(0) });
     if (p.click !== null) sounds.push({ kind: 'click', at: at(p.click) });
+    if (p.send) sounds.push({ kind: 'click', at: at(p.send.click) });
     if (p.typing)
       sounds.push({ kind: 'type', at: at(p.typing[0]), seconds: p.typing[1] - p.typing[0] });
     if (p.lift) sounds.push({ kind: 'rise', at: at(p.lift[0]) });

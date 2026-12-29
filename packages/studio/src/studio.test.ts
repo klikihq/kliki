@@ -9,6 +9,7 @@ import {
   possibleShots,
   spread,
   walkthrough,
+  type Scene,
   type StepAbout,
 } from './board';
 import { check } from './check';
@@ -18,7 +19,8 @@ import { fromTemplate, templateOf } from './template';
 import { colorsFrom, contrast, fromLch, rgbOf, toLch } from './colors';
 import { countAt, countOf } from './layout';
 import { beatOfTrack, effect, findBeat, mixdown, music, RATE, type Stereo } from './sound';
-import { plan, TURN, type Facts } from './timing';
+import { plan, TURN, type Entry, type Facts } from './timing';
+import { rhythm, typedIn, written } from './typing';
 import { balanced, together, wordsOf, wrap } from './words';
 
 const step = (id: string, more: Partial<StepAbout> = {}): StepAbout => ({
@@ -35,7 +37,16 @@ const step = (id: string, more: Partial<StepAbout> = {}): StepAbout => ({
 const facts = (more: Partial<Facts> = {}): Facts => ({
   screen: () => ({ width: 1280, height: 800, spot: { x: 0.1, y: 0.1, w: 0.1, h: 0.05 }, clip: 0 }),
   same: () => false,
-  typed: () => 0,
+  entry: () => undefined,
+  ...more,
+});
+const button = { x: 0.6, y: 0.5, w: 0.05, h: 0.04 };
+const entry = (to: string, more: Partial<Entry> = {}): Entry => ({
+  to,
+  field: { x: 0.2, y: 0.4, w: 0.4, h: 0.08 },
+  k: 7,
+  letters: 12,
+  send: button,
   ...more,
 });
 const demo = (steps: StepAbout[]) => ({
@@ -116,7 +127,10 @@ describe('timing', () => {
   });
 
   it('stays in the window while the page is the same', () => {
-    const film = plan(board, facts({ same: () => true, typed: (a) => (a === 'a' ? 12 : 0) }));
+    const film = plan(
+      board,
+      facts({ same: () => true, entry: (a) => (a === 'a' ? entry('b') : undefined) }),
+    );
     expect(film.parts[2]).toMatchObject({ turn: 'stay', card: true, move: null });
     expect(film.parts[1]!.typing![1]).toBeLessThan(film.parts[1]!.length);
     expect(film.parts[2]!.side).toBe(film.parts[1]!.side);
@@ -544,4 +558,122 @@ it('no word stands alone in the last line of a headline', () => {
   // What fits, or can only be broken, stays as it is.
   expect(lines(balanced, 'All here', 290)).toEqual(['All here']);
   expect(lines(balanced, 'aaaaaaaaaa', 40)).toEqual(lines(wrap, 'aaaaaaaaaa', 40));
+});
+
+describe('typing', () => {
+  const scene = (step: string, shot: Scene['shot'], more: Partial<Scene> = {}) =>
+    newScene('screen', { step, shot, text: 'Say it', ...more });
+  const board = (...scenes: Scene[]): Board => ({
+    v: 1,
+    style: 'launch',
+    look: defaultLook,
+    scenes,
+  });
+  const known = facts({ entry: (id) => (id === 'a' ? entry('b') : undefined) });
+
+  it('types and sends in one scene, and what was sent opens the next', () => {
+    const film = plan(board(scene('a', 'type'), scene('c', 'whole')), known);
+    const [first, second] = film.parts;
+    expect(first).toMatchObject({ shot: 'type', last: 'b', pressed: button });
+    expect(first!.click).toBeLessThan(first!.typing![0]);
+    expect(first!.typing![1]).toBeLessThan(first!.send!.from);
+    expect(first!.send!.click).toBeLessThan(first!.length);
+    expect(second!.turn).toBe('grow');
+    expect(film.sounds.filter((s) => s.kind === 'click')).toHaveLength(2);
+  });
+  it('leaves the button to the next scene where that clicks it', () => {
+    const film = plan(board(scene('a', 'type'), scene('b', 'click')), known);
+    expect(film.parts[0]).toMatchObject({ send: null, last: 'b' });
+    expect(film.parts[1]!.turn).toBe('stay');
+  });
+  it('never opens a screen out of a text box', () => {
+    const film = plan(board(scene('a', 'click'), scene('c', 'whole')), known);
+    expect(film.parts[0]).toMatchObject({ typing: null, pressed: null, last: 'a' });
+    expect(film.parts[1]!.turn).toBe('grow');
+  });
+  it('is quick with long texts, and types what somebody wrote instead', () => {
+    const many = facts({ entry: () => entry('b', { letters: 900 }) });
+    const [a, b] = plan(board(scene('a', 'type')), many).parts[0]!.typing!;
+    expect(b - a).toBeLessThanOrEqual(3);
+    const none = facts({ entry: () => entry('b', { letters: 0 }) });
+    expect(plan(board(scene('a', 'type')), none).parts[0]!.typing).toBeNull();
+    const own = plan(board(scene('a', 'type', { typed: 'Hello' })), none);
+    expect(own.parts[0]!.typing).not.toBeNull();
+  });
+  it('is one scene of a whole demo, unless somebody speaks about the button', () => {
+    const types = { to: 'b', known: true };
+    const all = (more: Partial<StepAbout> = {}) =>
+      walkthrough(demo([step('a', { types }), step('b', more), step('c')]))
+        .scenes.filter((s) => s.kind === 'screen')
+        .map((s) => [s.step, s.shot]);
+    expect(all()).toEqual([
+      ['a', 'type'],
+      ['c', 'click'],
+    ]);
+    const voice = { text: 'Send it', assetId: null, seconds: 0, from: '' };
+    expect(all({ voice })).toHaveLength(3);
+  });
+  it('is pointed out where it was left out', () => {
+    const left = board(scene('a', 'click'), scene('c', 'whole'), newScene('end', { button: 'x' }));
+    const about = { steps: [], facts: known, words: () => '' };
+    const found = check(left, plan(left, known), about);
+    expect(found.map((p) => p.kind)).toEqual(['typing']);
+    const fixed = found[0]!.fix!;
+    expect(fixed.scenes[0]!.shot).toBe('type');
+    expect(check(fixed, plan(fixed, known), about)).toEqual([]);
+  });
+
+  /** A field with blocks for letters. */
+  const field = (words: number[][], more?: (x: number, y: number) => boolean) => {
+    const [width, height] = [300, 80];
+    const data = new Uint8ClampedArray(width * height * 4).fill(255);
+    const dot = (x: number, y: number) => data.set([20, 20, 30, 255], (y * width + x) * 4);
+    words.forEach((starts, line) => {
+      for (const x of starts)
+        for (let dy = 0; dy < 14; dy++)
+          for (let dx = 0; dx < 3; dx++) dot(x + dx, 16 + line * 24 + dy);
+    });
+    if (more)
+      for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) if (more(x, y)) dot(x, y);
+    return { data, width, height };
+  };
+  it('finds the lines and letters of what was typed in two pictures', () => {
+    const icon = (x: number, y: number) => x > 270 && x < 280 && y > 16 && y < 30;
+    const after = field(
+      [
+        [20, 28, 36, 50, 58],
+        [20, 28, 36],
+      ],
+      icon,
+    );
+    const found = typedIn(field([], icon), after)!;
+    expect(found.lines.map((l) => l.stops.length)).toEqual([5, 3]);
+    expect(found.lines[0]!.start).toBe(19);
+    const [one, two] = found.lines;
+    expect(one!.y + one!.h).toBeLessThanOrEqual(two!.y);
+    expect(typedIn(after, after)).toBeNull();
+    // A button that is filled now, and words in the middle.
+    expect(
+      typedIn(
+        field([]),
+        field([], () => true),
+      ),
+    ).toBeNull();
+    expect(typedIn(field([]), field([[140, 148, 156]]))).toBeNull();
+  });
+  it('writes line by line', () => {
+    const lines = [
+      { y: 0, h: 10, start: 5, stops: [10, 20, 30] },
+      { y: 12, h: 10, start: 5, stops: [10, 20] },
+    ];
+    expect(written(lines, 0)).toMatchObject({ shown: [], caret: { x: 5, y: 5 } });
+    expect(written(lines, 2).caret.x).toBe(20);
+    expect(written(lines, 4)).toMatchObject({
+      shown: [{ w: 25 }, { w: 5 }],
+      caret: { x: 10, y: 17 },
+    });
+    const times = rhythm(40);
+    expect([times[0], times.at(-1)]).toEqual([0, 1]);
+    expect(times).toEqual([...times].sort((a, b) => a - b));
+  });
 });

@@ -19,8 +19,8 @@ export type Directing = {
 /** What can be pointed at on the screens, so AI only names parts that are really there. */
 export const foundOn = (facts: DemoFacts, steps: StepAbout[]) =>
   steps.flatMap((s) => {
-    const found = facts.found(s.id);
-    if (!found) return [];
+    const found = facts.found(s.id) ?? { groups: [], places: [] };
+    if (!s.types && !found.groups.length && !found.places.length) return [];
     const names = new Set<string>();
     const parts = found.places.filter((p) => {
       if (!p.name || names.has(p.name)) return false;
@@ -32,6 +32,7 @@ export const foundOn = (facts: DemoFacts, steps: StepAbout[]) =>
         step: s.id,
         groups: found.groups.slice(0, 6).map((g) => g.slice(0, BOARD_LIMITS.cards)),
         parts: parts.slice(0, 40),
+        types: s.types,
       },
     ];
   });

@@ -88,6 +88,48 @@ export function textsOf(page: SavedPage): PageText[] {
   return out;
 }
 
+/** The kinds of input that people write in. */
+const WRITTEN = new Set(['', 'text', 'search', 'email', 'url', 'tel', 'number']);
+const writable = ({ tag, attrs }: PageElement): boolean =>
+  tag === 'textarea' ||
+  (tag === 'input' && WRITTEN.has((attrs?.type ?? '').toLowerCase())) ||
+  (attrs?.contenteditable !== undefined && attrs.contenteditable !== 'false');
+/** The field somebody writes in when they click an element: that one, or the only one in it. */
+export function fieldAt(page: SavedPage, k: number): number | null {
+  const found = elementOf(page, k);
+  if (!found) return null;
+  if (writable(found.element)) return k;
+  const inside = found.inside.filter((n) => writable(elementOf(page, n)!.element));
+  return inside.length === 1 ? inside[0]! : null;
+}
+/** What stands in a field. */
+export function writtenIn(page: SavedPage, k: number): string {
+  const found = elementOf(page, k);
+  if (!found) return '';
+  if (found.tag === 'input') return found.element.attrs?.value ?? '';
+  const inside = new Set(found.inside);
+  return textsOf(page)
+    .flatMap((t) => (t.type === 'text' && inside.has(t.k) ? [t.text] : []))
+    .join('');
+}
+/** The page with other text in a field. */
+export function writeIn(page: SavedPage, k: number, text: string): SavedPage {
+  const change = (node: PageNode): PageNode => {
+    if (typeof node === 'string') return node;
+    if (node.k === k)
+      return node.tag === 'input'
+        ? { ...node, attrs: { ...node.attrs, value: text } }
+        : { ...node, children: [text] };
+    return {
+      ...node,
+      ...(node.children ? { children: node.children.map(change) } : {}),
+      ...(node.shadow ? { shadow: node.shadow.map(change) } : {}),
+      ...(node.frame ? { frame: change(node.frame) as PageElement } : {}),
+    };
+  };
+  return { ...page, root: change(page.root) as PageElement };
+}
+
 export type FoundElement = {
   tag: string;
   element: PageElement;

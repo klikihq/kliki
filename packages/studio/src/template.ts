@@ -16,6 +16,7 @@ export function templateOf(board: Board): Board {
       focus: null,
       cards: [],
       voice: null,
+      typed: '',
       ...(ofDemo(s) ? { text: '', note: '', number: '' } : {}),
     })),
   };
@@ -35,7 +36,7 @@ export function fromTemplate(template: Board, board: Board): Board {
       scenes.push({
         ...mine,
         // Its own way to be shown, unless that needs a place somebody has to choose.
-        ...(like.kind === 'screen' ? { shot: like.shot } : {}),
+        ...(like.kind === 'screen' && mine.shot !== 'type' ? { shot: like.shot } : {}),
         seconds: like.seconds,
         button: mine.button || like.button,
         images: mine.images.length ? mine.images : like.images,

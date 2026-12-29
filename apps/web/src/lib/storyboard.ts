@@ -132,6 +132,8 @@ const FoundOn = z.object({
   groups: z.array(z.array(Card).max(BOARD_LIMITS.cards)).max(6),
   /** Single parts with a name. */
   parts: z.array(Card).max(40),
+  /** It is a field that is filled in: the step after that. */
+  types: z.object({ to: z.string().max(64), known: z.boolean() }).optional(),
 });
 type FoundOn = z.infer<typeof FoundOn>;
 const Common = {
@@ -206,6 +208,7 @@ const SCENES = `- scenes: choose the best steps, usually in the order of the dem
   - shot, for screens, one of those listed for the step:
     whole = the screen as it is; good for an overview.
     click = goes close and clicks; good when something happens next.
+    type = goes close to a text box, types what was recorded letter by letter and sends it; very good to show how easy it is. The next step of the demo is part of it then: leave that one out, and go on with what comes after.
     lift = one part comes out of the screen; good for the detail that matters most.
     build = the screen puts itself together and its numbers count up; good for dashboards and lists, and for the first scene.
     cards = some parts that belong together leave the screen one by one and line up in a row; very strong, use it once or twice where parts are listed that show what the product can do.
@@ -285,6 +288,10 @@ async function look(workspaceId: string, demo: DemoContent, found: FoundOn[]): P
         clicked: !!step.hotspot && step.hotspot.style !== 'spotlight',
         page: !!step.page,
         cards: groups[0]?.map((c) => c.name),
+        // Only what is known can be typed without a person.
+        types: demo.steps.some((s) => s.id === on.get(step.id)?.types?.to)
+          ? on.get(step.id)!.types
+          : undefined,
       },
     });
   }
@@ -415,7 +422,7 @@ async function shown(
     parts.push({
       type: 'text',
       text: [
-        `Step ${s.number}. Possible shots: ${possibleShots(s.about).join(', ')}.`,
+        `Step ${s.number}. Possible shots: ${wishable(s.about).join(', ')}.`,
         clicked && asData('Words of what is pointed out', clicked),
         ...s.groups.map((g, i) => asData(`Group ${i + 1} of parts for cards`, names(g))),
         single && near.length <= PICTURES && asData('Single parts', single),
@@ -429,6 +436,10 @@ async function shown(
   }
   return parts;
 }
+
+/** Where the recording left out what was typed, only a person can say what it was. */
+const wishable = (about: StepAbout) =>
+  possibleShots(about).filter((s) => s !== 'type' || about.types?.known);
 
 /** Checks everything AI says against the demo. */
 class Editor {
@@ -519,7 +530,7 @@ class Editor {
       return { kind: wish.kind, number, ...(at ? { step: at.step.id } : {}) };
     if (!at) return null;
     const parts = this.partsOf(at, wish.parts);
-    const possible = possibleShots(at.about);
+    const possible = wishable(at.about);
     let shot = possible.includes(wish.shot) ? wish.shot : possible.at(-1)!;
     let focus: Place | null = null;
     let cards: Card[] = [];
@@ -575,6 +586,8 @@ export function boardFrom(
     const { kind = 'screen', step } = picture;
     if (kind === 'screen' && used.has(step!)) continue;
     if (kind === 'screen') used.add(step!);
+    const typed = picture.shot === 'type' && editor.steps.get(s.step)?.about.types;
+    if (typed) used.add(typed.to);
     const caption = editor.steps.get(s.step)?.step.caption ?? '';
     const text = editor.tidy(s.text, 90, kind === 'screen' && caption.length <= 90 ? caption : '');
     if (kind === 'title' && !text) continue;
@@ -633,6 +646,8 @@ export function changedBoard(
       ...picture,
       // Places somebody chose stay, if nobody asked for others.
       ...(same && before && !s.parts.length ? { focus: before.focus, cards: before.cards } : {}),
+      // What was to be typed belongs to its screen.
+      ...(picture?.step && picture.step !== before?.step ? { typed: '' } : {}),
       ...(before?.kind === 'end' ? { kind: 'end' as const, step: before.step } : {}),
       text: editor.tidy(
         s.text,

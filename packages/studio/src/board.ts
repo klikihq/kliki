@@ -17,17 +17,19 @@ export const BOARD_LIMITS = {
   itemText: 120,
   images: 8,
   seconds: 60,
+  typed: 300,
 } as const;
 
 /**
  * How a screen is shown.
  * - whole: the window, seen from the side
  * - click: up close, with a cursor that clicks
+ * - type: up close too: text is typed into a field, and sent
  * - lift: one part comes out of the window
  * - build: the page puts itself together and its numbers count up
  * - cards: some parts that belong together leave the window and line up under the words
  */
-export const shots = ['whole', 'click', 'lift', 'build', 'cards'] as const;
+export const shots = ['whole', 'click', 'type', 'lift', 'build', 'cards'] as const;
 export type Shot = (typeof shots)[number];
 export const shapes = ['wide', 'tall', 'square'] as const;
 export type Shape = (typeof shapes)[number];
@@ -110,6 +112,8 @@ export const Scene = z.object({
   shot: z.enum(shots),
   /** What to go to instead of the hotspot. */
   focus: Place.nullable().default(null),
+  /** What is typed, instead of what was recorded. */
+  typed: z.string().max(BOARD_LIMITS.typed).default(''),
   /** What steps out. Empty = what fits best. */
   cards: z.array(Card).max(BOARD_LIMITS.cards).default([]),
   /** At the end. */
@@ -209,6 +213,7 @@ export const newScene = (kind: Scene['kind'], more: Partial<Scene> = {}): Scene 
   number: '',
   shot: 'whole',
   focus: null,
+  typed: '',
   cards: [],
   button: '',
   seconds: null,
@@ -232,6 +237,8 @@ export type StepAbout = {
   spot: boolean;
   /** It is clicked, rather than only shown. */
   clicked: boolean;
+  /** It is a field that is filled in: the step after that. */
+  types?: { to: string; /** What was typed is known. */ known: boolean } | undefined;
   /** A saved page, which can be taken apart. */
   page: boolean;
   /** The names of parts that belong together and can step out. */
@@ -250,6 +257,7 @@ export const possibleShots = (
     : [
         'whole',
         ...(step.spot || scene?.focus ? (['click', 'lift'] as const) : []),
+        ...(step.types ? (['type'] as const) : []),
         ...(step.page ? (['build'] as const) : []),
         ...(step.cards?.length || scene?.cards.length ? (['cards'] as const) : []),
       ];
@@ -279,8 +287,10 @@ export function walkthrough(
     shown.add(key);
     return true;
   };
-  for (const step of steps) {
-    if (step === opening) continue;
+  /** Steps that are part of the scene before them: what was typed there is sent. */
+  const joined = new Set<StepAbout>();
+  for (const [i, step] of steps.entries()) {
+    if (step === opening || joined.has(step)) continue;
     if (step.chapter)
       scenes.push(
         newScene('title', {
@@ -288,13 +298,19 @@ export function walkthrough(
           note: cut(step.heading && step.caption.length <= BOARD_LIMITS.note ? step.caption : ''),
         }),
       );
-    else if (step.screen)
+    else if (step.screen) {
+      const next = steps[i + 1];
+      const types = !!step.types?.known;
+      // What somebody says about the next step would be lost.
+      if (types && next?.id === step.types!.to && next.clicked && !next.types && !next.voice)
+        joined.add(next);
       scenes.push(
         newScene('screen', {
           step: step.id,
           text: cut(step.caption, BOARD_LIMITS.text),
-          shot:
-            step.clicked && step.spot
+          shot: types
+            ? 'type'
+            : step.clicked && step.spot
               ? 'click'
               : isNew(step.cards)
                 ? 'cards'
@@ -304,6 +320,7 @@ export function walkthrough(
           voice: step.voice ?? null,
         }),
       );
+    }
   }
   scenes.length = Math.min(scenes.length, BOARD_LIMITS.scenes - 1);
   scenes.push(

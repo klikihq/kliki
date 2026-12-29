@@ -1,26 +1,49 @@
-import { addSamples, editPage, sameElement, textsOf, type SavedPage } from '@kliki/page';
+import {
+  addSamples,
+  editPage,
+  fieldAt,
+  sameElement,
+  textsOf,
+  writeIn,
+  writtenIn,
+  type SavedPage,
+} from '@kliki/page';
 import { direction, type PlayerStep } from '@kliki/player';
 import { fingerprint } from '@kliki/schema';
 import { BOARD_LIMITS, type Board } from '@kliki/studio/board';
 import {
   lookAt,
+  typedIn,
+  type Entry,
   type Facts,
   type Found,
   type Material,
   type Moving,
+  type Pixels,
   type ScreenFacts,
   type StepAbout,
   type Still,
   type Stereo,
 } from '@kliki/studio';
 import { FilmError } from '../film';
-import { address, bytes, clipOf, idOf, pictureOf, soundOf, type Demo } from '../exports/source';
+import {
+  address,
+  bytes,
+  clipOf,
+  idOf,
+  pictureOf,
+  soundOf,
+  type Demo,
+  type Picture,
+} from '../exports/source';
 
 /** Turns a demo into what the video engine works with. */
 
+const typesOf = (entry: Entry | undefined) => entry && { to: entry.to, known: entry.letters > 0 };
 export const stepsAbout = (demo: Demo, facts?: DemoFacts): StepAbout[] =>
   demo.data.steps.map((s) => ({
     id: s.id,
+    types: typesOf(facts?.entry(s.id)),
     screen: !!(s.image || s.page),
     chapter: s.kind === 'chapter',
     heading: s.heading ?? '',
@@ -84,9 +107,7 @@ export function withSamples(demo: Demo, samples: Board['samples']): Demo {
 }
 
 /** A picture in a few gray dots, to see whether two show the same. */
-async function dots(demo: Demo, step: PlayerStep): Promise<number[] | null> {
-  const picture = await pictureOf(demo, step);
-  if (!picture) return null;
+function dots(picture: Picture): number[] {
   const canvas = document.createElement('canvas');
   [canvas.width, canvas.height] = [40, 28];
   const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
@@ -104,30 +125,49 @@ const wordsOf = (page: SavedPage) =>
     textsOf(page).flatMap((t) => (t.type === 'text' ? [t.text.replace(/\s+/g, ' ').trim()] : [])),
   );
 
-/** What stands in a field. */
-function valueOf(page: SavedPage, k: number): string | null {
-  const mine = textsOf(page).filter((t) => t.k === k);
-  const value = mine.find((t) => t.type === 'label' && t.name === 'value')?.text;
-  return (
-    value ??
-    mine
-      .filter((t) => t.type === 'text')
-      .map((t) => t.text)
-      .join('')
-  );
+/** Shows other text in fields, as it was typed for this video, and wherever it was shown after. */
+export function withTyped(demo: Demo, facts: Facts, scenes: Board['scenes']): Demo {
+  const pages = { ...demo.file.pages };
+  let { steps } = demo.data;
+  for (const s of scenes) {
+    const text = s.typed.trim();
+    const entry = s.shot === 'type' && s.step && text ? facts.entry(s.step) : undefined;
+    const from = steps.findIndex((x) => x.id === entry?.to);
+    if (!entry || entry.k === null || from < 0) continue;
+    const first = pages[idOf(steps[from]!.page?.src ?? '')];
+    if (!first) continue;
+    const old = writtenIn(first, entry.k).trim();
+    steps = steps.map((step, i) => {
+      const page = step.page && pages[idOf(step.page.src)];
+      if (!step.page || !page || i < from) return step;
+      const again = (
+        old.length > 3
+          ? textsOf(page).filter((t) => t.type === 'text' && t.text.trim() === old)
+          : []
+      ).flatMap((t) =>
+        t.type === 'text' ? [{ type: 'text' as const, k: t.k, n: t.n, text }] : [],
+      );
+      if (i > from && !again.length) return step;
+      const id = `${idOf(step.page.src)}-typed-${step.id}`;
+      const said = editPage(page, again);
+      pages[id] = i === from ? writeIn(said, entry.k!, text) : said;
+      return { ...step, page: { ...step.page, src: `ref:${id}` } };
+    });
+  }
+  return steps === demo.data.steps
+    ? demo
+    : { ...demo, data: { ...demo.data, steps }, file: { ...demo.file, pages } };
 }
-const FIELDS = new Set(['input', 'textarea']);
-function tagOf(page: SavedPage, k: number): string {
-  const look = (node: SavedPage['root']): string => {
-    if (node.k === k) return node.tag;
-    for (const c of [...(node.children ?? []), ...(node.shadow ?? [])])
-      if (typeof c !== 'string') {
-        const found = look(c);
-        if (found) return found;
-      }
-    return node.frame ? look(node.frame) : '';
-  };
-  return look(page.root);
+
+/** The pixels of a place on a picture. */
+function pixels(picture: Picture, b: { x: number; y: number; w: number; h: number }): Pixels {
+  const canvas = document.createElement('canvas');
+  const [W, H] = [picture.width, picture.height];
+  canvas.width = Math.max(1, Math.round(b.w * W));
+  canvas.height = Math.max(1, Math.round(b.h * H));
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+  ctx.drawImage(picture.source, -Math.round(b.x * W), -Math.round(b.y * H));
+  return ctx.getImageData(0, 0, canvas.width, canvas.height);
 }
 
 export type DemoFacts = Facts & {
@@ -136,6 +176,7 @@ export type DemoFacts = Facts & {
   /** What can be read on a saved page. */
   words: (step: string) => string;
 };
+const clickedOn = (s: PlayerStep) => !!s.hotspot && s.hotspot.style !== 'spotlight';
 /** So many pages are opened at the same time. */
 const AT_ONCE = 4;
 
@@ -145,6 +186,9 @@ export async function factsOf(demo: Demo, signal?: AbortSignal): Promise<DemoFac
   const screens = new Map<string, ScreenFacts>();
   const thumbs = new Map<string, number[] | null>();
   const words = new Map<string, Set<string>>();
+  const entries = new Map<string, Entry>();
+  const rtl = direction(demo.language) === 'rtl';
+  let before: { step: PlayerStep; picture: Picture } | null = null;
   for (const s of demo.data.steps) {
     signal?.throwIfAborted();
     const page = pageOf(demo, s);
@@ -158,7 +202,25 @@ export async function factsOf(demo: Demo, signal?: AbortSignal): Promise<DemoFac
       clip: s.video?.seconds ?? 0,
     });
     if (page) words.set(s.id, wordsOf(page));
-    else thumbs.set(s.id, await dots(demo, s));
+    else {
+      const picture = await pictureOf(demo, s);
+      if (!picture) continue;
+      thumbs.set(s.id, dots(picture));
+      const was: { step: PlayerStep; picture: Picture } | null = before;
+      before = { step: s, picture };
+      const field = was && clickedOn(was.step) ? screens.get(was.step.id)!.spot : null;
+      if (!was || !field || field.w < 0.1 || field.h > 0.5) continue;
+      const alike = was.picture.width === picture.width && was.picture.height === picture.height;
+      const typed = alike && typedIn(pixels(was.picture, field), pixels(picture, field), rtl);
+      if (typed)
+        entries.set(was.step.id, {
+          to: s.id,
+          field,
+          k: null,
+          letters: typed.lines.reduce((n, l) => n + l.stops.length, 0),
+          send: null,
+        });
+    }
   }
   const found = new Map<string, Found>();
   const files = demo.file.pageFiles;
@@ -178,6 +240,26 @@ export async function factsOf(demo: Demo, signal?: AbortSignal): Promise<DemoFac
       }
     }),
   );
+  const { steps: all } = demo.data;
+  all.forEach((s, i) => {
+    const next = all[i + 1];
+    const [from, to] = [pageOf(demo, s), pageOf(demo, next)];
+    const k = s.hotspot?.k;
+    if (!from || !to || !clickedOn(s) || typeof k !== 'number') return;
+    const field = fieldAt(from, k);
+    const there = field === null ? null : sameElement(from, field, to);
+    if (there === null || fieldAt(to, there) !== there) return;
+    const text = writtenIn(to, there).trim();
+    const was = writtenIn(from, field!).trim();
+    entries.set(s.id, {
+      to: next!.id,
+      field: screens.get(s.id)!.spot!,
+      k: there,
+      // Recorders leave out what somebody wrote, unless they know it may be shown.
+      letters: text.length > was.length ? text.length : 0,
+      send: null,
+    });
+  });
   const memory = new Map<string, boolean>();
   const same = (a: string, b: string): boolean => {
     const key = `${a} ${b}`;
@@ -201,22 +283,29 @@ export async function factsOf(demo: Demo, signal?: AbortSignal): Promise<DemoFac
     memory.set(key, alike);
     return alike;
   };
+  for (const [id, entry] of entries) {
+    if (!same(id, entry.to)) {
+      entries.delete(id);
+      continue;
+    }
+    // Clicking the next field doesn't send anything.
+    const next = steps.get(entry.to)!;
+    const spot = screens.get(entry.to)!.spot;
+    const page = pageOf(demo, next);
+    const field = page && typeof next.hotspot?.k === 'number' && fieldAt(page, next.hotspot.k);
+    if (!spot || !clickedOn(next) || typeof field === 'number' || entries.has(entry.to)) continue;
+    const [x, y] = [spot.x + spot.w / 2, spot.y + spot.h / 2];
+    const f = entry.field;
+    const inside = spot.w >= f.w * 0.6 && x > f.x && x < f.x + f.w && y > f.y && y < f.y + f.h;
+    if (!inside && spot.w * spot.h < 0.1) entry.send = spot;
+  }
   return {
     screen: (id) => screens.get(id),
     found: (id) => found.get(id),
     cards: (id) => found.get(id)?.groups[0],
     words: (id) => [...(words.get(id) ?? [])].join('\n'),
     same,
-    typed: (a, b) => {
-      const [from, to] = [pageOf(demo, steps.get(a)), pageOf(demo, steps.get(b))];
-      const k = steps.get(a)?.hotspot?.k;
-      if (!from || !to || typeof k !== 'number' || !FIELDS.has(tagOf(from, k)) || !same(a, b))
-        return 0;
-      const there = sameElement(from, k, to);
-      if (there === null) return 0;
-      const [before, after] = [valueOf(from, k) ?? '', valueOf(to, there) ?? ''];
-      return after.length > before.length ? after.length : 0;
-    },
+    entry: (id) => entries.get(id),
   };
 }
 

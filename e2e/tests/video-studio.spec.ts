@@ -202,6 +202,10 @@ test('a demo has a video at once, and its scenes can be changed', async ({ brows
   await expect(words).toHaveValue('Type a city to find its orders');
   await words.fill('Find *any* order');
   await saved(page);
+  // A word was typed there. Another one can be typed in the video.
+  await expect(page.getByLabel('How it is shown')).toHaveValue('type');
+  await page.getByLabel('What is typed').fill('Rotterdam');
+  await saved(page);
   await page.screenshot({ path: 'test-results/video-scenes.png' });
 
   // The three tiles were found on the page. Two of them are enough here.
@@ -254,6 +258,7 @@ test('a demo has a video at once, and its scenes can be changed', async ({ brows
   // It was kept.
   await page.reload();
   await expect(scenes(page).nth(1)).toContainText('Find any order');
+  await expect(scenes(page).nth(1)).toContainText('Typing and sending');
   await openTab(page, 'Look');
   await expect(page.getByLabel('Shape')).toHaveValue('wide');
   await context.close();

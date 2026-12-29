@@ -1,14 +1,24 @@
 /** Draws a video from its storyboard, any moment of it. */
-import type { SavedPage } from '@kliki/page';
+import { writeIn, type SavedPage } from '@kliki/page';
 import type { Card, Feel, Look, Scene } from './board';
 import { colorsFrom, contrast, css, rgbOf, type Colors, type Rgb } from './colors';
-import { between, both, camera, clamp, even, into, mix, pop, REST, span, type Key } from './ease';
+import { both, camera, clamp, even, into, mix, pop, REST, soft, span, type Key } from './ease';
 import { countAt, countOf, pageWithout, partsOf, type NumberOnPage } from './layout';
 import { drawExtra, type Kit } from './extras';
 import { changeOf, rowsOf } from './places';
 import { Stage, type Camera, type Quad, type Tex } from './stage';
 import { subtitles, type Subtitle } from './subtitles';
-import { partAt, STEP_OUT, TURN, type Box, type Part, type Plan, type ScreenFacts } from './timing';
+import {
+  partAt,
+  STEP_OUT,
+  TURN,
+  type Box,
+  type Entry,
+  type Part,
+  type Plan,
+  type ScreenFacts,
+} from './timing';
+import { rhythm, typedIn, typedOn, written, type Line, type Pixels } from './typing';
 import { Words, type Fitted, type Motion } from './words';
 
 export type Still = {
@@ -98,6 +108,8 @@ const BAR = 38;
 const ROUND = 16;
 /** A list has changed after this many seconds. */
 const SHIFT = 1.15;
+/** And what a click opened is there after this many. */
+const OPEN = 0.75;
 
 type Loaded = {
   /** The page in the room, without its bar. */
@@ -144,6 +156,27 @@ function sketch(
 /** Elements that are taken out of a page together, or nothing where a place was drawn by hand. */
 const holesOf = (cards: Card[]) =>
   cards.every((c) => c.k !== null) ? cards.map((c) => c.k).join() : '';
+/** A place in the pixels of a picture. */
+const pixelsOf = (b: Box, W: number, H: number): Box => ({
+  x: Math.round(b.x * W),
+  y: Math.round(b.y * H),
+  w: Math.max(1, Math.round(b.w * W)),
+  h: Math.max(1, Math.round(b.h * H)),
+});
+const cut = (source: CanvasImageSource, { x, y, w, h }: Box): Pixels =>
+  sketch(w, h, (ctx) => ctx.drawImage(source, x, y, w, h, 0, 0, w, h))
+    .getContext('2d')!
+    .getImageData(0, 0, w, h);
+
+/** What is typed, in the room. */
+type Writing = {
+  /** The screen after typing, with an empty field. */
+  blank: Tex;
+  lines: Line[];
+  /** When each letter comes, from 0 to 1. */
+  times: number[];
+  color: Rgb;
+};
 /** A list that changes from one screen to the next. */
 type Shift = {
   plate: Tex;
@@ -504,6 +537,23 @@ export class Film {
   private spot(part: Part, l: Loaded): Box | null {
     return part.spot && this.inRoom(l, part.spot);
   }
+  /** What the camera goes to: a field together with its button, so it needn't move in between. */
+  private aim(part: Part, l: Loaded): Box | null {
+    const spot = this.spot(part, l);
+    const send = part.entry?.send;
+    if (!spot || !send) return spot;
+    const b = this.inRoom(l, send);
+    const [x1, x2] = [
+      Math.min(spot.x - spot.w / 2, b.x - b.w / 2),
+      Math.max(spot.x + spot.w / 2, b.x + b.w / 2),
+    ];
+    const [y1, y2] = [
+      Math.min(spot.y - spot.h / 2, b.y - b.h / 2),
+      Math.max(spot.y + spot.h / 2, b.y + b.h / 2),
+    ];
+    if (x2 - x1 > l.w * 0.75 || y2 - y1 > l.h * 0.6) return spot;
+    return { x: (x1 + x2) / 2, y: (y1 + y2) / 2, w: x2 - x1, h: y2 - y1 };
+  }
   private inRoom(l: Loaded, s: Box): Box {
     const [w, h] = [Math.max(6, s.w * l.w), Math.max(6, s.h * l.h)];
     return { x: s.x * l.w + w / 2 - l.w / 2, y: s.y * l.h + h / 2 - l.h / 2, w, h };
@@ -554,6 +604,13 @@ export class Film {
         this.shifted.delete(key);
         if (old) this.stage.free(old.plate);
       }
+    for (const key of [...this.reading.keys()])
+      if (key.split(' ').includes(step)) {
+        this.reading.delete(key);
+        const old = this.writings.get(key);
+        this.writings.delete(key);
+        if (old) this.stage.free(old.blank);
+      }
     const waiting = this.loaded.get(step);
     this.loaded.delete(step);
     const l = this.ready.get(step);
@@ -571,15 +628,18 @@ export class Film {
     const { parts } = this.plan;
     const near = [part.index - 1, part.index, part.index + 1];
     const wanted = near.flatMap((i) => parts[i] ?? []);
-    const steps = new Set(wanted.flatMap((p) => p.scene.step ?? []));
+    const stepsOf = (p: Part) => [...new Set([p.scene.step, p.last])].filter((s) => s !== null);
+    const steps = new Set(wanted.flatMap(stepsOf));
     for (const step of [...this.loaded.keys()]) if (!steps.has(step)) this.forget(step);
-    const now = wanted.filter((p) => p.index <= part.index || part.typing);
-    await Promise.all(now.flatMap((p) => (p.scene.step ? [this.load1(p.scene.step)] : [])));
+    const now = wanted.filter((p) => p.index <= part.index);
+    await Promise.all(now.flatMap(stepsOf).map((step) => this.load1(step)));
+    await Promise.all(now.map((p) => this.write(p)));
     const [last] = part.index ? [parts[part.index - 1]!] : [];
-    if (part.turn === 'stay' && t - part.from < SHIFT && last?.scene.step && part.scene.step)
-      await this.shift(last.scene.step, part.scene.step);
+    if (part.turn === 'stay' && t - part.from < SHIFT && last?.last && part.scene.step)
+      await this.shift(last.last, part.scene.step);
     // The one after can come while this one shows.
     for (const step of steps) void this.load1(step).catch(() => undefined);
+    for (const p of wanted) void this.write(p);
     for (const step of [...part.wall, ...part.pair, ...(parts[part.index - 1]?.pair ?? [])])
       if (!this.small.has(step)) await this.loadSmall(step);
     for (const p of now) for (const id of p.scene.images) await this.loadImage(id);
@@ -708,10 +768,11 @@ export class Film {
     };
   }
 
-  private close1(l: Loaded, b: Box, card: boolean): Camera {
+  /** `fill`: how much of the picture it may take. What is read there needs more. */
+  private close1(l: Loaded, b: Box, card: boolean, fill = 0.42): Camera {
     const { W, H } = this;
     const least = Math.min(W / l.w, H / (l.h + BAR)) * 1.12;
-    const zoom = clamp(Math.min((W * 0.42) / b.w, (H * 0.3) / b.h), least, Math.max(least, 2.3));
+    const zoom = clamp(Math.min((W * fill) / b.w, (H * 0.3) / b.h), least, Math.max(least, 2.3));
     /** Keeps the window filling the picture where it can. */
     const hold = (at: number, half: number, view: number) =>
       half > view * 0.92 ? clamp(at, -half + view * 0.92, half - view * 0.92) : at * 0.4;
@@ -757,7 +818,8 @@ export class Film {
     if (!l) return REST;
     const { W, H } = this;
     const before = this.plan.parts[part.index - 1];
-    const spot = this.spot(part, l);
+    const spot = this.aim(part, l);
+    const fill = part.typing ? (this.look.shape === 'wide' ? 0.62 : 0.88) : undefined;
     const keys: Key[] = [];
     const goesOn = (part.turn === 'stay' || part.turn === 'grow') && !!before;
     const start = goesOn ? this.endCam(before) : null;
@@ -784,7 +846,7 @@ export class Film {
       return camera(keys, local);
     }
     if (part.card && spot) {
-      const close = this.close1(l, spot, true);
+      const close = this.close1(l, spot, true, fill);
       const nearer = { ...close, zoom: close.zoom * 1.035 };
       keys.push(
         { t: 0, cam: start ?? close },
@@ -796,7 +858,7 @@ export class Film {
     const [a, b] = [this.beside(part, l, 0), this.beside(part, l, 1)];
     keys.push({ t: 0, cam: start ?? a }, { t: start ? TURN + 0.05 : 0.01, cam: a });
     if (part.move !== null && spot) {
-      const close = this.close1(l, spot, false);
+      const close = this.close1(l, spot, false, fill);
       keys.push(
         { t: Math.max(TURN + 0.1, part.move), cam: b, ease: even },
         { t: part.move + 1, cam: close },
@@ -885,25 +947,31 @@ export class Film {
     const spot = this.spot(part, l);
     if (part.click === null || !spot) return;
     const { stage } = this;
-    const [tx, ty] = [spot.x, spot.y + Math.min(spot.h * 0.12, 6)];
+    const touch = (b: Box) => [b.x, b.y + Math.min(b.h * 0.12, 6)] as const;
     const before = this.plan.parts[part.index - 1];
     const from = part.card && before?.click ? this.ready.get(before.scene.step!) : null;
-    const old = from ? this.spot(before!, from) : null;
-    const begin = part.move !== null ? part.move + 0.1 : 0.15;
-    const arrive = part.click - 0.12;
-    if (local < (old ? 0 : begin)) return;
-    const [sx, sy] = old
+    const old = from
+      ? before!.send
+        ? this.inRoom(from, before!.send.box)
+        : this.spot(before!, from)
+      : null;
+    const send = part.send && this.inRoom(l, part.send.box);
+    const sending = !!send && !!part.send && local >= part.send.from;
+    const [tx, ty] = touch(sending ? send : spot);
+    let [begin, click] = [part.move !== null ? part.move + 0.1 : 0.15, part.click];
+    let start: readonly [number, number] = old
       ? [old.x, old.y]
       : [tx + (tx > l.w * 0.2 ? -260 : 260), ty + (ty > l.h * 0.25 ? -190 : 210)];
-    const k = span(local, begin, Math.min(arrive, begin + 1.05), both);
-    const x = mix(sx, tx, k);
+    if (sending) [begin, click, start] = [part.send!.from, part.send!.click, touch(spot)];
+    if (local < (old ? 0 : begin)) return;
+    const k = span(local, begin, Math.min(click - 0.12, begin + 1.05), soft);
+    const x = mix(start[0], tx, k);
     // People's hands move in a slight bow.
-    const y = mix(sy, ty, k) - Math.sin(k * Math.PI) * 26;
+    const y = mix(start[1], ty, k) - Math.sin(k * Math.PI) * 26;
     // Always the same size on the screen, however close the camera is.
     const size = 1 / stage.cam.zoom;
-    const c = part.click;
-    const wave = span(local, c, c + 0.55);
-    if (local > c && wave < 1)
+    const wave = span(local, click, click + 0.55);
+    if (local > click && wave < 1)
       stage.draw({
         x: tx,
         y: ty,
@@ -912,9 +980,13 @@ export class Film {
         tex: this.ring,
         alpha: 1 - wave,
       });
-    const press = Math.max(0, 1 - Math.abs(local - c) / 0.13);
+    const press = Math.max(0, 1 - Math.abs(local - click) / 0.13);
     const s = size * (1 - 0.18 * press) * 0.5;
-    const alpha = old ? 1 : span(local, begin, begin + 0.25);
+    let alpha = old || sending ? 1 : span(local, begin, begin + 0.25);
+    // Nobody moves the mouse while typing, and it would cover the words.
+    if (part.typing && !sending)
+      alpha *= 1 - span(local, part.typing[0] - 0.15, part.typing[0] + 0.1);
+    else if (sending) alpha = span(local, begin, begin + 0.2);
     stage.draw({ x: x + 60 * s, y: y + 84 * s, w: 160 * s, h: 200 * s, tex: this.arrow, alpha });
   }
 
@@ -944,15 +1016,27 @@ export class Film {
       if (k > 0) this.lifted(l, spot, tex, k);
       return;
     }
+    if (part.typing && part.click !== null && spot && local >= part.click) {
+      this.typing(part, part.typing, l, tex, spot, local);
+      return;
+    }
     if (!this.shifting(part, l, local) && !this.opening(part, l, local)) this.window(l, tex);
     if (part.click !== null && spot) {
       const lit =
         span(local, part.click - 0.45, part.click - 0.15) *
         (1 - span(local, part.length + 0.05, part.length + 0.3));
-      if (lit > 0) this.outline(l, spot, tex, lit);
-      this.typing(part, l, local);
+      this.pressed(l, spot, tex, lit, local - part.click);
       this.cursor(part, l, local);
     }
+  }
+
+  /** What is about to be clicked is outlined, and gives way a little at the click. */
+  private pressed(l: Loaded, spot: Box, tex: Tex, lit: number, since: number) {
+    if (lit <= 0) return;
+    this.outline(l, spot, tex, lit);
+    const dim = 0.16 * Math.max(0, 1 - Math.abs(since) / 0.16);
+    if (dim > 0)
+      this.stage.draw(this.cutout(l, tex, spot, { radius: Math.min(14, spot.h / 3), dim }));
   }
 
   /** A line around what is clicked. */
@@ -1011,29 +1095,28 @@ export class Film {
   /** What a click opened grows out of the place that was clicked. */
   private opening(part: Part, l: Loaded, local: number): boolean {
     const before = this.plan.parts[part.index - 1];
-    if (part.turn !== 'stay' || local >= 0.55 || !before || before.click === null || before.typing)
-      return false;
-    const old = this.ready.get(before.scene.step!);
-    const spot = old && this.spot(before, old);
-    if (!old || !spot || old === l) return false;
-    const box = this.differs(old, l, `${before.scene.step} ${part.scene.step}`, spot);
+    if (part.turn !== 'stay' || local >= OPEN || !before?.pressed) return false;
+    const old = this.ready.get(before.last!);
+    if (!old || old === l) return false;
+    const spot = this.inRoom(old, before.pressed);
+    const box = this.differs(old, l, `${before.last} ${part.scene.step}`, spot);
     if (!box) return false;
-    const k = span(local, 0.03, 0.5, this.feel.bounce ? pop : undefined);
+    const k = span(local, 0.04, OPEN - 0.05, this.feel.bounce ? pop : soft);
     this.window(old, old.full);
     const at = {
       x: clamp(spot.x, box.x - box.w / 2, box.x + box.w / 2),
       y: clamp(spot.y, box.y - box.h / 2, box.y + box.h / 2),
     };
-    const s = mix(0.35, 1, k);
+    const s = mix(0.8, 1, k);
     const q = {
       ...this.cutout(l, l.full, box),
       x: at.x + (box.x - at.x) * s,
       y: at.y + (box.y - at.y) * s,
       w: box.w * s,
       h: box.h * s,
-      alpha: clamp(k * 2.5),
+      alpha: clamp(k * 1.6),
     };
-    this.shadow(q, 26, 0.3 * k * (1 - span(local, 0.4, 0.55, even)));
+    this.shadow(q, 26, 0.3 * k * (1 - span(local, OPEN - 0.15, OPEN, even)));
     this.stage.draw(q);
     return true;
   }
@@ -1041,9 +1124,9 @@ export class Film {
   /** Rows that don't fit leave, the others close up, and new ones come in below. */
   private shifting(part: Part, l: Loaded, local: number): boolean {
     const before = this.plan.parts[part.index - 1];
-    if (part.turn !== 'stay' || local >= SHIFT || !before?.scene.step) return false;
-    const shift = this.shifted.get(`${before.scene.step} ${part.scene.step}`);
-    const old = this.ready.get(before.scene.step);
+    if (part.turn !== 'stay' || local >= SHIFT || !before?.last) return false;
+    const shift = this.shifted.get(`${before.last} ${part.scene.step}`);
+    const old = this.ready.get(before.last);
     if (!shift || !old) return false;
     const { stage } = this;
     this.window(l, shift.plate);
@@ -1291,24 +1374,134 @@ export class Film {
     );
   }
 
-  /** What was typed appears letter by letter: it is uncovered from the picture that follows. */
-  private typing(part: Part, l: Loaded, local: number) {
-    if (!part.typing || local < part.typing[0]) return;
-    const step = this.plan.parts[part.index + 1]?.scene.step;
-    const next = step ? this.ready.get(step) : null;
-    if (!next || Math.abs(next.w - l.w) > 1) return;
-    const k = span(local, part.typing[0], part.typing[1], even);
-    const b = this.spot(part, l)!;
-    const edge = 5;
-    const wide = Math.max(1, (b.w - edge * 2) * k);
-    const rtl = this.material.rtl;
-    const shown: Box = {
-      x: rtl ? b.x + b.w / 2 - edge - wide / 2 : b.x - b.w / 2 + edge + wide / 2,
-      y: b.y,
-      w: wide,
-      h: b.h - 4,
+  /** From the click into a field on: what was typed appears letter by letter, and is sent. */
+  private typing(
+    part: Part,
+    [from, to]: [number, number],
+    l: Loaded,
+    empty: Tex,
+    spot: Box,
+    local: number,
+  ) {
+    const { stage } = this;
+    const { send } = part;
+    const next = this.ready.get(part.entry!.to);
+    const text = this.writings.get(`${part.scene.step} ${part.entry!.to}`);
+    const same = next && Math.abs(next.w - l.w) < 1 && Math.abs(next.h - l.h) < 1 ? next : null;
+    const begun = local >= from;
+    const done = local >= to;
+    const tex = !same || !begun ? empty : done || !text ? same.full : text.blank;
+    this.window(l, begun && same && !text ? empty : tex);
+    // It can't be told where the letters are: then it only appears.
+    if (begun && same && !text)
+      stage.draw({ ...this.whole(l), tex, alpha: span(local, from, to, soft) });
+    const left = send ? send.from + 0.1 : part.length + 0.05;
+    const lit = 1 - span(local, left, left + 0.25);
+    // A box doesn't give way like a button.
+    if (lit > 0) this.outline(l, spot, tex, lit);
+    if (send) {
+      const on =
+        span(local, send.click - 0.4, send.click - 0.1) *
+        (1 - span(local, part.length + 0.05, part.length + 0.3));
+      this.pressed(l, this.inRoom(l, send.box), tex, on, local - send.click);
+    }
+    if (text && same) {
+      const { times, lines } = text;
+      const k = span(local, from, to, even);
+      const count = !begun ? 0 : done ? times.length : times.filter((t) => t <= k).length;
+      const { shown, caret } = written(lines, count);
+      if (!done) for (const b of shown) stage.draw(this.cutout(l, same.full, b));
+      // It blinks while nothing is typed.
+      const resting = !begun ? local - part.click! : done ? local - to + 0.5 : 0;
+      if (lit > 0.5 && resting % 1 < 0.55)
+        stage.draw({ ...caret, w: Math.max(1.2, 2.5 / stage.cam.zoom), color: text.color });
+    }
+    this.cursor(part, l, local);
+  }
+  private whole = (l: Loaded) => ({ x: 0, y: 0, w: l.w, h: l.h, radius: ROUND });
+
+  private readonly writings = new Map<string, Writing | null>();
+  private readonly reading = new Map<string, Promise<void>>();
+  /** Finds out where the letters of what is typed are. */
+  private write(part: Part): Promise<void> {
+    const { entry, scene } = part;
+    if (!entry || !part.typing || !scene.step) return Promise.resolve();
+    const key = `${scene.step} ${entry.to}`;
+    const have = this.reading.get(key);
+    if (have) return have;
+    const made = this.writing(scene.step, entry)
+      .catch(() => null)
+      .then((w) => {
+        // Meanwhile its screen may be gone again.
+        if (this.reading.get(key) === made && !this.closed) this.writings.set(key, w);
+        else if (w && !this.closed) this.stage.free(w.blank);
+      });
+    this.reading.set(key, made);
+    return made;
+  }
+  private async writing(step: string, entry: Entry): Promise<Writing | null> {
+    const { material } = this;
+    const l = await this.load1(entry.to);
+    if (!l) return null;
+    const page = material.page(entry.to);
+    let found: { lines: Line[]; blank: (ctx: CanvasRenderingContext2D) => void } | null = null;
+    let [W, H] = [0, 0];
+    if (page) {
+      if (entry.k === null) return null;
+      [W, H] = [page.page.width, page.page.height];
+      const lines = await typedOn(page.page, page.file, entry.k);
+      // Not even a hint stands in a field with a letter in it.
+      const none = writeIn(page.page, entry.k, '\u00a0');
+      const image = lines && (await pageWithout(none, page.file, new Set()));
+      if (lines && image) found = { lines, blank: (ctx) => ctx.drawImage(image, 0, 0, W, H) };
+    } else {
+      const [a, b] = [await material.picture(step), await material.picture(entry.to)];
+      if (!a || !b) return null;
+      [W, H] = [b.width, b.height];
+      const at = pixelsOf(entry.field, W, H);
+      const typed = typedIn(cut(a.source, at), cut(b.source, at), material.rtl);
+      if (typed) {
+        const lines = typed.lines.map((l) => ({
+          ...l,
+          y: l.y + at.y,
+          start: l.start + at.x,
+          stops: l.stops.map((x) => x + at.x),
+        }));
+        found = {
+          lines,
+          blank: (ctx) => {
+            ctx.drawImage(b.source, 0, 0, W, H);
+            ctx.fillStyle = `rgb(${typed.color.join()})`;
+            for (const l of lines) {
+              const end = l.stops.at(-1)!;
+              ctx.fillRect(Math.min(l.start, end), l.y, Math.abs(end - l.start), l.h);
+            }
+          },
+        };
+      }
+    }
+    if (!found || this.closed) return null;
+    const { lines, blank } = found;
+    const canvas = sketch(l.full.w, l.full.h, (ctx) => {
+      ctx.imageSmoothingQuality = 'high';
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, l.full.w, l.full.h);
+      ctx.scale(l.full.w / W, l.full.h / H);
+      blank(ctx);
+    });
+    const [x, y] = [(v: number) => (v / W - 0.5) * l.w, (v: number) => (v / H - 0.5) * l.h];
+    const light = this.colorIn(canvas, entry.field).reduce((n, c) => n + c, 0) / 3;
+    return {
+      blank: this.stage.texture(canvas),
+      lines: lines.map((line) => ({
+        y: y(line.y),
+        h: (line.h / H) * l.h,
+        start: x(line.start),
+        stops: line.stops.map(x),
+      })),
+      times: rhythm(lines.reduce((n, line) => n + line.stops.length, 0)),
+      color: light > 0.5 ? [0.1, 0.1, 0.13] : [0.95, 0.95, 0.97],
     };
-    this.stage.draw(this.cutout(next, next.full, shown));
   }
 
   // -------------------------------------------------------------------------
@@ -1810,53 +2003,55 @@ export class Film {
 
   /** The same window with another picture in it: the old one fades over the new. */
   private fadeOld(before: Part, part: Part, local: number) {
-    const k = 1 - span(local, 0, 0.22, even);
-    const [a, b] = [this.ready.get(before.scene.step!), this.ready.get(part.scene.step!)];
-    if (k <= 0 || !a || !b || before.scene.step === part.scene.step) return;
-    const key = `${before.scene.step} ${part.scene.step}`;
-    if (this.shifted.has(key) || (before.click !== null && this.openings.get(key))) return;
+    const k = 1 - span(local, 0, 0.5, soft);
+    const [a, b] = [this.ready.get(before.last!), this.ready.get(part.scene.step!)];
+    if (k <= 0 || !a || !b || before.last === part.scene.step) return;
+    const key = `${before.last} ${part.scene.step}`;
+    if (this.shifted.has(key) || (before.pressed && this.openings.get(key))) return;
     this.stage.draw({ x: 0, y: 0, w: a.w, h: a.h, tex: a.full, radius: ROUND, alpha: k });
     if (part.card) this.cursor(part, b, local);
   }
 
-  /** What was clicked grows until it is the next screen. */
+  /** The next screen comes out of what was clicked, while the old one steps back. */
   private grow(before: Part, part: Part, local: number) {
-    const [a, b] = [this.ready.get(before.scene.step!), this.ready.get(part.scene.step!)];
-    const spot = a && this.spot(before, a);
-    if (!a || !b || !spot) {
+    const a = this.ready.get(before.last ?? before.scene.step!);
+    const b = this.ready.get(part.scene.step!);
+    if (!a || !b) {
       this.scene(part, local);
       return;
     }
     const { stage } = this;
-    const k = span(local, 0, 0.62, both);
-    const own = this.colorIn(a.small, before.spot!);
-    const color = Math.min(...own) > 0.86 ? rgbOf(this.material.color) : own;
-    stage.cam = this.tilted(
-      part,
-      between(this.endCam(before), this.beside(part, b, 0), span(local, 0, TURN + 0.05, both)),
-    );
-    if (k < 1) {
-      this.window(a, a.full);
-      stage.draw({
-        x: mix(spot.x, 0, k),
-        y: mix(spot.y, 0, k),
-        w: mix(spot.w, a.w, k),
-        h: mix(spot.h, a.h, k),
-        radius: mix(Math.min(12, spot.h / 3), ROUND, k),
-        color,
-        alpha: span(local, 0, 0.08, even),
-      });
+    // One movement of the camera, from the close-up to where the next scene begins.
+    const cam = this.cam(part, local);
+    const k = span(local, 0.04, 0.86, soft);
+    if (k >= 1) {
+      this.scene(part, local, cam);
       return;
     }
-    this.scene(part, local, stage.cam);
-    stage.draw({
-      x: 0,
-      y: 0,
-      w: b.w,
-      h: b.h,
-      radius: ROUND,
-      color,
-      alpha: 1 - span(local, 0.62, TURN),
-    });
+    const next = (part.clip && b.clip?.tex) || b.full;
+    const away = Math.sin(k * Math.PI);
+    stage.cam = { ...cam, zoom: cam.zoom * (1 - 0.05 * away) };
+    this.window(a, a.full, { dim: 0.32 * away });
+    if (before.pressed) {
+      const spot = this.inRoom(a, before.pressed);
+      this.pressed(a, spot, a.full, 1 - span(local, 0, 0.3), 1);
+      stage.cam = cam;
+      const [w, h] = [mix(spot.w, b.w, k), mix(spot.h, b.h, k)];
+      // It keeps its shape while it grows: what doesn't fit yet is cut off.
+      const scale = Math.max(w / b.w, h / b.h);
+      const [u, v] = [w / b.w / scale / 2, h / b.h / scale / 2];
+      const q: Quad = {
+        x: mix(spot.x, 0, k),
+        y: mix(spot.y, 0, k),
+        w,
+        h,
+        radius: mix(Math.min(12, spot.h / 3), ROUND, k),
+        tex: next,
+        uv: [0.5 - u, 0.5 - v, 0.5 + u, 0.5 + v],
+        alpha: span(local, 0.04, 0.4, soft),
+      };
+      this.shadow(q, 60, 0.45 * away);
+      stage.draw(q);
+    } else stage.draw({ ...this.whole(b), tex: next, alpha: k });
   }
 }

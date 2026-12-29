@@ -4,8 +4,11 @@ export { attributesInCss, cleanCss } from './css';
 export {
   editPage,
   elementOf,
+  fieldAt,
   placeOfText,
   textsOf,
+  writeIn,
+  writtenIn,
   type FoundElement,
   type PageText,
 } from './edit';

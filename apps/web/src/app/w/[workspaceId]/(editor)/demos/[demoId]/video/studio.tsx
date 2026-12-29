@@ -65,6 +65,7 @@ import {
   stepsAbout,
   voiceSound,
   withSamples,
+  withTyped,
 } from './material';
 import type { Person } from './people';
 import { PeopleTab, type OnePerson } from './people-tab';
@@ -290,15 +291,24 @@ function Studio(props: Props & Loaded) {
   useEffect(() => {
     known.current = sounds;
   }, [sounds]);
+  // Not at every letter: everything is drawn anew.
+  const [typed, setTyped] = useState(shown.scenes);
+  useEffect(() => {
+    const said = (scenes: Scene[]) =>
+      JSON.stringify(scenes.map((s) => (s.shot === 'type' && s.typed ? [s.step, s.typed] : 0)));
+    if (said(shown.scenes) === said(typed)) return;
+    const timer = setTimeout(() => setTyped(shown.scenes), 500);
+    return () => clearTimeout(timer);
+  }, [shown, typed]);
   const theirs = person.logo;
   const materialFor = useCallback(
     (other: Still | null = theirs) =>
-      materialOf(local, facts, {
+      materialOf(withTyped(local, facts, typed), facts, {
         logos: [other, logo].filter((l) => l !== null),
         ai: (id) => !!known.current[id],
         camera: camera?.open,
       }),
-    [local, facts, logo, theirs, camera],
+    [local, facts, logo, theirs, camera, typed],
   );
 
   // Recordings are fetched once, however often the video is played or made.
@@ -459,7 +469,7 @@ function Studio(props: Props & Loaded) {
         board: boardFor(person, own),
         facts: about,
         rtl: direction(theirs.language) === 'rtl',
-        material: await materialOf(theirs, about, {
+        material: await materialOf(withTyped(theirs, about, own.scenes), about, {
           logos: [person.logo, logo].filter((x) => x !== null),
           ai: (id) => !!known.current[id],
           camera: camera?.open,

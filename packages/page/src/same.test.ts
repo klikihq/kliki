@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { fieldAt, writeIn, writtenIn } from './edit';
 import { sameEdits, sameElement } from './same';
 import type { PageElement, PageNode, SavedPage } from './types';
 
@@ -81,4 +82,16 @@ describe('the same element in another page', () => {
       { type: 'hide', k: there },
     ]);
   });
+});
+
+it('finds the field somebody writes in, and writes in it', () => {
+  const box = page(
+    el('label', {}, el('span', {}, 'Name'), el('input', { value: 'Dana' })),
+    el('div', {}, el('textarea', {}), el('input', { type: 'search' })),
+    el('input', { type: 'checkbox' }),
+  );
+  const field = fieldAt(box, says(box, 'Name') - 1) ?? fieldAt(box, says(box, 'Name') + 1);
+  expect(writtenIn(box, field!)).toBe('Dana');
+  expect(writtenIn(writeIn(box, field!, 'Sam'), field!)).toBe('Sam');
+  expect(fieldAt(box, says(box, 'Name'))).toBeNull();
 });

@@ -3,6 +3,20 @@
 Versions follow [Semantic Versioning](https://semver.org). Until 1.0, a new middle number can bring changes
 you have to act on; they are marked **Action needed**.
 
+## Unreleased
+
+### Added
+
+- **Typing and sending** in the video studio: the camera goes to the text box, the text appears letter by letter and line
+  by line, the mouse clicks the button, and the answer opens. The studio finds these moments in your recordings, and you
+  can write other text for the video. The check before you make a video says where a typed step was left out.
+
+### Changed
+
+- **Softer changes between screens:** the next screen grows out of the button that was clicked, instead of a block of
+  color. Text boxes no longer open into a screen, menus open more gently, and the camera moves without jerks. Videos you
+  make again look different; your storyboards stay as they are.
+
 ## 0.7.0 (2026-12-28)
 
 ### Added

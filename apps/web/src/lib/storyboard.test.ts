@@ -259,6 +259,29 @@ it('drops what AI made up', async () => {
   expect(made.look.feel).toBe('bold');
   expect(openings).toHaveLength(1);
   expect(missing).toEqual(['Java', 'Pipeline']);
+
+  // Typing takes the next step along, so that one isn't shown again.
+  const typing = seen.map((x, i) => ({
+    ...x,
+    about: { ...x.about, ...(i ? {} : { types: { to: 'b', known: true } }) },
+  }));
+  const plain = { ...scene, text: 'Say it' };
+  const answer = {
+    look: sameLook,
+    openings: [],
+    scenes: [
+      { ...plain, shot: 'type' as const },
+      { ...plain, step: 2, shot: 'whole' as const },
+    ],
+    missing: [],
+    end: { text: 'Go', voice: '' },
+  };
+  const shots = (list: typeof seen) =>
+    boardFrom(answer, content, list, defaultLook).board.scenes.flatMap((s) =>
+      s.kind === 'screen' ? [[s.step, s.shot]] : [],
+    );
+  expect(shots(typing)).toEqual([['a', 'type']]);
+  expect(shots(seen)).toHaveLength(2);
 });
 
 it('changes only what was asked for', async () => {

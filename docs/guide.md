@@ -276,6 +276,9 @@ large words. Press **Play** to see it, change what you like, and choose **Make v
   **cards that step out** of the screen one by one. **Choose on the screen** says which place or which cards: click a
   part, or draw a box. A scene stays as long as it takes to read or say; **Seconds** changes that. Put `*stars*` around
   words to color them.
+- **Typing and sending** goes to a text box, types letter by letter, clicks the button after it, and opens what comes
+  next. The studio finds these moments itself. Recorders leave out what you typed on saved web pages, to keep it
+  private: write in **What is typed** what the video should show. In pictures, the text that can be seen is typed.
 - **Add a scene** has more than screens: before and after, a computer and a phone together, features, a customer's
   words with a photo, and logos. Show only customers who agree.
 - **Look:** four styles (Cinematic, Minimal, Bold, Playful); wide, upright or square; dark, light or your color; the
@@ -311,8 +314,8 @@ everything before you publish it.
 
 ### Make the files
 
-**Make video** first checks for things that often go wrong, such as words that are gone too soon, an empty screen or an
-email address that can be seen. **Fix** repairs what can be repaired. It offers:
+**Make video** first checks for things that often go wrong, such as words that are gone too soon, an empty screen, a text box in
+which nothing is typed, or an email address that can be seen. **Fix** repairs what can be repaired. It offers:
 
 - a video with sound, a silent loop for a website, or a picture;
 - everything for social media: wide, upright and square, a picture for each, a text to post, and subtitles;

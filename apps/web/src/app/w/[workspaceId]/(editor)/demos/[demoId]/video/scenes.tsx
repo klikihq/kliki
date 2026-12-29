@@ -92,7 +92,13 @@ export function Scenes({ board, plan, chosen, onChoose, onChange, ...about }: Pr
         ? newScene('screen', {
             step: step!.id,
             text: step!.caption.slice(0, BOARD_LIMITS.text),
-            shot: step!.clicked ? 'click' : step!.cards?.length ? 'cards' : 'whole',
+            shot: step!.types?.known
+              ? 'type'
+              : step!.clicked
+                ? 'click'
+                : step!.cards?.length
+                  ? 'cards'
+                  : 'whole',
           })
         : isPair(kind)
           ? newScene(kind, {
@@ -301,7 +307,9 @@ function SceneForm({
 } & About) {
   const t = useT();
   const step = steps.find((s) => s.id === scene.step);
-  const possible = shots.filter((s) => s !== 'build' || step?.page);
+  const possible = shots.filter(
+    (s) => (s !== 'build' || step?.page) && (s !== 'type' || step?.types),
+  );
   const [picking, setPicking] = useState(false);
   const [filling, setFilling] = useState(false);
   const pair = scene.kind === 'compare' || scene.kind === 'devices' ? scene.kind : null;
@@ -310,7 +318,7 @@ function SceneForm({
   /** What steps out when nobody chose. */
   const best = found?.groups[0] ?? [];
   const cards = scene.cards.length ? scene.cards : best;
-  const pickable = scene.shot !== 'whole' && scene.shot !== 'build';
+  const pickable = !['whole', 'build', 'type'].includes(scene.shot);
   const missing = scene.shot === 'cards' ? cards.length < 2 : !scene.focus && !step?.spot;
   // Typed freely; only a usable number changes the video. The timeline can change it as well.
   const [typed, setTyped] = useState<{ text: string; of: number | null } | null>(null);
@@ -347,7 +355,7 @@ function SceneForm({
                 const next = steps.find((s) => s.id === e.target.value);
                 const shot = scene.shot === 'build' && !next?.page ? 'whole' : scene.shot;
                 // What was chosen on the other screen isn't on this one.
-                onEdit({ step: next?.id ?? null, shot, focus: null, cards: [] }, 'step');
+                onEdit({ step: next?.id ?? null, shot, focus: null, cards: [], typed: '' }, 'step');
               }}
             >
               {scene.kind === 'title' ? <option value="">{t('video.scenes.noStep')}</option> : null}
@@ -431,6 +439,26 @@ function SceneForm({
             </Select>
           )}
         </Field>
+      ) : null}
+      {scene.kind === 'screen' && scene.shot === 'type' && step?.types ? (
+        step.page ? (
+          <Field
+            label={t('video.scenes.typed')}
+            hint={t(step.types.known ? 'video.scenes.typedHint' : 'video.scenes.typedUnknown')}
+          >
+            {(p) => (
+              <Textarea
+                {...p}
+                rows={2}
+                maxLength={BOARD_LIMITS.typed}
+                value={scene.typed}
+                onChange={(e) => onEdit({ typed: e.target.value }, 'typed')}
+              />
+            )}
+          </Field>
+        ) : (
+          <p className="text-sm text-muted">{t('video.scenes.typedPicture')}</p>
+        )
       ) : null}
       {scene.kind === 'screen' && scene.step && pickable ? (
         <div className="flex flex-col items-start gap-2 text-sm">
