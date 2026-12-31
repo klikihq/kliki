@@ -1,7 +1,14 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
-import { readAnswer } from './answer';
-import { AiError, type AiProvider, type Answer, type Question, type Usage } from './types';
+import { providerSaid, readAnswer, sendable } from './answer';
+import {
+  AiError,
+  type AiErrorCode,
+  type AiProvider,
+  type Answer,
+  type Question,
+  type Usage,
+} from './types';
 
 /** Models that take an effort setting. Older ones refuse it. */
 const EFFORT = /^claude-(opus|sonnet|fable|haiku)-5/;
@@ -35,13 +42,13 @@ export function anthropicProvider(options: {
           {
             model,
             max_tokens: question.maxTokens ?? 8000,
-            system: question.system,
+            system: sendable(question.system),
             messages: [
               {
                 role: 'user',
                 content: question.parts.map((part) =>
                   part.type === 'text'
-                    ? { type: 'text' as const, text: part.text }
+                    ? { type: 'text' as const, text: sendable(part.text) }
                     : {
                         type: 'image' as const,
                         source: {
@@ -96,16 +103,18 @@ function countTokens(usage: Anthropic.Beta.BetaUsage): Usage {
 }
 
 function asAiError(error: unknown): AiError {
-  if (error instanceof Anthropic.APIUserAbortError) return new AiError('stopped');
-  if (error instanceof Anthropic.AuthenticationError) return new AiError('bad_key');
-  if (error instanceof Anthropic.PermissionDeniedError) return new AiError('bad_key');
-  if (error instanceof Anthropic.NotFoundError) return new AiError('bad_model');
-  if (error instanceof Anthropic.RateLimitError) return new AiError('busy');
-  if (error instanceof Anthropic.APIConnectionError) return new AiError('unreachable');
-  if (error instanceof Anthropic.APIError) {
-    if (error.type === 'billing_error' || /credit balance is too low/i.test(error.message))
-      return new AiError('no_credit');
-    return new AiError((error.status ?? 500) >= 500 ? 'busy' : 'bad_request');
-  }
-  throw error;
+  if (!(error instanceof Anthropic.APIError)) throw error;
+  return new AiError(codeOf(error), undefined, providerSaid(error));
+}
+
+function codeOf(error: InstanceType<typeof Anthropic.APIError>): AiErrorCode {
+  if (error instanceof Anthropic.APIUserAbortError) return 'stopped';
+  if (error instanceof Anthropic.AuthenticationError) return 'bad_key';
+  if (error instanceof Anthropic.PermissionDeniedError) return 'bad_key';
+  if (error instanceof Anthropic.NotFoundError) return 'bad_model';
+  if (error instanceof Anthropic.RateLimitError) return 'busy';
+  if (error instanceof Anthropic.APIConnectionError) return 'unreachable';
+  if (error.type === 'billing_error' || /credit balance is too low/i.test(error.message))
+    return 'no_credit';
+  return (error.status ?? 500) >= 500 ? 'busy' : 'bad_request';
 }

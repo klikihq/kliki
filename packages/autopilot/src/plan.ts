@@ -31,6 +31,10 @@ export const PLAN_LIMITS = {
 } as const;
 
 /** Looking around before the plan is made. */
+/** The start of a text. An emoji at the end stays whole or is left out. */
+export const start = (text: string, max: number) =>
+  text.slice(0, max).replace(/[\uD800-\uDBFF]$/, '');
+
 export const EXPLORE_LIMITS = {
   /** Questions to the AI, one for each page or menu. */
   looks: 14,

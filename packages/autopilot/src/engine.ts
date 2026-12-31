@@ -13,7 +13,7 @@
  * - a step is recorded only after the page showed that it worked.
  */
 import { randomUUID } from 'node:crypto';
-import { AiError, type AiProvider, type Answer, type Usage } from '@kliki/ai';
+import { AiError, type AiErrorCode, type AiProvider, type Answer, type Usage } from '@kliki/ai';
 import { hotspotFor, scrub, suggestCaption } from '@kliki/capture';
 import { RECORDING_LIMITS, type RecordedStep } from '@kliki/schema';
 import type {
@@ -52,6 +52,7 @@ import {
   EXPLORE_LIMITS,
   PLAN_LIMITS,
   screens,
+  start,
   type Exploration,
   type PlanStep,
   type RecordingPlan,
@@ -122,6 +123,9 @@ export type EndReason =
   | 'step_limit'
   | 'cost_limit'
   | 'waited_too_long'
+  /** Why the AI could not go on. */
+  | `ai_${AiErrorCode}`
+  /** The same without a reason, in recordings from before 0.8.1. */
   | 'ai_failed'
   | 'cant_mask'
   | 'cant_open'
@@ -317,10 +321,8 @@ export class Recording {
     return this.steps.flatMap((s) => (s.value ? [s.value] : []));
   }
   private clean(text: string, max = 200) {
-    return scrub(text, { ...MASKED, typed: this.mask.words })
-      .replace(/\s+/g, ' ')
-      .trim()
-      .slice(0, max);
+    const plain = scrub(text, { ...MASKED, typed: this.mask.words }).replace(/\s+/g, ' ');
+    return start(plain.trim(), max);
   }
   private log(code: LogEntry['code'], detail?: string) {
     // Host names are shown as they are; an IP address looks like a phone number to the mask.
@@ -391,7 +393,7 @@ export class Recording {
     if (this.stopper.signal.aborted) return 'stopped';
     if (error instanceof Ended) return error.reason;
     if (error instanceof CostLimit) return 'cost_limit';
-    if (error instanceof AiError) return 'ai_failed';
+    if (error instanceof AiError) return `ai_${error.code}`;
     if (error instanceof CantMask) return 'cant_mask';
     if (!this.options.browser.isConnected()) return 'browser_lost';
     console.error(
@@ -712,7 +714,8 @@ export class Recording {
       throw error;
     if (error instanceof CantMask) throw error;
     if (error instanceof AiError) {
-      if (error.code === 'unreadable' || error.code === 'refused' || error.code === 'busy')
+      // These can pass. A wrong key or an empty account can't.
+      if (['unreadable', 'refused', 'busy', 'unreachable'].includes(error.code))
         return new Problem(step.text, `The AI gave no usable answer (${error.code}).`);
       throw error;
     }

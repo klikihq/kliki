@@ -2,8 +2,8 @@ import { checkUrl, resolvePublic } from '@kliki/netguard';
 import OpenAI from 'openai';
 import { zodResponseFormat } from 'openai/helpers/zod';
 import { Agent, fetch as undiciFetch } from 'undici';
-import { readAnswer } from './answer';
-import { AiError, type AiProvider, type Answer, type Question } from './types';
+import { providerSaid, readAnswer, sendable } from './answer';
+import { AiError, type AiErrorCode, type AiProvider, type Answer, type Question } from './types';
 
 /**
  * Any server that speaks the OpenAI chat protocol: OpenAI, Ollama, LM Studio,
@@ -72,12 +72,12 @@ export function openaiProvider(options: {
           {
             model: options.model,
             messages: [
-              { role: 'system', content: question.system },
+              { role: 'system', content: sendable(question.system) },
               {
                 role: 'user',
                 content: question.parts.map((part) =>
                   part.type === 'text'
-                    ? { type: 'text' as const, text: part.text }
+                    ? { type: 'text' as const, text: sendable(part.text) }
                     : {
                         type: 'image_url' as const,
                         image_url: {
@@ -111,14 +111,19 @@ export function openaiProvider(options: {
 }
 
 function asAiError(error: unknown): AiError {
-  if (error instanceof OpenAI.APIUserAbortError) return new AiError('stopped');
-  if (error instanceof OpenAI.AuthenticationError) return new AiError('bad_key');
-  if (error instanceof OpenAI.PermissionDeniedError) return new AiError('bad_key');
-  if (error instanceof OpenAI.NotFoundError) return new AiError('bad_model');
+  if (!(error instanceof OpenAI.APIError)) throw error;
+  return new AiError(codeOf(error), undefined, providerSaid(error));
+}
+
+function codeOf(error: InstanceType<typeof OpenAI.APIError>): AiErrorCode {
+  if (error instanceof OpenAI.APIUserAbortError) return 'stopped';
+  if (error instanceof OpenAI.AuthenticationError) return 'bad_key';
+  if (error instanceof OpenAI.PermissionDeniedError) return 'bad_key';
+  if (error instanceof OpenAI.NotFoundError) return 'bad_model';
   if (error instanceof OpenAI.RateLimitError)
-    return new AiError(error.code === 'insufficient_quota' ? 'no_credit' : 'busy');
-  if (error instanceof OpenAI.APIConnectionError) return new AiError('unreachable');
-  if (error instanceof OpenAI.APIError)
-    return new AiError((error.status ?? 500) >= 500 ? 'busy' : 'bad_request');
-  throw error;
+    return error.code === 'insufficient_quota' ? 'no_credit' : 'busy';
+  if (error instanceof OpenAI.APIConnectionError) return 'unreachable';
+  // OpenRouter and DeepSeek ask for money this way.
+  if (error.status === 402) return 'no_credit';
+  return (error.status ?? 500) >= 500 ? 'busy' : 'bad_request';
 }

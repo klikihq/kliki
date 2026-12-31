@@ -7,6 +7,7 @@ import {
   PLAN_LIMITS,
   planKinds,
   risks,
+  start,
   type Exploration,
   type PlanStep,
   type RecordingRequest,
@@ -15,7 +16,7 @@ import type { View } from './page';
 
 const Effect = z.enum(['none', ...risks]);
 
-const cut = (text: string, max: number) => text.trim().slice(0, max);
+const cut = (text: string, max: number) => start(text.trim(), max);
 
 // ---------------------------------------------------------------------------
 // The plan. Made from the person's words and the pages that were seen.
@@ -211,7 +212,7 @@ export async function askForLook(
   },
   signal?: AbortSignal,
 ) {
-  const view = { ...input.view, text: input.view.text.slice(0, 16_000) };
+  const view = { ...input.view, text: start(input.view.text, 16_000) };
   const { value, usage } = await ai.ask({
     name: 'next_look',
     system: LOOK_SYSTEM.replace('DATA', DATA_RULE),

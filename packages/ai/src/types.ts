@@ -35,6 +35,8 @@ export class AiError extends Error {
     public readonly code: AiErrorCode,
     /** Failed answers can still cost money. */
     public readonly usage: Usage = { input: 0, output: 0 },
+    /** What the provider said, for the server's log. Never shown to people. */
+    public readonly detail = '',
   ) {
     super(code);
     this.name = 'AiError';

@@ -16,7 +16,7 @@ import {
   type SavedSession,
   type UserInput,
 } from '@kliki/autopilot';
-import { AiError } from '@kliki/ai';
+import { AiError, type AiErrorCode } from '@kliki/ai';
 import { recordedHotspot } from '@kliki/capture';
 import { db, type Prisma } from '@kliki/db';
 import {
@@ -271,6 +271,11 @@ async function endExploring(
   });
 }
 const planEnds: Record<string, RunEnd> = {
+  ...Object.fromEntries(
+    Object.entries(aiMessages)
+      .filter(([code]) => code !== 'stopped')
+      .map(([code, message]) => [message, `ai_${code as AiErrorCode}` as const]),
+  ),
   'recordings.errors.noPlan': 'no_plan',
   'recordings.errors.monthLimit': 'month_limit',
   'recordings.errors.costLimit': 'cost_limit',

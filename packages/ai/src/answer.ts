@@ -15,3 +15,14 @@ export function readAnswer<T>(text: string, schema: z.ZodType<T>, usage: Usage):
   if (!parsed.success) throw new AiError('unreadable', usage);
   return { value: parsed.data, usage };
 }
+
+/** Half an emoji, left over where a text was cut. Providers refuse the whole question for it. */
+export const sendable = (text: string) => text.replace(/\p{Surrogate}/gu, '\uFFFD');
+
+/** The provider's words for the log, without anything that looks like a key. */
+export const providerSaid = (error: { message: string }) =>
+  error.message
+    .replace(/\b(?:sk|xai|gsk|AIza)[\w*.-]{6,}/g, '[key]')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 300);

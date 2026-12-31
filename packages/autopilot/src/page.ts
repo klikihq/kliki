@@ -2,6 +2,7 @@
 import { findPrivate, scrub } from '@kliki/capture';
 import type { ElementHandle, Frame, Locator, Page } from 'playwright-core';
 import type { Facts } from './guard';
+import { start } from './plan';
 
 export type Box = { x: number; y: number; width: number; height: number };
 export type Item = { ref: string; role: string; name: string; box: Box | null };
@@ -70,7 +71,7 @@ export function readOutline(outline: string, known: readonly string[], hide: rea
   }
   let text = out.join('\n');
   if (text.length > MAX_TEXT)
-    text = `${text.slice(0, MAX_TEXT)}\n(The page goes on. The rest is left out.)`;
+    text = `${start(text, MAX_TEXT)}\n(The page goes on. The rest is left out.)`;
   return { text, items };
 }
 
@@ -98,7 +99,7 @@ export function brief(view: View, max: number): string {
     return !said || /^[a-z]+:?$/.test(said) ? [] : [said];
   });
   const text = lines.join('\n');
-  return text.length > max ? `${text.slice(0, max)}\n(more below)` : text;
+  return text.length > max ? `${start(text, max)}\n(more below)` : text;
 }
 
 /** Waits until the page stops changing, for at most `limit` ms. */

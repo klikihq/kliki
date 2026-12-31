@@ -270,7 +270,11 @@ export async function aiFor(
         await note(answer.usage);
         return answer;
       } catch (error) {
-        if (error instanceof AiError) await note(error.usage);
+        if (error instanceof AiError) {
+          if (error.code !== 'stopped')
+            console.error(`AI (${use.purpose}, ${row.model}): ${error.code}`, error.detail);
+          await note(error.usage);
+        }
         throw error;
       }
     },

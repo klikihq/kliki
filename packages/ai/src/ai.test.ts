@@ -73,11 +73,29 @@ describe('a provider that speaks the OpenAI protocol', () => {
       [401, {}, 'bad_key'],
       [404, {}, 'bad_model'],
       [400, {}, 'bad_request'],
+      [402, {}, 'no_credit'],
     ];
     for (const [status, body, code] of cases) {
       reply = { status, body };
       expect((await failure(ask())).code).toBe(code);
     }
+  });
+
+  it('never sends half an emoji', async () => {
+    reply = says('{"yes":true}');
+    const cut = 'Hello \u{1F44B}'.slice(0, -1);
+    const text = { type: 'text' as const, text: `${cut} and \u{1F44B}` };
+    await openaiProvider({ key: 'k-1', model: 'm', baseURL, allowPrivate: true }).ask({
+      ...question,
+      parts: [text],
+    });
+    expect(last.body).toContain('Hello \uFFFD and \u{1F44B}');
+    expect(last.body).not.toMatch(/\\ud83d/i);
+  });
+
+  it("keeps the provider's reason, without the key", async () => {
+    reply = { status: 400, body: { error: { message: 'Bad picture for sk-abcdef123456' } } };
+    expect((await failure(ask())).detail).toBe('400 Bad picture for [key]');
   });
 
   it('counts thinking that is only in the total', async () => {

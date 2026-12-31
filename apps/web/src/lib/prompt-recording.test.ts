@@ -350,6 +350,18 @@ describe('looking around first', () => {
     expect((await getRun(editor.id, runId)).status).toBe('review');
   });
 
+  it('names the reason when the AI refuses to make the plan', async () => {
+    const { editor, id } = await setup();
+    const real = await db.aiSettings.findUniqueOrThrow({ where: { workspaceId: id } });
+    await db.aiSettings.update({ where: { workspaceId: id }, data: { key: null } });
+    const runId = await planned(editor.id, id, request);
+    expect(await runState(editor.id, runId)).toMatchObject({
+      status: 'ended',
+      endReason: 'ai_bad_key',
+    });
+    await db.aiSettings.update({ where: { workspaceId: id }, data: { key: real.key } });
+  });
+
   it('is over when its server stopped', async () => {
     const { editor, id } = await setup();
     const runId = await planned(editor.id, id, request);

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { judge, mayLook, neverTyped, wouldChange, type Facts } from './guard';
+import { brief } from './page';
 
 const facts = (over: Partial<Facts>): Facts => ({
   role: 'button',
@@ -16,6 +17,14 @@ const facts = (over: Partial<Facts>): Facts => ({
   lang: 'en',
   link: false,
   ...over,
+});
+
+describe('a long page', () => {
+  it('is never cut in the middle of an emoji', () => {
+    const view = { text: '- text: Hello \u{1F44B}\u{1F44B}', items: [], url: '', title: '' };
+    for (let max = 1; max < 18; max++) expect(brief(view, max)).not.toMatch(/\p{Surrogate}/u);
+    expect(brief(view, 14)).toContain('Hello \u{1F44B}\n');
+  });
 });
 
 describe('what pressing something could do', () => {

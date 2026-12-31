@@ -3,6 +3,17 @@
 Versions follow [Semantic Versioning](https://semver.org). Until 1.0, a new middle number can bring changes
 you have to act on; they are marked **Action needed**.
 
+## Unreleased
+
+### Fixed
+
+- **Record with AI** stopped when the text of a long page was cut in the middle of an emoji, because some AI providers
+  refuse such a text.
+- When the AI stops a recording, Kliki now says why: the key, the credit, the model, a refused question or a provider
+  that can't be reached. Before, it always said to check the key and credit. The provider's own words are in the
+  server's log.
+- A short loss of the connection to the AI provider no longer ends a recording at once.
+
 ## 0.8.0 (2026-12-29)
 
 ### Added

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { AiError, type AiErrorCode } from '@kliki/ai';
 import { askForPlan } from '@kliki/autopilot';
 import { request, record, planOf, start, type World } from './harness';
 
@@ -31,6 +32,25 @@ test('opens what the demo is about, and the plan is made from those pages', asyn
   const asked = world.fake.seen.at(-1)!;
   expect(asked.name).toBe('demo_plan');
   expect(asked.text).toContain('Page 3: /campaigns/new "New campaign · Harbour"');
+});
+
+test('an AI that stops halfway is named, and a short loss of connection is not the end', async () => {
+  const works = world.ai;
+  const failing = (code: AiErrorCode) => {
+    let asked = 0;
+    world.ai = {
+      ask: (question) => (++asked === 2 ? Promise.reject(new AiError(code)) : works.ask(question)),
+    };
+    return explore('/inbox', 'Show how to prepare a new campaign for shop owners.');
+  };
+  for (const code of ['no_credit', 'bad_request'] as const) {
+    const result = await failing(code);
+    expect(result.end).toBe(`ai_${code}`);
+    expect(result.seen.pages).toHaveLength(2);
+  }
+  const result = await failing('unreachable');
+  expect(result.end).toBe('finished');
+  expect(result.seen.pages.map((p) => p.path)).toContain('/campaigns/new');
 });
 
 test('contacts on the pages are covered before the AI or the plan gets them', async () => {
