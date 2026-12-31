@@ -18,7 +18,7 @@
   },
   "dependencies": {
     "@kliki/schema": "workspace:*",
-    "rrweb-snapshot": "2.4.0"
+    "rrweb-snapshot": "2.4.2"
   },
   "devDependencies": {
     "vitest": "^5.1.2"

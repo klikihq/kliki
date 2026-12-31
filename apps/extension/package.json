@@ -19,7 +19,7 @@
     "@kliki/i18n": "workspace:*",
     "@kliki/page": "workspace:*",
     "@kliki/schema": "workspace:*",
-    "@types/chrome": "^0.1.30",
+    "@types/chrome": "^0.3.10",
     "fake-indexeddb": "^6.2.9",
     "fflate": "^0.8.2",
     "idb": "^8.0.4",
