@@ -21,7 +21,7 @@
     "@kliki/page": "workspace:*",
     "@kliki/sample-app": "workspace:*",
     "@playwright/test": "^1.66.1",
-    "@types/chrome": "^0.1.30",
+    "@types/chrome": "^0.3.10",
     "@types/pg": "^8.15.5",
     "dotenv": "^18.0.10",
     "pg": "^8.23.1",
